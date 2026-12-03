@@ -182,6 +182,13 @@ function gHead(e) {
     if (e === 'blue' || e === 'yellow') { g.ell(10.5, 13.5, 3, 3, e === 'blue' ? 3 : 4); g.rect(10, 13, 2, 2, 1); }
     if (e === 'tired') { g.rect(10, 14, 2, 1, 1); g.rect(22, 14, 2, 1, 1); g.rect(6, 10, 9, 1, 2); g.rect(19, 10, 9, 1, 2); }
   }
+  if (e === 'p2b' || e === 'p2y') {
+    g.ell(10.5, 13.5, 4.8, 4.4, 2); g.ell(23.5, 13.5, 4.8, 4.4, 2);
+    g.ell(10.5, 13.5, 3.2, 3.2, e === 'p2b' ? 3 : 4); g.rect(10, 13, 2, 2, 1);
+    g.rect(22, 12, 3, 3, 5); g.set(23, 13, 1);
+    for (const [x, y] of [[16, 0], [16, 1], [15, 2], [15, 3], [14, 4], [14, 5], [15, 6], [14, 7], [13, 8], [12, 1], [13, 3], [19, 4], [20, 5], [21, 6], [20, 7]]) g.set(x, y, 2);
+    g.rect(5, 9, 10, 1, 2); g.rect(19, 9, 10, 1, 2); g.set(14, 10, 2); g.set(19, 10, 2);
+  }
   // nez
   g.rect(15, 19, 4, 1, 2); g.rect(16, 20, 2, 1, 2);
   // grand sourire, fossettes et dents
@@ -206,7 +213,17 @@ function gTorso(hurt) {
   for (const x of [18, 34]) { g.rect(x, 10, 1, 9, 2); g.rect(x - 1, 19, 3, 3, 2); g.set(x, 20, 1); }   // cordons
   g.rect(16, 25, 4, 1, 2); g.rect(32, 25, 4, 1, 2);                                          // poches
   g.rect(2, 29, 18, 1, 2); g.rect(32, 29, 18, 1, 2);                                         // ourlet
-  if (hurt) for (let k = 0; k < 3; k++) g.line(9 + k, 25, 41 + k, 10, 5);
+  if (hurt === 'p2') {
+    for (let x = 1; x < W; x++) {
+      const d = [0, 2, 3, 1, 3, 2, 0, 1][x % 8];
+      for (let y = 32 - d; y < 32; y++) g.set(x, y, 0);
+      if (g.d[(31 - d) * W + x]) g.set(x, 31 - d, 2);
+    }
+    for (const [x, y] of [[42, 18], [43, 19], [44, 18], [6, 21], [7, 22]]) g.set(x, y, 2);
+    for (let k = -2; k < 4; k++) g.line(6 + k, 30, 44 + k, 6, 5);
+    g.line(8, 29, 45, 6, 2);
+    for (const [x, l] of [[14, 4], [22, 6], [30, 3], [37, 5]]) g.rect(x, 26 - (x - 6) * 0.63 + 3, 1, l, 5);
+  } else if (hurt) for (let k = 0; k < 3; k++) g.line(9 + k, 25, 41 + k, 10, 5);
   return g;
 }
 function gLegs() {
@@ -225,22 +242,23 @@ function gArm() {
   return g;
 }
 function gBlTop(open) {
-  const g = new PG(40, 34);
-  g.poly([[2, 0], [11, 6], [7, 14]], 1); g.poly([[38, 0], [29, 6], [33, 14]], 1);
-  g.ell(20, 13, 14, 12, 1);
-  g.poly([[9, 15], [31, 15], [28, 34], [12, 34]], 1);
-  g.ell(13.5, 12, 4.5, 4, 2); g.ell(26.5, 12, 4.5, 4, 2);
-  if (open) { g.rect(12, 11, 3, 3, 1); g.rect(25, 11, 3, 3, 1); }
-  g.rect(17, 25, 2, 3, 2); g.rect(21, 25, 2, 3, 2);
-  g.line(10, 19, 12, 30, 2); g.line(30, 19, 28, 30, 2);
-  g.rect(12, 33, 16, 1, 2);
-  for (let x = 14; x <= 26; x += 4) g.rect(x, 31, 1, 2, 2);
+  const g = part(40, 36, p => {
+    p.poly([[0, 0], [4, 1], [12, 8], [8, 15]], 1); p.poly([[40, 0], [36, 1], [28, 8], [32, 15]], 1);   // cornes
+    p.ell(20, 12, 13.5, 11.5, 1);                                                                      // crâne
+    p.poly([[9, 13], [31, 13], [28, 28], [25, 35], [15, 35], [12, 28]], 1);                            // museau effilé
+  });
+  g.poly([[7, 8], [17, 11.5], [16.5, 16.5], [10, 15.5]], 2); g.poly([[33, 8], [23, 11.5], [23.5, 16.5], [30, 15.5]], 2);   // orbites en biais
+  if (open) { g.rect(12, 12, 3, 3, 1); g.rect(25, 12, 3, 3, 1); }
+  g.line(20, 3, 20, 7, 2); g.line(17, 5, 15, 4, 2); g.line(23, 5, 25, 4, 2);                          // arête du front
+  g.rect(17, 23, 2, 3, 2); g.rect(21, 23, 2, 3, 2); g.set(18, 26, 2); g.set(21, 26, 2);              // naseaux
+  g.line(12, 18, 14, 27, 2); g.line(28, 18, 26, 27, 2);                                              // pommettes
+  for (let x = 15; x <= 25; x++) g.set(x, 33 - (x % 2), 2);                                          // dents en zigzag
   return g;
 }
 function gBlJaw() {
-  const g = new PG(40, 10);
-  g.poly([[12, 0], [28, 0], [26, 9], [14, 9]], 1);
-  for (let x = 15; x <= 25; x += 4) g.rect(x, 0, 1, 2, 2);
+  const g = part(40, 14, p => p.poly([[13, 0], [27, 0], [25.5, 7], [22, 13.5], [18, 13.5], [14.5, 7]], 1));
+  for (let x = 15; x <= 25; x++) g.set(x, 1 + (x % 2), 2);
+  g.line(16, 5, 19, 11, 2); g.line(24, 5, 21, 11, 2);
   return g;
 }
 const HEART_ROWS = ['..XXXX....XXXX..', '.XXXXXX..XXXXXX.', 'XXXXXXXXXXXXXXXX', 'XXXXXXXXXXXXXXXX', 'XXXXXXXXXXXXXXXX', '.XXXXXXXXXXXXXX.',
@@ -298,6 +316,12 @@ const SPR = {};
 function buildSprites() {
   for (const e of ['normal', 'dark', 'blue', 'yellow', 'wink', 'closed', 'tired']) SPR['head_' + e] = gHead(e).img();
   SPR.arm = gArm().img();
+  SPR.torsoP2 = gTorso('p2').img();
+  const AURA = { 1: [255, 40, 60], 2: [255, 40, 60], 3: [255, 40, 60], 4: [255, 40, 60], 5: [255, 40, 60] };
+  SPR.head_p2b = gHead('p2b').img(); SPR.head_p2y = gHead('p2y').img();
+  const CYAN = { 1: [40, 220, 255], 2: [40, 220, 255], 3: [40, 220, 255], 4: [40, 220, 255], 5: [40, 220, 255] };
+  SPR.legsC = gLegs().img(CYAN); SPR.torsoC = gTorso(false).img(CYAN); SPR.headC = gHead('normal').img(CYAN);
+  SPR.legsA = gLegs().img(AURA); SPR.torsoA = gTorso(false).img(AURA); SPR.headA = gHead('normal').img(AURA);
   SPR.torso = gTorso(false).img(); SPR.torsoHurt = gTorso(true).img(); SPR.legs = gLegs().img();
   SPR.blTop = gBlTop(false).img(); SPR.blTopOpen = gBlTop(true).img(); SPR.blJaw = gBlJaw().img();
   SPR.heart = gHeart(5).img(); SPR.heartBlue = gHeart(3).img();
@@ -466,6 +490,17 @@ const ENDING_TALK = [
   '[closed]...', 'bon.', 'on dirait que...', 'c\'est la fin.', '[closed]...', 'pas grave.', 'j\'ai fait ce que j\'ai pu.',
   'je crois que je vais aller faire un tour chez grillby.', '[closed]papyrus...', '[closed]...tu veux quelque chose ?',
 ];
+const RISE_TALK = ['[closed]...', '[closed]heh...', 'tu croyais vraiment...', '[dark]...que j\'allais te laisser passer ?'];
+const P2_TURNS = [
+  { atk: 'blasterStorm', lines: ['papyrus... les autres...', 'tout le monde comptait sur moi.', '[blue]alors je tomberai pas. pas maintenant.'] },
+  { atk: 'slamCombo2', lines: ['ça fait mal, tu sais.', '[blue]mais c\'est rien à côté de ce que tu leur as fait.'] },
+  { atk: 'combo1', lines: ['ma détermination ?', '[blue]je l\'ai trouvée en te regardant les tuer.'] },
+  { atk: 'final', lines: ['[blue]un dernier effort...', '[blue]tiens bon, sans. tiens bon.'] },
+];
+const P2_POOL = ['blasterStorm', 'slamCombo2', 'combo1', 'crossSweep', 'platforms2', 'boneTunnel', 'blasterBurst', 'slamCombo', 'boneRain'];
+const P2_TAUNT = [['[blue]c\'est tout ?'], ['heh. ça chatouille.'], ['[blue]frappe plus fort, gamin.'], ['[dark]je sens rien.'], ['[blue]encore.'], ['tu fatigues ?', '[blue]moi non.']];
+const P2_MAX = 2500000;
+const P2_FLAVOR = ['* Sans s\'est relevé. Son aura brûle.', '* Sans encaisse sans sourciller.', '* La plaie de Sans saigne, mais il sourit.', '* Sa volonté de te tuer le tient debout.', '* Sans ne recule pas d\'un pas.'];
 const CHECK = ['* SANS - ATQ 1 DÉF 1\n* L\'ennemi le plus facile.\n* Ne peut infliger que 1 dégât.'];
 const ITEMS0 = [
   { name: 'Tarte', heal: 999, eat: '* Tu manges la Tarte au caramel.' },
@@ -600,8 +635,8 @@ function mkBlaster(tx, ty, ang, o = {}) {
     }
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot - Math.PI / 2);
     const s = size * (b.t < 0.32 ? 0.6 + 0.4 * ease(b.t / 0.32) : 1) * (1 + (b.open > 0 && !b.fired ? Math.sin(b.t * 80) * 0.02 : 0));
-    ctx.drawImage(SPR.blJaw, -20 * s, (15 + b.open * 7) * s, 40 * s, 10 * s);
-    ctx.drawImage(b.open > 0.5 ? SPR.blTopOpen : SPR.blTop, -20 * s, -17 * s, 40 * s, 34 * s);
+    ctx.drawImage(SPR.blJaw, -20 * s, (14 + b.open * 8) * s, 40 * s, 14 * s);
+    ctx.drawImage(b.open > 0.5 ? SPR.blTopOpen : SPR.blTop, -20 * s, -18 * s, 40 * s, 36 * s);
     ctx.restore();
   };
   return b;
@@ -866,7 +901,7 @@ function narr(pages, done) { B.phase = 'narr'; B.boxT = { ...MENU_BOX }; B.typer
 function toMenu() {
   B.phase = 'menu'; B.boxT = { ...MENU_BOX }; B.bullets = [];
   setSoulMode('red', 'down', true);
-  B.typer.set([FLAVOR[Math.min(B.turn, FLAVOR.length - 1)]]);
+  B.typer.set([B.p2 ? (B.p2hp < P2_MAX * 0.25 ? '* Sans tient à peine debout.\n* Son aura brûle plus fort que jamais.' : P2_FLAVOR[B.p2i % P2_FLAVOR.length]) : FLAVOR[Math.min(B.turn, FLAVOR.length - 1)]]);
 }
 function startAttack(name, done) {
   const def = ATK[name];
@@ -880,13 +915,22 @@ function startAttack(name, done) {
   def.run(B.A);
 }
 function enemyTurn() {
-  const T = TURNS[B.turn];
+  const T = !B.p2 ? TURNS[B.turn] : B.p2i < P2_TURNS.length - 1 ? P2_TURNS[B.p2i]
+    : { atk: P2_POOL[B.p2i % P2_POOL.length], lines: B.p2hp < P2_MAX * 0.25 ? ['[blue]...pas encore.', '[blue]je. tomberai. pas.'] : P2_TAUNT[B.p2i % P2_TAUNT.length] };
   if (T.atk) { B.boxT = boxRect(...ATK[T.atk].box); B.soul.x = 320; B.soul.y = B.boxT.cy; }
   else B.boxT = { ...MENU_BOX };
   talk(T.lines, () => {
     if (T.spare) { B.turn++; toMenu(); B.spareOffer = true; return; }
-    startAttack(T.atk, () => { B.turn++; if (T.final) finalSequence(); else toMenu(); });
+    startAttack(T.atk, () => {
+      if (B.p2) { B.p2i++; toMenu(); return; }
+      B.turn++; if (T.final) finalSequence(); else toMenu();
+    });
   });
+}
+function p2End() {
+  const s = B.sans;
+  Snd.stopMusic(1.2); s.glow = false; s.p2 = false; s.hurt = true; s.sweat = 3; B.boxT = { ...MENU_BOX };
+  talk(ENDING_TALK, () => { B.phase = 'dust'; B.timer = 0; Snd.dust(); });
 }
 function afterPlayer() { B.spareOffer = false; enemyTurn(); }
 function finalSequence() {
@@ -936,6 +980,7 @@ function updateSans(dt) {
 function sansEyes() {
   const s = B.sans, flick = Math.floor(S.t * 12) % 2 ? 'yellow' : 'blue';
   if (s.sleep) return 'closed';
+  if (s.p2) return flick;
   if (s.eyeT > 0 || s.glow) return flick;
   if (B.phase === 'talk' || B.phase === 'trap') { const e = B.bubble.eyes; if (e === 'blue') return flick; if (e) return e; }
   if (B.phase === 'trap' && B.timer > 0) return 'dark';
@@ -986,6 +1031,8 @@ function updateBattle(dt) {
   B.time += dt;
   if (S.fade > 0) S.fade = Math.max(0, S.fade - dt * 2);
   updateBox(dt); updateSans(dt); updateFx(dt);
+  if (B.flash > 0) B.flash -= dt;
+  if (B.hpBar) { B.hpBar.t += dt; if (B.hpBar.t > 1.8) B.hpBar = null; }
   if (B.hurtCD > 0) B.hurtCD -= dt;
   krTick(dt);
   const s = B.sans;
@@ -1011,7 +1058,7 @@ function updateBattle(dt) {
       break;
     case 'actOpt':
       if (hit('x')) { B.phase = 'actSel'; break; }
-      if (hit('z')) { Snd.select(); narr(CHECK, afterPlayer); }
+      if (hit('z')) { Snd.select(); narr(B.p2 ? ['* SANS - ATQ ??? DÉF ???\n* Il refuse de mourir.\n* Il n\'a jamais été aussi dangereux.'] : CHECK, afterPlayer); }
       break;
     case 'itemSel':
       B.sub = gridNav(B.items.length, 2, B.sub);
@@ -1034,7 +1081,11 @@ function updateBattle(dt) {
         if (pressed || fb.x > MENU_BOX.r - 8) {
           fb.stop = true; fb.t = 0; fb.hit = pressed || fb.final;
           if (fb.hit) slashFx();
-          if (!fb.final) { s.dodgeT = 0; Snd.dodge(); B.fx.push({ kind: 'miss', t: 0, life: 1.0, x: SANS_X, y: 40 }); }
+          if (B.p2 && fb.hit) {
+            const off = Math.abs(fb.x - 320) / 283, crit = off < 0.05;
+            fb.dmg = Math.round(((1 - off) * 80000 + 60000 + Math.random() * 9999) * (crit ? 1.6 : 1));
+            fb.crit = crit;
+          } else if (!fb.final) { s.dodgeT = 0; Snd.dodge(); B.fx.push({ kind: 'miss', t: 0, life: 1.0, x: SANS_X, y: 40 }); }
         }
       } else {
         fb.t += dt;
@@ -1044,15 +1095,22 @@ function updateBattle(dt) {
             B.fx.push({ kind: 'dmg', t: 0, life: 2.2, x: SANS_X, y: 22, vy: -120, g: 500, val: 9999999 });
           }
           if (s.hp > 0 && fb.hitDone) s.hp = Math.max(0, s.hp - dt * 0.8);
-          if (fb.t > 2.4) { B.boxT = { ...MENU_BOX }; talk(ENDING_TALK, () => { B.phase = 'dust'; B.timer = 0; Snd.dust(); }); }
+          if (fb.t > 2.4) { B.boxT = { ...MENU_BOX }; talk(RISE_TALK, () => { B.phase = 'rise'; B.timer = 0; B.fb = null; }); }
+        } else if (fb.dmg) {
+          if (fb.t > 0.45 && !fb.applied) {
+            fb.applied = true; B.hpBar = { t: 0, from: B.p2hp, to: Math.max(0, B.p2hp - fb.dmg) };
+            B.p2hp = B.hpBar.to; Snd.bigHit(); B.flash = 0.12;
+            B.fx.push({ kind: 'dmg', t: 0, life: 1.6, x: SANS_X, y: 30, vy: -160, g: 600, val: fb.dmg.toLocaleString('fr-FR'), crit: fb.crit });
+          }
+          if (fb.t > 1.7) { if (B.p2hp <= 0) p2End(); else afterPlayer(); }
         } else if (fb.t > 1.15) afterPlayer();
       }
       break;
     }
     case 'attack': {
-      const A = B.A;
-      A.update(dt);
-      updateBullets(dt);
+      const A = B.A, k = B.p2 ? 1.15 : 1;
+      A.update(dt * k);
+      updateBullets(dt * k);
       updateSoul(dt);
       collide();
       if (S.scene !== 'battle') return;
@@ -1064,6 +1122,12 @@ function updateBattle(dt) {
       }
       break;
     }
+    case 'rise':
+      // Sans se relève, porté par sa volonté de te tuer.
+      B.timer += dt; S.shake = Math.max(S.shake, 0.05);
+      if (B.timer > 1.2 && !s.p2) { s.p2 = true; s.hurt = false; s.sleep = false; s.sweat = 0; Snd.bigHit(); S.shake = 0.5; }
+      if (B.timer > 3.2) { B.p2 = true; B.p2i = 0; B.p2hp = P2_MAX; B.p2ghost = P2_MAX; Snd.music('battle2'); enemyTurn(); }
+      break;
     case 'trap':
       B.timer += dt;
       B.bubble.update(dt);
@@ -1125,9 +1189,63 @@ function drawSans(cx, baseY, sc, o = {}) {
   let lx = 0, lyy = 0;
   if (o.arm) { const d = GDIR[o.arm]; lx = d[0] * 2; lyy = d[1] * 1.5; }
   const ly = baseY - 23 * sc;
+  const aura = (img, x, y) => {
+    if (!o.aura) return;
+    const a0 = ctx.globalAlpha, f = 2 + Math.round(Math.sin(t * 9));
+    ctx.globalAlpha = a0 * (0.45 + 0.2 * Math.sin(t * 13));
+    for (const [dx, dy] of [[-f, 0], [f, 0], [0, -f - 1], [0, f]]) dImg(img, x + dx * sc, y + dy * sc, sc);
+    ctx.globalAlpha = a0;
+  };
+  if (o.aura) for (let i = 0; i < 10; i++) {
+    const ph = (t * 0.9 + i / 10) % 1, sz = Math.max(1, Math.round((1 - ph) * 3)) * sc;
+    ctx.globalAlpha = (o.alpha ?? 1) * (1 - ph) * 0.8;
+    ctx.fillStyle = i % 4 ? '#ff2840' : COL.blue;
+    ctx.fillRect(Math.round(cx + Math.sin(i * 2.4) * 28 * sc), Math.round(baseY - ph * 85 * sc), sz, sz);
+    ctx.globalAlpha = o.alpha ?? 1;
+  }
+  const orbit = front => {
+    for (let i = 0; i < 6; i++) {
+      const a = t * 1.6 + i * Math.PI / 3, z = Math.sin(a);
+      if ((z > 0) !== front) continue;
+      ctx.save(); ctx.translate(cx + Math.cos(a) * 46 * sc, baseY - 50 * sc + z * 10 * sc); ctx.rotate(t * 4 + i);
+      ctx.globalAlpha = (o.alpha ?? 1) * (front ? 1 : 0.55); drawBone(-11, -4, 22, 8, i % 2 ? 'white' : 'blue');
+      ctx.restore();
+    }
+    ctx.globalAlpha = o.alpha ?? 1;
+  };
+  if (o.p2) {
+    // ondes de choc au sol
+    for (let i = 0; i < 2; i++) {
+      const ph = (t * 0.8 + i / 2) % 1;
+      ctx.strokeStyle = `rgba(255,40,70,${(1 - ph) * 0.6})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(cx, baseY - 2, 20 + ph * 90, 4 + ph * 14, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // flammes de l'aura
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.fillStyle = layer ? 'rgba(255,90,60,0.35)' : 'rgba(200,0,40,0.4)';
+      for (let i = 0; i < 9; i++) {
+        const fx = cx + (i - 4) * 9 * sc * (layer ? 0.7 : 1), hh = (layer ? 48 : 70) * sc * (0.75 + 0.25 * Math.sin(t * 7 + i * 1.9 + layer));
+        const sw = Math.sin(t * 5 + i) * 6 * sc, bw = 9 * sc;
+        ctx.beginPath(); ctx.moveTo(fx - bw, baseY);
+        ctx.quadraticCurveTo(fx - bw * 0.6 + sw * 0.5, baseY - hh * 0.5, fx + sw, baseY - hh);
+        ctx.quadraticCurveTo(fx + bw * 0.6 + sw * 0.5, baseY - hh * 0.5, fx + bw, baseY);
+        ctx.fill();
+      }
+    }
+    orbit(false);
+    // glitch rouge / cyan
+    if ((t % 1.7) < 0.09) {
+      const a0 = ctx.globalAlpha; ctx.globalAlpha = 0.6;
+      dImg(SPR.legsA, cx - 17 * sc - 4 * sc, ly, sc); dImg(SPR.torsoA, cx - 26 * sc - 4 * sc, ly - 28 * sc, sc); dImg(SPR.headA, cx - 17 * sc - 4 * sc, ly - 51 * sc, sc);
+      dImg(SPR.legsC, cx - 17 * sc + 4 * sc, ly, sc); dImg(SPR.torsoC, cx - 26 * sc + 4 * sc, ly - 28 * sc, sc); dImg(SPR.headC, cx - 17 * sc + 4 * sc, ly - 51 * sc, sc);
+      ctx.globalAlpha = a0;
+    }
+  }
+  aura(SPR.legsA, cx - 17 * sc, ly);
   dImg(SPR.legs, cx - 17 * sc, ly, sc);
   const tx = cx - 26 * sc + px(sway + lx), ty = ly - 28 * sc + px(breath + lyy);
-  dImg(o.hurt ? SPR.torsoHurt : SPR.torso, tx, ty, sc);
+  aura(SPR.torsoA, tx, ty);
+  dImg(o.p2 ? SPR.torsoP2 : o.hurt ? SPR.torsoHurt : SPR.torso, tx, ty, sc);
   if (o.arm) {
     const left = o.arm === 'left';
     const sx = tx + (left ? 8 : 44) * sc, sy = ty + 13 * sc, a = ARM_ANG[o.arm];
@@ -1143,21 +1261,30 @@ function drawSans(cx, baseY, sc, o = {}) {
   const hx = cx - 17 * sc + px(hsway + lx * 1.4);
   const hy = ty - 23 * sc + px(hbob - talk + (o.headDY || 0) + (tired ? 1 : 0) + lyy * 0.5);
   const eyes = o.eyes || 'normal';
-  dImg(SPR['head_' + (tired && eyes === 'normal' ? 'tired' : eyes)] || SPR.head_normal, hx, hy, sc);
+  aura(SPR.headA, hx, hy);
+  const hk = o.p2 ? (eyes === 'yellow' ? 'p2y' : 'p2b') : tired && eyes === 'normal' ? 'tired' : eyes;
+  dImg(SPR['head_' + hk] || SPR.head_normal, hx, hy, sc);
+  if (o.p2) {
+    const rx = hx + 23.5 * sc, ry = hy + 13.5 * sc;
+    const rg = ctx.createRadialGradient(rx, ry, 0, rx, ry, 8 * sc);
+    rg.addColorStop(0, 'rgba(255,30,50,0.7)'); rg.addColorStop(1, 'rgba(255,30,50,0)');
+    ctx.fillStyle = rg; ctx.fillRect(rx - 8 * sc, ry - 8 * sc, 16 * sc, 16 * sc);
+  }
   if (eyes === 'blue' || eyes === 'yellow') {
     // Œil gauche qui flambe : halo et traînée de flammes bleues et jaunes.
     const ex = hx + 10.5 * sc, ey = hy + 13.5 * sc;
     const gr = ctx.createRadialGradient(ex, ey, 0, ex, ey, 9 * sc);
     gr.addColorStop(0, 'rgba(80,200,255,0.55)'); gr.addColorStop(1, 'rgba(80,200,255,0)');
     ctx.fillStyle = gr; ctx.fillRect(ex - 9 * sc, ey - 9 * sc, 18 * sc, 18 * sc);
-    for (let i = 0; i < 7; i++) {
-      const ph = (t * 2.6 + i / 7) % 1, sz = Math.max(1, Math.round((1 - ph) * 4)) * sc;
+    for (let i = 0; i < (o.p2 ? 14 : 7); i++) {
+      const ph = (t * 2.6 + i / (o.p2 ? 14 : 7)) % 1, sz = Math.max(1, Math.round((1 - ph) * 4)) * sc;
       ctx.globalAlpha = (o.alpha ?? 1) * (1 - ph);
       ctx.fillStyle = i % 3 === 0 ? COL.yellow : COL.blue;
       ctx.fillRect(Math.round(ex - ph * 14 * sc - sz / 2 + Math.sin(ph * 9 + i) * sc), Math.round(ey - ph * 16 * sc - sz / 2), sz, sz);
     }
     ctx.globalAlpha = o.alpha ?? 1;
   }
+  if (o.p2) orbit(true);
   if (o.sweat) {
     ctx.fillStyle = '#6fd3ff';
     for (let i = 0; i < Math.ceil(o.sweat); i++) {
@@ -1225,7 +1352,14 @@ function drawFightTarget(fb) {
 function drawFx() {
   for (const f of B.fx) {
     if (f.kind === 'miss') txt('MISS', f.x, f.y - f.t * 10, { font: F(30, F_UI), color: '#c0c0c0', align: 'center' });
-    else if (f.kind === 'dmg') txt(String(f.val), f.x, Math.min(f.y, 22), { font: F(34, F_UI), color: COL.red, align: 'center' }); else if (f.kind === 'slash') {
+    else if (f.kind === 'dmg') {
+      const y = Math.min(f.y, B.p2 ? 30 : 22);
+      ctx.font = F(f.crit ? 40 : 34, F_UI); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(String(f.val), f.x, y);
+      ctx.fillStyle = f.crit ? COL.yellow : COL.red; ctx.fillText(String(f.val), f.x, y);
+      if (f.crit) txt('CRITIQUE !', f.x, y + 44, { font: F(16, F_UI), color: COL.yellow, align: 'center' });
+      ctx.textAlign = 'left';
+    } else if (f.kind === 'slash') {
       const p = clamp(f.t / 0.3, 0, 1);
       ctx.strokeStyle = COL.red; ctx.lineWidth = 8 * (1 - clamp((f.t - 0.3) / 0.2, 0, 1)) + 1; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(SANS_X + 40, 80); ctx.lineTo(SANS_X + 40 - 80 * p, 80 + 110 * p); ctx.stroke();
@@ -1234,12 +1368,55 @@ function drawFx() {
     }
   }
 }
+function drawEnemyBar() {
+  const hb = B.hpBar; if (!hb) return;
+  const v = lerp(hb.from, hb.to, ease(hb.t / 0.9)) / P2_MAX, x = SANS_X - 60, y = 74;
+  ctx.fillStyle = '#404040'; ctx.fillRect(x, y, 120, 13);
+  ctx.fillStyle = '#00ff00'; ctx.fillRect(x, y, 120 * v, 13);
+}
+// Deux Gaster Blasters géants qui flottent de chaque côté de Sans en phase 2.
+function drawGuardians(alpha) {
+  const t = S.t, sz = 3.2;
+  for (const side of [-1, 1]) {
+    const x = SANS_X + side * 175, y = 120 + Math.sin(t * 1.8 + side) * 9;
+    const open = 0.35 + 0.3 * Math.sin(t * 2.6 + side);
+    ctx.save(); ctx.globalAlpha = alpha;
+    const g = ctx.createRadialGradient(x, y, 10, x, y, 110);
+    g.addColorStop(0, 'rgba(255,30,60,0.35)'); g.addColorStop(1, 'rgba(255,30,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 110, y - 110, 220, 220);
+    ctx.translate(x, y); ctx.rotate(side * (0.38 + Math.sin(t * 1.3) * 0.05));
+    const mg = ctx.createRadialGradient(0, 20 * sz, 0, 0, 20 * sz, 12 * sz);
+    mg.addColorStop(0, `rgba(255,255,255,${0.5 + open * 0.5})`); mg.addColorStop(1, 'rgba(255,60,90,0)');
+    ctx.fillStyle = mg; ctx.fillRect(-12 * sz, 8 * sz, 24 * sz, 24 * sz);
+    ctx.drawImage(SPR.blJaw, -20 * sz, (14 + open * 9) * sz, 40 * sz, 14 * sz);
+    ctx.drawImage(SPR.blTopOpen, -20 * sz, -18 * sz, 40 * sz, 36 * sz);
+    for (const [ex, col] of [[-7.5, side < 0 ? '80,200,255' : '255,40,60'], [7.5, side < 0 ? '255,40,60' : '80,200,255']]) {
+      const eg = ctx.createRadialGradient(ex * sz, -4.5 * sz, 0, ex * sz, -4.5 * sz, 6 * sz);
+      eg.addColorStop(0, `rgba(${col},0.95)`); eg.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = eg; ctx.fillRect((ex - 6) * sz, -10.5 * sz, 12 * sz, 12 * sz);
+    }
+    // énergie aspirée dans la gueule
+    const my = (17 + open * 4) * sz;
+    for (let i = 0; i < 8; i++) {
+      const ph = (t * 1.5 + i / 8) % 1, a = i * 0.8 + t;
+      ctx.fillStyle = i % 2 ? '#fff' : '#ff4060'; ctx.globalAlpha = alpha * ph;
+      ctx.fillRect(Math.cos(a) * 40 * (1 - ph), my + 12 + Math.sin(a) * 30 * (1 - ph), 3, 3);
+    }
+    ctx.restore();
+  }
+}
 function renderBattle() {
   const b = B.box, s = B.sans, ph = B.phase;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (s.p2) {
+    const gr = ctx.createRadialGradient(SANS_X, 160, 10, SANS_X, 160, 260);
+    gr.addColorStop(0, `rgba(170,0,30,${0.35 + 0.1 * Math.sin(S.t * 3)})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, 250);
+  }
+  if (s.p2) drawGuardians(ph === 'rise' ? clamp((B.timer - 1.2) / 1.5, 0, 1) : s.alpha);
   if (s.alpha > 0) {
     ctx.globalAlpha = s.alpha;
-    const so = { eyes: sansEyes(), sweat: s.sweat, arm: s.arm, armT: s.armT, hurt: s.hurt, still: s.sleep || s.hurt, alpha: s.alpha,
+    const so = { eyes: sansEyes(), sweat: s.sweat, arm: s.arm, armT: s.armT, hurt: s.hurt, p2: s.p2, aura: s.p2 || (ph === 'rise' && B.timer > 0.8), still: s.sleep || s.hurt, alpha: s.alpha,
       headDY: s.sleep ? 2 + Math.round(Math.sin(S.t * 1.5)) : 0, talking: ph === 'talk' && !B.bubble.pageDone };
     if (s.dodgeT >= 0 && s.dodgeT < 1.05) for (const k of [0.66, 0.33]) {
       ctx.globalAlpha = 0.22 * s.alpha; drawSans(SANS_X + s.dx * k, SANS_BASE, 2, { ...so, alpha: 0.22 }); ctx.globalAlpha = s.alpha;
@@ -1257,6 +1434,7 @@ function renderBattle() {
     ctx.fillStyle = '#404040'; ctx.fillRect(SANS_X - 50, 62, 100, 12);
     ctx.fillStyle = '#00ff00'; ctx.fillRect(SANS_X - 50, 62, 100 * s.hp, 12);
   }
+  if (s.p2) drawEnemyBar();
   drawFx();
   // boîte
   ctx.fillStyle = '#000'; ctx.fillRect(b.l, b.t, b.r - b.l, b.b - b.t);
@@ -1295,6 +1473,7 @@ function renderBattle() {
   if (ph === 'talk' || (ph === 'trap')) drawBubble(B.bubble, SANS_X + 64 + s.dx, 62);
   drawHUD();
   drawButtons(['menu', 'fightSel', 'actSel', 'actOpt', 'itemSel', 'mercySel', 'finalMenu'].includes(ph), B.btn);
+  if (B.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${B.flash * 3})`; ctx.fillRect(0, 0, W, H); }
   if (B.practice) txt('ENTRAÎNEMENT · X pour quitter', 320, 8, { font: F(14, F_UI), color: COL.grey, align: 'center' });
 }
 
