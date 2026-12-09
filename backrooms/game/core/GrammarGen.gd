@@ -521,16 +521,22 @@ func _g_lattice() -> void:
 		var y0 := 1.25
 		var cw := lerpf(0.75, 1.20, _hf(int(m.x * 7.0) + cx * 97, int(m.y * 7.0) + cy * 89, 255))
 		var half := maxf(w * 0.5 + 0.4, cw * 0.5)
+		# le boyau est centre sur un demi-metre (au plus 0,5 m de l'axe, toujours dans la galerie
+		# des que w >= cw + 1) : la grille de connectivite au metre le voit comme un passage
+		var cc: float = m.y if ax == 0 else m.x
+		var ca: float = floorf(cc) + 0.5
+		if absf(ca - cc) > w * 0.5 - cw * 0.5:
+			ca = cc
 		if ax == 0:
 			_blk(m.x - 1.3, m.y - half, m.x + 1.3, m.y + half, {"y0": y0, "h": hh - y0 + 0.02})
 			if w > cw:
-				_blk(m.x - 1.3, m.y - half, m.x + 1.3, m.y - cw * 0.5, {"h": y0 + 0.01})
-				_blk(m.x - 1.3, m.y + cw * 0.5, m.x + 1.3, m.y + half, {"h": y0 + 0.01})
+				_blk(m.x - 1.3, m.y - half, m.x + 1.3, ca - cw * 0.5, {"h": y0 + 0.01})
+				_blk(m.x - 1.3, ca + cw * 0.5, m.x + 1.3, m.y + half, {"h": y0 + 0.01})
 		else:
 			_blk(m.x - half, m.y - 1.3, m.x + half, m.y + 1.3, {"y0": y0, "h": hh - y0 + 0.02})
 			if w > cw:
-				_blk(m.x - half, m.y - 1.3, m.x - cw * 0.5, m.y + 1.3, {"h": y0 + 0.01})
-				_blk(m.x + cw * 0.5, m.y - 1.3, m.x + half, m.y + 1.3, {"h": y0 + 0.01})
+				_blk(m.x - half, m.y - 1.3, ca - cw * 0.5, m.y + 1.3, {"h": y0 + 0.01})
+				_blk(ca + cw * 0.5, m.y - 1.3, m.x + half, m.y + 1.3, {"h": y0 + 0.01})
 	# barreaux d'acier en travers des impasses
 	for pb in post_bars:
 		var bp: Vector2 = pb[0]; var dir: Vector2i = pb[1]
