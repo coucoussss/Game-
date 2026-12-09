@@ -1,0 +1,32 @@
+UNIVERS BACKROOMS - version corrigée du 9 décembre 2026 (Windows 64 bits)
+=========================================================================
+
+Le jeu complet (483 Mo) est découpé en 70 morceaux, car l'outil d'envoi vers
+Google Drive refuse les fichiers de plus de 7 Mo.
+
+MARCHE À SUIVRE
+1. Dans Google Drive, clic droit sur ce dossier > « Télécharger ».
+   Drive crée un .zip du dossier : attends qu'il soit fini.
+2. Clic droit sur ce .zip > « Extraire tout... ».
+3. Dans le dossier extrait, double-clic sur RECOLLER.cmd.
+   (Si Windows affiche « Windows a protégé votre ordinateur » : « Informations
+   complémentaires » > « Exécuter quand même ». Le script ne demande aucun droit
+   administrateur.)
+4. Le script retrouve les 70 morceaux (dans son dossier ou dans Téléchargements,
+   même encore dans le .zip de Drive), les recolle, vérifie l'empreinte SHA-256,
+   décompresse le jeu dans « Univers-Backrooms », puis le lance.
+
+Ensuite, lance directement « Univers-Backrooms\Univers Backrooms.exe ».
+(« Univers Backrooms.console.exe » fait la même chose avec une console de journal.)
+
+SANS LE SCRIPT (à la main)
+Ouvre une invite de commandes dans le dossier des morceaux et tape :
+  copy /b Univers-Backrooms-Windows.zip.0* Univers-Backrooms-Windows.zip
+puis extrais Univers-Backrooms-Windows.zip.
+SHA-256 attendu : ba9f80d11313d586526de5d29416e59fa275227b14ddfda75cd9e2540f113239
+
+CE QUI A ÉTÉ CORRIGÉ
+L'ancienne archive portable lançait l'éditeur Godot sur le projet brut, sans son
+cache d'import : les classes du jeu n'étaient pas enregistrées (117 erreurs de
+script) et le jeu ne démarrait pas. Cette version est un vrai export Windows
+(exe + pck) qui contient tous les sons, textures et données du jeu.
