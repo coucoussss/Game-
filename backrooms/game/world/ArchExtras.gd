@@ -220,7 +220,7 @@ static func _prepare_gltf_mat(mat: Material) -> Material:
 static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
 	if _gltf_cache.has(rel_path):
 		return _gltf_cache[rel_path]
-	var abs_p := ProjectSettings.globalize_path("res://" + rel_path)
+	var abs_p := ("res://" + rel_path)
 	if not FileAccess.file_exists(abs_p):
 		_gltf_cache[rel_path] = null
 		return null

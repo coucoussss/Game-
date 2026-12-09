@@ -31,7 +31,7 @@ var surface_kind: String = "carpet"
 static func load_tex(rel_path: String) -> Texture2D:
 	if _tex_cache.has(rel_path):
 		return _tex_cache[rel_path]
-	var abs_p := ProjectSettings.globalize_path("res://" + rel_path)
+	var abs_p := ("res://" + rel_path)
 	if FileAccess.file_exists(abs_p):
 		var img := Image.load_from_file(abs_p)
 		if img != null and not img.is_empty():

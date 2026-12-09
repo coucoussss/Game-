@@ -55,7 +55,7 @@ static func _dtex(name: String) -> Texture2D:
 	if _decal_tex.has(name):
 		return _decal_tex[name]
 	var path := "res://assets/textures/decals/%s.png" % name
-	var abs_p := ProjectSettings.globalize_path(path)
+	var abs_p := (path)
 	if FileAccess.file_exists(abs_p):
 		var img := Image.load_from_file(abs_p)
 		if img != null and not img.is_empty():

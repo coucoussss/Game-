@@ -9,7 +9,7 @@ static func load_wav(file_name: String, looped: bool = false) -> AudioStreamWAV:
 	var key := file_name + (":L" if looped else "")
 	if _cache.has(key):
 		return _cache[key]
-	var abs_p := ProjectSettings.globalize_path("res://assets/audio/" + file_name)
+	var abs_p := ("res://assets/audio/" + file_name)
 	var f := FileAccess.open(abs_p, FileAccess.READ)
 	if f == null:
 		f = FileAccess.open("res://assets/audio/" + file_name, FileAccess.READ)

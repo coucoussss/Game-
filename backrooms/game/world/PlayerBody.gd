@@ -30,7 +30,7 @@ func _ready() -> void:
 	else:
 		var doc := GLTFDocument.new()
 		var st := GLTFState.new()
-		if doc.append_from_file(ProjectSettings.globalize_path(MODEL_PATH), st) == OK:
+		if doc.append_from_file((MODEL_PATH), st) == OK:
 			_root = doc.generate_scene(st) as Node3D
 	if _root == null:
 		push_warning("PlayerBody: modele introuvable " + MODEL_PATH)

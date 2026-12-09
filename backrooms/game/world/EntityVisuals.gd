@@ -16,7 +16,7 @@ var _alert_cur: float = 0.0
 static func _load_sculpted_mesh(glb_name: String) -> Mesh:
 	if _mesh_cache.has(glb_name):
 		return _mesh_cache[glb_name]
-	var abs_p := ProjectSettings.globalize_path("res://assets/entities/" + glb_name)
+	var abs_p := ("res://assets/entities/" + glb_name)
 	if not FileAccess.file_exists(abs_p):
 		return null
 	var doc := GLTFDocument.new()
