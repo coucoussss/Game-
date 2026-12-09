@@ -338,6 +338,7 @@ func _apply_atmosphere(l: Laws) -> void:
 	env.fog_density = l.fog_density
 	env.volumetric_fog_density = clampf(l.fog_density * 0.85, 0.008, 0.045)
 	env.tonemap_exposure = 1.0
+	env.volumetric_fog_anisotropy = 0.2
 	# un ciel de ville pose par un niveau precedent ne doit pas rester sur les autres
 	if l.palette != "urban" and _urban_sky != null and env.sky == _urban_sky:
 		env.background_mode = Environment.BG_COLOR
@@ -404,12 +405,19 @@ func _apply_atmosphere(l: Laws) -> void:
 			env.volumetric_fog_albedo = Color(0.45, 0.48, 0.52, 1)
 			env.volumetric_fog_emission = Color(0.0, 0.0, 0.0, 1)
 		"pool_tile":
-			env.background_color = Color(0.62, 0.80, 0.84, 1)
-			env.ambient_light_color = Color(0.65, 0.85, 0.88, 1)
-			env.ambient_light_energy = 0.52
-			env.fog_light_color = Color(0.72, 0.92, 0.94, 1)
-			env.volumetric_fog_albedo = Color(0.92, 0.98, 1.0, 1)
-			env.volumetric_fog_emission = Color(0.20, 0.30, 0.32, 1)
+			# rapport Poolrooms (regles 1 et 17) : ambiance quasi nulle (0,02-0,05) pour que les
+			# recoins sans vue sur un puits de lumiere tombent dans le noir ; tout vient du SDFGI
+			# (rebonds 0,80 sur la ceramique) ; brume humide tres legere #DCEAEF, anisotropie 0,65
+			env.background_color = Color(0.02, 0.025, 0.03, 1)
+			env.ambient_light_color = Color(0.80, 0.86, 0.90, 1)
+			env.ambient_light_energy = 0.05
+			env.tonemap_exposure = 0.82
+			env.fog_density = l.fog_density * 0.12
+			env.fog_light_color = Color(0.45, 0.50, 0.53, 1)
+			env.volumetric_fog_density = 0.005
+			env.volumetric_fog_albedo = Color(0.863, 0.918, 0.937, 1)
+			env.volumetric_fog_emission = Color(0.0, 0.0, 0.0, 1)
+			env.volumetric_fog_anisotropy = 0.65
 		"aquatic", "cavern":
 			env.background_color = Color(0.03, 0.07, 0.10, 1)
 			env.ambient_light_color = Color(0.10, 0.18, 0.24, 1)

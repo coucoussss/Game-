@@ -37,6 +37,8 @@ var damp_zones: Array = []       # Array de Vector3(local_x, local_z, radius)
 var slide_zones: Array = []      # Array de {start:Vector3, end:Vector3, dir:Vector3}
 var portals: Array = []          # Array de {x,z,y,r,kind} (local) : passages vers un niveau improbable
 var interactables: Array = []    # Array de Dictionary {kind, id, pos:Vector3, node:Node3D, col:CollisionShape3D, open:bool}
+var st_pdark: SurfaceTool = null
+var st_pblue: SurfaceTool = null
 var steady_lights: Array = []    # Array de { "light": Light3D, "bounce": OmniLight3D, "base_e": float }
 var _flickers: Array = []
 var _anim_doors: Array = []      # Portes animees en souplesse sur leurs gonds
@@ -169,6 +171,8 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 	# Sol par cellule : permet de creuser de VRAIS puits, fosses souterraines et Pitfalls !
 	var holes: Array = data.get("holes", [])
 	var st_pit := _begin_st()
+	st_pdark = _begin_st()
+	st_pblue = _begin_st()
 	if pit_cells.is_empty():
 		# sol generique : rectangle du chunk MOINS les fosses des matrices (rapport Gemini :
 		# fosses 1,8-2,5 m separees par des margelles de 0,45-0,70 m, sans collision dedans)
@@ -177,7 +181,9 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 			rects = _rect_sub(rects, Rect2(float(hz["x"]), float(hz["z"]), float(hz["w"]), float(hz["d"])))
 		for bz0 in data.get("basins", []):
 			rects = _rect_sub(rects, Rect2(float(bz0["x"]), float(bz0["z"]), float(bz0["w"]), float(bz0["d"])))
-			_build_basin(st_floor, st_wall, st_trim, bz0, mats, world_ox, world_oz)
+			var btile := str(bz0.get("tile", ""))
+			var bst: SurfaceTool = st_pdark if btile == "dark" else (st_pblue if btile == "blue" else null)
+			_build_basin(bst if bst != null else st_floor, bst if bst != null else st_wall, st_trim, bz0, mats, world_ox, world_oz)
 		for rc: Rect2 in rects:
 			var fsz := Vector3(rc.size.x, 0.24, rc.size.y)
 			var fc := Vector3(rc.get_center().x, -0.12, rc.get_center().y)
@@ -355,8 +361,24 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 				if h0 >= 60.0:
 					ti = ti1
 					continue
-				_add_box_st(st_ceil, Vector3(cw, 0.24, 6.0), Vector3(ti * 6.0 + cw * 0.5, h0 + 0.115, tj * 6.0 + 3.0), mats.ceil_uv_scale, world_ox, world_oz)
+				# puits de lumiere zenithaux (Poolrooms) : la dalle est percee a leur emplacement
+				var slab_rects: Array = [Rect2(ti * 6.0, tj * 6.0, cw, 6.0)]
+				for skl in data.get("skylights", []):
+					slab_rects = _rect_sub(slab_rects, Rect2(float(skl["x"]), float(skl["z"]), float(skl["w"]), float(skl["d"])))
+				for srr: Rect2 in slab_rects:
+					_add_box_st(st_ceil, Vector3(srr.size.x, 0.24, srr.size.y), Vector3(srr.get_center().x, h0 + 0.115, srr.get_center().y), mats.ceil_uv_scale, world_ox, world_oz)
 				ti = ti1
+		for skl2 in data.get("skylights", []):
+			_build_skylight(st_ceil, skl2, mats, world_ox, world_oz)
+		for uwl in data.get("uw_lights", []):
+			_build_uw_light(uwl)
+		# grilles de machinerie immergees : bourdonnement de pompe 50-120 Hz tres discret (regle 27)
+		if with_audio:
+			for gr in data.get("grates", []):
+				var gap := AudioStreamPlayer3D.new()
+				BkrAudioEngine.configure_3d_loop(gap, BkrAudioSynth.get_hum(), Vector3(float(gr["x"]), float(gr["y"]), float(gr["z"])), -30.0, 10.0)
+				gap.pitch_scale = 0.85
+				add_child(gap)
 		# retombees (soffites) : la tuile haute ferme le vide jusqu'au plafond bas voisin,
 		# avec une corniche alu au bas de la retombee (les petits decrochements < 65 cm sont en platre de plafond)
 		for tj in 8:
@@ -550,6 +572,9 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 	var st_arch := _begin_st()
 	var st_manila := _begin_st()
 	var st_dkind := _begin_st()
+	# Poolrooms : bandeaux de mosaique sombre et baies laiteuses sur le « vide blanc »
+	var st_pband := _begin_st()
+	var st_void := _begin_st()
 	for b in data.get("blocks", []):
 		var brot := float(b.get("rot", 0.0))
 		var bext := maxf(float(b["w"]), float(b["d"])) if absf(brot) > 0.001 else 0.0
@@ -572,6 +597,8 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 				"ceil": st_k = st_ceil
 				"arch_wall": st_k = st_arch
 				"lit": st_k = st_on
+				"pool_band": st_k = st_pband
+				"void_white": st_k = st_void
 			if absf(brot) < 0.001:
 				_add_box_st(st_k, bsz2, bc2, mats.floor_uv_scale if bk2 == "floor" else mats.wall_uv_scale, world_ox, world_oz)
 				if by0 < 0.01 and bk2 in ["wall", "arch_wall"] and bh > 1.0:
@@ -870,6 +897,10 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 	_commit_st(st_outlet, mats.outlet)
 	_commit_st(st_wood, mats.door_mat)
 	_commit_st(st_dkind, _pit_material())
+	_commit_st(st_pband, mats.pool_band if mats.pool_band != null else mats.baseboard)
+	_commit_st(st_void, _void_white_mat(mats))
+	_commit_st(st_pdark, mats.pool_dark if mats.pool_dark != null else mats.wallpaper)
+	_commit_st(st_pblue, mats.pool_blue if mats.pool_blue != null else mats.wallpaper)
 
 	# numeros peints (portes du Level 21, chambres d'hotel)
 	for lb in data.get("labels", []):
@@ -1123,6 +1154,80 @@ func _wall_fixtures(st_o: SurfaceTool, st_f: SurfaceTool, st_d: SurfaceTool, bsz
 					_add_box_st(st_f, lsz, fc + n * 0.004 + Vector3(0, ly, 0), 1.0, 0, 0)
 			u += 1.8 + hh * 2.6
 			k += 1
+
+# Puits de lumiere zenithal (rapport Poolrooms, regles 2, 8, 16) : cheminee carrelee de 2 a 6 m
+# qui cache le ciel, fermee en haut par un plan laiteux #F5FAFF (HDR) ; un projecteur large au
+# sommet eclaire la salle en oblique (25 a 55 deg de la verticale) a 5 400-6 200 K.
+func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox: float, woz: float) -> void:
+	var x := float(sk["x"]); var z := float(sk["z"]); var w := float(sk["w"]); var d := float(sk["d"])
+	var cx0 := x + w * 0.5; var cz0 := z + d * 0.5
+	var h0 := _h_at(cx0, cz0)
+	var dep := float(sk.get("depth", 3.0))
+	var t := 0.2
+	var top := h0 + dep
+	for side in [[Vector3(w + 2.0 * t, dep, t), Vector3(cx0, h0 + dep * 0.5, z - t * 0.5)],
+			[Vector3(w + 2.0 * t, dep, t), Vector3(cx0, h0 + dep * 0.5, z + d + t * 0.5)],
+			[Vector3(t, dep, d), Vector3(x - t * 0.5, h0 + dep * 0.5, cz0)],
+			[Vector3(t, dep, d), Vector3(x + w + t * 0.5, h0 + dep * 0.5, cz0)]]:
+		_add_box_st(st_c, side[0], side[1], mats.wall_uv_scale, wox, woz)
+	_void_white_mat(mats)
+	var pm := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, 0.05, d)
+	pm.mesh = bm
+	pm.material_override = mats.skylight
+	pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pm.position = Vector3(cx0, top + 0.02, cz0)
+	add_child(pm)
+	# Kelvin -> couleur : 5 400 K (0,97 / 0,96 / 0,93) a 6 200 K (0,94 / 0,96 / 1,0)
+	var k := clampf(float(sk.get("kelvin", 5800.0)), 5400.0, 6800.0)
+	var u := (k - 5400.0) / 1400.0
+	var col := Color(lerpf(1.0, 0.92, u), lerpf(0.965, 0.965, u), lerpf(0.925, 1.0, u))
+	var sp := SpotLight3D.new()
+	sp.position = Vector3(cx0, top - 0.1, cz0)
+	# incidence oblique : rotation autour d'un axe horizontal tire par le generateur
+	var tilt := deg_to_rad(float(sk.get("tilt", 35.0)))
+	var yaw := float(sk.get("yaw", 0.0))
+	sp.rotation = Vector3(-PI * 0.5 + tilt, yaw, 0.0)
+	sp.light_color = col
+	sp.light_energy = 5.0 * clampf(w * d / 9.0, 0.6, 2.2)
+	sp.light_size = minf(w, d) * 0.5
+	sp.spot_range = top + 14.0
+	sp.spot_angle = 58.0
+	sp.spot_angle_attenuation = 1.2
+	sp.spot_attenuation = 0.6
+	sp.shadow_enabled = false
+	sp.shadow_blur = 2.4
+	sp.light_volumetric_fog_energy = 0.0
+	sp.visible = false
+	add_child(sp)
+	steady_lights.append({"light": sp, "base_e": sp.light_energy})
+
+func _void_white_mat(mats: BkrMaterials) -> Material:
+	if mats.skylight == null:
+		var em := StandardMaterial3D.new()
+		em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		em.albedo_color = Color(0.961, 0.98, 1.0)
+		em.emission_enabled = true
+		em.emission = Color(0.961, 0.98, 1.0)
+		em.emission_energy_multiplier = 4.5
+		mats.skylight = em
+	return mats.skylight
+
+# projecteur immerge au fond d'une fosse (7 000-8 500 K) : revele les parois et la grille
+func _build_uw_light(u: Dictionary) -> void:
+	var k := clampf(float(u.get("kelvin", 7500.0)), 6500.0, 9000.0)
+	var v := (k - 6500.0) / 2500.0
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(float(u["x"]), float(u["y"]), float(u["z"]))
+	ol.light_color = Color(lerpf(0.86, 0.78, v), lerpf(0.93, 0.90, v), 1.0)
+	ol.light_energy = 2.2
+	ol.omni_range = 9.0
+	ol.omni_attenuation = 1.4
+	ol.shadow_enabled = false
+	ol.visible = false
+	add_child(ol)
+	steady_lights.append({"light": ol, "base_e": ol.light_energy})
 
 func _add_col(size: Vector3, pos: Vector3, rot_y: float = 0.0) -> void:
 	var col := CollisionShape3D.new()

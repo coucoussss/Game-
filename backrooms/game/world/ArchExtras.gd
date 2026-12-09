@@ -12,7 +12,8 @@ static func build_staircase(
 	start_pos: Vector3, dir_vec: Vector3, width: float, rise_h: float, run_len: float,
 	uv_s: float, wox: float, woz: float, with_railing: bool = true
 ) -> void:
-	var n_steps := 14
+	# marches normees (EN 15288 / rapport Poolrooms regle 25) : ~0,17 m de hauteur chacune
+	var n_steps := clampi(roundi(absf(rise_h) / 0.17), 1, 80)
 	var step_h := rise_h / float(n_steps)
 	var step_d := run_len / float(n_steps)
 	var along_z := absf(dir_vec.z) > 0.5
@@ -33,10 +34,9 @@ static func build_staircase(
 		chunk._add_box_st(st_trim, nsize, npos, 0.5, 0, 0)
 
 	# Garde-corps lateraux d'escalier
-	if with_railing:
+	if with_railing and absf(rise_h) > 0.6:
 		for side in [-1.0, 1.0]:
-			for p_i in [0, 7, 13]:
-				var u := float(p_i) / 13.0
+			for u: float in [0.0, 0.5, 1.0]:
 				var ppos := start_pos + dir_vec * (u * run_len)
 				ppos.y = start_pos.y + u * rise_h + 0.52
 				if along_z: ppos.x += side * (width * 0.48)
@@ -276,6 +276,75 @@ static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
 	_gltf_cache[rel_path] = merged
 	return merged
 
+# GLB mis a l'echelle reelle : la plus grande dimension horizontale vaut 'size' metres
+static func _spawn_sized(chunk: ChunkView, rel_path: String, pos: Vector3, yaw: float, size: float, deform_tf: Transform3D) -> void:
+	var mesh := _load_gltf_mesh(rel_path)
+	if mesh == null:
+		return
+	var ab := mesh.get_aabb()
+	var k := size / maxf(0.001, maxf(ab.size.x, ab.size.z))
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k)
+	var center := ab.get_center()
+	var p := pos - b * Vector3(center.x, ab.position.y + ab.size.y * 0.5, center.z)
+	_spawn_gltf(chunk, rel_path, Transform3D(b, p), deform_tf)
+
+static var _ring_mat: StandardMaterial3D = null
+static var _ball_mat: StandardMaterial3D = null
+
+# bouee gonflable rayee (aucun modele CC0 fiable : tore genere, quartiers blanc / rouge)
+static func _build_swim_ring(chunk: ChunkView, pos: Vector3, yaw: float) -> void:
+	if _ring_mat == null:
+		var img := Image.create(64, 8, false, Image.FORMAT_RGB8)
+		for x in 64:
+			var red := (x / 8) % 2 == 0
+			for y in 8:
+				img.set_pixel(x, y, Color(0.92, 0.18, 0.16) if red else Color(0.96, 0.95, 0.92))
+		_ring_mat = StandardMaterial3D.new()
+		_ring_mat.albedo_texture = ImageTexture.create_from_image(img)
+		_ring_mat.roughness = 0.28
+		_ring_mat.clearcoat_enabled = true
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.2
+	tm.outer_radius = 0.45
+	var mi := MeshInstance3D.new()
+	mi.mesh = tm
+	mi.material_override = _ring_mat
+	mi.position = pos
+	mi.rotation = Vector3(0.06, yaw, 0.04)
+	chunk.add_child(mi)
+
+# ballon de plage a six quartiers
+static func _build_beach_ball(chunk: ChunkView, pos: Vector3) -> void:
+	if _ball_mat == null:
+		var img := Image.create(96, 8, false, Image.FORMAT_RGB8)
+		var cols := [Color(0.95, 0.2, 0.18), Color(0.97, 0.96, 0.93), Color(0.2, 0.45, 0.9), Color(0.97, 0.96, 0.93), Color(0.98, 0.78, 0.15), Color(0.97, 0.96, 0.93)]
+		for x in 96:
+			for y in 8:
+				img.set_pixel(x, y, cols[x / 16])
+		_ball_mat = StandardMaterial3D.new()
+		_ball_mat.albedo_texture = ImageTexture.create_from_image(img)
+		_ball_mat.roughness = 0.3
+	var sm := SphereMesh.new()
+	sm.radius = 0.25
+	sm.height = 0.5
+	var mi := MeshInstance3D.new()
+	mi.mesh = sm
+	mi.material_override = _ball_mat
+	mi.position = pos
+	chunk.add_child(mi)
+
+# echelle de bassin en inox 316 brosse : deux main-courantes cintrees + 3 marches
+static func _build_pool_ladder(chunk: ChunkView, st_metal: SurfaceTool, pos: Vector3, yaw_q: int) -> void:
+	var along_x := yaw_q % 2 == 1
+	var p := Vector3(pos.x, 0.0, pos.z)
+	for side: float in [-0.25, 0.25]:
+		var o := Vector3(0, 0, side) if along_x else Vector3(side, 0, 0)
+		chunk._add_box_st(st_metal, Vector3(0.045, 1.9, 0.045), p + o + Vector3(0, -0.15, 0), 1.0, 0, 0)
+		chunk._add_box_st(st_metal, Vector3(0.045, 0.045, 0.35) if not along_x else Vector3(0.35, 0.045, 0.045),
+			p + o + Vector3(0, 0.8, 0) + (Vector3(-0.17, 0, 0) if along_x else Vector3(0, 0, -0.17)), 1.0, 0, 0)
+	for k in 3:
+		chunk._add_box_st(st_metal, Vector3(0.08, 0.03, 0.5) if along_x else Vector3(0.5, 0.03, 0.08), p + Vector3(0, -0.2 - k * 0.3, 0), 1.0, 0, 0)
+
 static func _spawn_gltf(
 	chunk: ChunkView, rel_path: String, local_tf: Transform3D,
 	deform_tf: Transform3D = Transform3D.IDENTITY, vis_end: float = 24.0
@@ -358,6 +427,19 @@ static func build_furniture(
 				for sy in [0.15, 0.78, 1.42, 2.05]:
 					chunk._add_box_st(st_metal, Vector3(rw, 0.04, rd), pos + Vector3(0, sy, 0), 1.0, 0, 0)
 			chunk._add_col(Vector3(rw, 1.62, rd), pos + Vector3(0, 0.81, 0))
+		# Poolrooms (accessoires CC0, recherche/poolrooms_assets.md) : < 1 % des salles, flottants
+		"pool_buoy":
+			_spawn_sized(chunk, "assets/poolrooms/props/lifebuoy-ring.glb", pos + Vector3(0, -0.04, 0), yaw_rad, 0.76, deform_tf)
+		"pool_noodle":
+			_spawn_sized(chunk, "assets/poolrooms/props/foam-pool-noodle.glb", pos + Vector3(0, -0.02, 0), yaw_rad, 1.6, deform_tf)
+		"pool_kickboard":
+			_spawn_sized(chunk, "assets/poolrooms/props/swim-kickboard.glb", pos + Vector3(0, -0.01, 0), yaw_rad, 0.48, deform_tf)
+		"pool_ring":
+			_build_swim_ring(chunk, pos + Vector3(0, 0.02, 0), yaw_rad)
+		"beach_ball":
+			_build_beach_ball(chunk, pos + Vector3(0, 0.12, 0))
+		"pool_ladder":
+			_build_pool_ladder(chunk, st_metal, pos, yaw_q)
 		"fire_extinguisher":
 			var ok_ext := _spawn_gltf(
 				chunk, "assets/furniture/korean_fire_extinguisher_01/korean_fire_extinguisher_01_1k.gltf",

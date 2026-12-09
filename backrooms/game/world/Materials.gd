@@ -23,6 +23,11 @@ var almond_mat: StandardMaterial3D
 var damp: StandardMaterial3D
 var outlet: StandardMaterial3D
 var water_mat: ShaderMaterial
+# Poolrooms : carrelages par zone (Deep End bleu nuit, mosaique bleue rare, bandeaux sombres)
+var pool_dark: Material
+var pool_blue: Material
+var pool_band: Material
+var skylight: StandardMaterial3D
 var floor_uv_scale: float = 0.52
 var wall_uv_scale: float = 0.42
 var ceil_uv_scale: float = 0.42
@@ -61,6 +66,11 @@ const REAL := {
 	"urban_asphalt": [0, 0.35, 1.0],          # Asphalt033 4K
 	"office_carpet": [0, 0.80, 1.0],          # Carpet012 4K
 	"hotel_carpet": [3, 0.50, 1.0],           # Carpet005 4K (motif : pas de distorsion)
+	# Poolrooms (CC0, voir recherche/poolrooms_assets.md) : mode 4 = carrelage clinique
+	"pool_white": [4, 1.0, 8.0],              # ambientCG Tiles107 : 8 carreaux de 12,5 cm par metre
+	"pool_dark": [4, 1.0 / 1.2, 12.0],        # ambientCG Tiles135A : carreaux de 10 cm bleu nuit
+	"pool_blue": [4, 1.0 / 0.6, 12.0],        # ambientCG Tiles132A : mosaique de 5 cm
+	"pool_band": [4, 1.0 / 0.8, 16.0],        # Amini Allight small-tile : mosaique sombre de 5 cm
 }
 
 static func _make_surface_mat(set_name: String, tint: Color, nrm_scale: float, mode: int, wall_flag: bool, seed_val: float, wear_val: float, wet_val: float, ceil_h: float) -> Material:
@@ -212,14 +222,25 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 			m.baseboard = _plain_pbr(Color(0.08, 0.08, 0.09), 0.6, 0.6)
 			m.surface_kind = "metal"
 		"pool_tile":
-			m.carpet = _make_surface_mat("pool_tiles", f_tint, 1.30, 1, false, p_seed, 0.08, 0.35, H)
-			m.wallpaper = _make_surface_mat("pool_tiles", w_tint, 1.30, 1, true, p_seed, 0.08, 0.25, H)
-			m.ceiling = _make_surface_mat("pool_tiles", Color(0.96, 0.99, 1.0), 1.1, 1, false, p_seed, 0.05, 0.0, H)
-			m.baseboard = _make_surface_mat("pool_tiles", Color(0.75, 0.92, 0.94), 1.2, 1, true, p_seed, 0.05, 0.0, H)
+			# rapport Poolrooms (regles 3, 4, 12) : carreaux de 12,5 cm, blanc #EAECEB (jamais #FFFFFF),
+			# murs R 0,22, plages R 0,48, plafond R 0,30 ; aucune salissure (wear 0)
+			var wl := laws.water_height
+			var white := Color(0.918, 0.926, 0.922)
+			m.carpet = _pool_mat("pool_white", white, 0.48, wl, 1.0, false, p_seed, H)
+			m.wallpaper = _pool_mat("pool_white", white, 0.22, wl, 1.0, true, p_seed, H)
+			m.ceiling = _pool_mat("pool_white", Color(0.925, 0.933, 0.929), 0.30, wl, 1.0, false, p_seed, H)
+			m.baseboard = _pool_mat("pool_white", Color(0.94, 0.95, 0.945), 0.42, wl, 1.0, true, p_seed, H)
+			m.pool_dark = _pool_mat("pool_dark", Color(1, 1, 1), 0.14, wl, 0.6, true, p_seed, H)
+			m.pool_blue = _pool_mat("pool_blue", Color(0.85, 0.95, 1.0), 0.16, wl, 1.0, true, p_seed, H)
+			m.pool_band = _pool_mat("pool_band", Color(1, 1, 1), 0.16, wl, 0.8, true, p_seed, H)
 			m.surface_kind = "water_tile"
-			m.floor_uv_scale = 0.65; m.wall_uv_scale = 0.65
-			m.water_mat = _make_water_mat(Color(0.35, 0.88, 0.88), Color(0.06, 0.44, 0.52), 1.2)
-			light_col = Color(0.95, 0.99, 1.0); light_e = 4.2
+			# eau : turquoise #38B6C4 vers 1-2 m, bleu-vert profond #0B3B49 au-dela de 4 m
+			m.water_mat = _make_water_mat(Color(0.22, 0.71, 0.77), Color(0.043, 0.231, 0.286), 1.4)
+			# clapotis permanent (regle 13) : 10 mm crete-a-crete, ~0,25 m/s, sans ecume
+			m.water_mat.set_shader_parameter("wave_amp", 0.005)
+			m.water_mat.set_shader_parameter("wave_speed", 0.4)
+			# lumiere du jour neutre 5 400-6 200 K (puits zenithaux), jamais de neon
+			light_col = Color(0.97, 0.985, 1.0); light_e = 4.2
 		"aquatic", "arctic":
 			m.carpet = _make_surface_mat("concrete_industrial", Color(0.65, 0.78, 0.86) * f_tint, 1.3, 0, false, p_seed, wear, 0.85, H)
 			m.wallpaper = _make_surface_mat("plaster_aged", Color(0.72, 0.84, 0.92) * w_tint, 1.25, 0, true, p_seed, wear, 0.6, H)
@@ -278,6 +299,16 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 	m.panel_dead = _panel_dead_mat()
 	m.damp = _damp_decal_mat()
 	return m
+
+# carrelage de piscine clinique (mode 4 du shader) : rugosite cible, ligne d'eau, caustiques
+static func _pool_mat(set_name: String, tint: Color, rough: float, water_y: float, caust: float, wall: bool, seed_val: float, H: float) -> Material:
+	var mt := _make_surface_mat(set_name, tint, 0.9, 4, wall, seed_val, 0.0, 0.0, H)
+	if mt is ShaderMaterial:
+		var sm := mt as ShaderMaterial
+		sm.set_shader_parameter("rough_target", rough)
+		sm.set_shader_parameter("water_line", water_y)
+		sm.set_shader_parameter("caustic_amount", caust)
+	return mt
 
 static func _make_water_mat(shallow: Color, deep: Color, clar: float) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()

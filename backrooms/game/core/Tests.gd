@@ -4,6 +4,13 @@ extends SceneTree
 
 func _init() -> void:
 	var fails := 0
+	# BKR_TEST=_t_poolrooms_report : ne lance qu'un test (iteration rapide)
+	var only := OS.get_environment("BKR_TEST")
+	if only != "":
+		fails = int(call(only))
+		print("\n==== ", ("TEST OK" if fails == 0 else str(fails) + " ECHEC(S)"), " ====")
+		quit(fails)
+		return
 	fails += _t_rng_determinism()
 	fails += _t_seeds_stability()
 	fails += _t_chunk_determinism()
@@ -27,6 +34,7 @@ func _init() -> void:
 	fails += _t_grammars()
 	fails += _t_canon()
 	fails += _t_water_wading()
+	fails += _t_poolrooms_report()
 	print("\n==== ", ("TOUS LES TESTS OK" if fails == 0 else str(fails) + " ECHEC(S)"), " ====")
 	quit(fails)
 
@@ -39,6 +47,54 @@ func _t_water_wading() -> int:
 	var vw: float = P.wade_equilibrium_speed(1.0, 3.75)
 	print("  eau : v sec %.2f / cheville %.2f / genou %.2f / taille %.2f m/s" % [v0, va, vk, vw])
 	return _ok(v0 > 3.6 and v0 > va and va > vk and vk > vw and vw > 1.2 and va > 0.75 * v0, "Eau: vitesse decroit cheville > genou > taille")
+
+# Poolrooms (recherche/poolrooms_gemini.txt) : typologies ponderees, plafonds contrastes, halls jamais
+# voisins, puits de lumiere, aucune poche fermee deja verifiee par _t_plan_connected
+func _t_poolrooms_report() -> int:
+	var g := Level0Gen.new(4242, "37")
+	g.generate(0, 0)
+	var gg: BkrGrammarGen = g._grammar_gen
+	var counts := {}
+	var n := 0
+	var adj_halls := 0
+	var zones := {}
+	for gx in range(-30, 30):
+		for gz in range(-30, 30):
+			var t := gg._pool_type(gx, gz)
+			counts[t] = int(counts.get(t, 0)) + 1
+			n += 1
+			zones[gg._pool_zone(gx, gz)] = int(zones.get(gg._pool_zone(gx, gz), 0)) + 1
+			if t == "hall" and (gg._pool_type(gx + 1, gz) == "hall" or gg._pool_type(gx, gz + 1) == "hall"):
+				adj_halls += 1
+	var corr := float(counts.get("corridor", 0)) / n
+	var hall := float(counts.get("hall", 0)) / n
+	var tun := float(counts.get("tunnel", 0)) / n
+	print("  poolrooms : couloirs %.0f %%, bassins %.0f %%, halls %.0f %%, tunnels %.0f %%, puits %.0f %%, zones %s" % [corr * 100.0,
+		float(counts.get("basin", 0)) * 100.0 / n, hall * 100.0, tun * 100.0, float(counts.get("pit", 0)) * 100.0 / n, str(zones)])
+	var h_t := gg._pool_height("tunnel", 3, 4)
+	var h_h := gg._pool_height("hall", 3, 4)
+	var sky := 0
+	var basins_dark := 0
+	for cx in range(-3, 4):
+		for cy in range(-3, 4):
+			var d := g.generate(cx, cy)
+			sky += (d.get("skylights", []) as Array).size()
+			for b in d["basins"]:
+				if str(b.get("tile", "")) == "dark": basins_dark += 1
+			for b2 in d["blocks"]:
+				if str(b2.get("kind", "")) in ["lit"]:
+					sky = -9999   # aucun neon en Poolrooms (regle 8)
+	var P: GDScript = load("res://player/Player.gd")
+	var v0: float = P.wade_equilibrium_speed(0.0, 3.75)
+	var v4: float = P.wade_equilibrium_speed(0.4, 3.75)
+	var v9: float = P.wade_equilibrium_speed(0.9, 3.75)
+	return _ok(corr > 0.16 and corr < 0.36 and hall > 0.04 and hall < 0.2 and tun > 0.04, "Poolrooms: typologies ponderees (regle 14)") \
+		+ _ok(adj_halls == 0, "Poolrooms: jamais deux grands halls voisins (regle 22)") \
+		+ _ok(h_t <= 2.4 and h_h >= 7.0 and h_h - h_t >= 4.0, "Poolrooms: tunnel %.1f m -> atrium %.1f m (regle 11)" % [h_t, h_h]) \
+		+ _ok(zones.size() == 5 and gg._pool_zone(0, 0) == 1, "Poolrooms: 5 macro-zones, apparition en Zone 1") \
+		+ _ok(sky > 20, "Poolrooms: %d puits de lumiere, aucun neon (regles 8 et 16)" % sky) \
+		+ _ok(basins_dark >= 0 and v4 / v0 > 0.66 and v4 / v0 < 0.84 and v9 / v0 > 0.44 and v9 / v0 < 0.62,
+			"Poolrooms: vitesse 100 %% -> %.0f %% (0,4 m) -> %.0f %% (0,9 m) (regle 29)" % [v4 / v0 * 100.0, v9 / v0 * 100.0])
 
 func _ok(cond: bool, name: String) -> int:
 	print(("  OK   " if cond else "  FAIL ") + name)

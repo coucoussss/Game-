@@ -6,6 +6,7 @@ uniform vec3 deep_color : source_color = vec3(0.05, 0.36, 0.44);
 uniform float clarity : hint_range(0.1, 4.0) = 1.4;
 uniform float wave_speed : hint_range(0.1, 3.0) = 0.75;
 uniform float wave_scale : hint_range(0.2, 5.0) = 1.6;
+uniform float wave_amp = 0.008;   // demi-amplitude (m) ; Poolrooms : 3-12 mm crete-a-crete
 // [WaterFX] (x, z, instant de naissance, amplitude) ; (x, z, rayon des jambes, intensite)
 uniform vec4 fx_ripples[24];
 uniform float fx_time = 0.0;
@@ -18,7 +19,7 @@ varying vec3 world_pos;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float w = sin(world_pos.x * 2.4 + TIME * wave_speed * 1.7) * cos(world_pos.z * 2.1 - TIME * wave_speed * 1.3);
-	VERTEX.y += w * 0.008;
+	VERTEX.y += w * wave_amp;
 }
 
 float caustic_pattern(vec2 p, float t) {

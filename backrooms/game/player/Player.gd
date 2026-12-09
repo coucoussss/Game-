@@ -503,6 +503,12 @@ func _play_step(heavy: bool) -> void:
 	# profondeur reelle aux pieds (l'origine du corps est au centre de la capsule)
 	var depth := water_depth
 	var in_water := depth > 0.03
+	# traces de pas mouilles en sortant de l'eau (rapport Poolrooms regle 28 : 8-12 pas, 180-300 s)
+	if depth > 0.1:
+		_wet_steps = 8 + randi() % 5
+	elif not in_water and _wet_steps > 0 and water_height > 0.04:
+		_wet_steps -= 1
+		_spawn_wet_print()
 	if depth > 1.45:
 		return  # on nage : plus de pas (boucle sous-marine geree a part)
 	var surf := surface_kind
@@ -525,6 +531,45 @@ func _play_step(heavy: bool) -> void:
 			_wfx.on_step(_feet_pos(), depth, hs, heavy)
 	_step_player.volume_db = db
 	_step_player.play()
+
+var _wet_steps: int = 0
+static var _print_tex: ImageTexture = null
+static var _print_orm: ImageTexture = null
+
+func _spawn_wet_print() -> void:
+	if _print_tex == null:
+		# empreinte de pied nu : semelle ovale + talon, humidite qui assombrit a peine le carreau
+		var img := Image.create(32, 64, false, Image.FORMAT_RGBA8)
+		var orm := Image.create(32, 64, false, Image.FORMAT_RGB8)
+		for y in 64:
+			for x in 32:
+				var u := (x - 15.5) / 11.0
+				var v1 := (y - 20.0) / 18.0
+				var v2 := (y - 50.0) / 11.0
+				var sole := 1.0 - clampf(u * u + v1 * v1, 0.0, 1.0)
+				var heel := 1.0 - clampf(u * u * 1.4 + v2 * v2, 0.0, 1.0)
+				var a := clampf(maxf(sole, heel) * 3.0, 0.0, 1.0) * 0.32
+				img.set_pixel(x, y, Color(0.55, 0.58, 0.58, a))
+				orm.set_pixel(x, y, Color(1.0, 0.08, 0.0))
+		_print_tex = ImageTexture.create_from_image(img)
+		_print_orm = ImageTexture.create_from_image(orm)
+	var dc := Decal.new()
+	dc.texture_albedo = _print_tex
+	dc.texture_orm = _print_orm
+	dc.size = Vector3(0.12, 0.3, 0.26)
+	dc.upper_fade = 0.2
+	dc.lower_fade = 0.2
+	var f := _feet_pos()
+	var fwd := Vector3(velocity.x, 0.0, velocity.z)
+	var yaw := atan2(fwd.x, fwd.z) if fwd.length() > 0.1 else rotation.y
+	var side := 0.09 if _step_idx % 2 == 0 else -0.09
+	dc.position = f + Vector3(cos(yaw), 0.0, -sin(yaw)) * side + Vector3(0, 0.02, 0)
+	dc.rotation.y = yaw
+	var host := get_parent()
+	if host == null:
+		return
+	host.add_child(dc)
+	get_tree().create_timer(randf_range(180.0, 300.0)).timeout.connect(dc.queue_free)
 
 # ---------------------------------------------------------------- eau : physique
 func _setup_water_fx() -> void:

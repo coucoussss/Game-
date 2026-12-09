@@ -20,6 +20,10 @@ uniform float wetness_boost : hint_range(0.0, 1.0) = 0.25;
 uniform float ceiling_height : hint_range(2.0, 14.0) = 3.0;
 uniform float is_wall : hint_range(0.0, 1.0) = 0.0;
 uniform float tile_count = 6.0; // mode 3 : nombre de dalles physiques par texture
+// mode 4 (Poolrooms, rapport regles 3, 4, 7, 12) : ligne d'eau du niveau et force des caustiques
+uniform float water_line = -100.0;
+uniform float caustic_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float rough_target = -1.0;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -48,6 +52,26 @@ float vnoise(vec2 p) {
 
 float fbm2(vec2 p) {
 	return vnoise(p) * 0.65 + vnoise(p * 2.37 + vec2(7.1, 3.3)) * 0.35;
+}
+
+// caustiques : deux reseaux de Voronoi defilants (cout negligeable), en coordonnees monde
+float voro(vec2 p, float t) {
+	vec2 i = floor(p); vec2 f = fract(p);
+	float d = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = hash22(i + g);
+			o = 0.5 + 0.5 * sin(t * 0.6 + 6.2831 * o);
+			d = min(d, length(g + o - f));
+		}
+	}
+	return d;
+}
+float caustics(vec2 p, float t) {
+	float a = voro(p * 1.6 + vec2(t * 0.18, t * 0.11), t);
+	float b = voro(p * 2.3 - vec2(t * 0.13, -t * 0.16) + 4.1, t);
+	return pow(clamp(1.0 - min(a, b) * 1.9, 0.0, 1.0), 3.0);
 }
 
 void vertex() {
@@ -145,6 +169,16 @@ void fragment() {
 		}
 		// Dalle legerement affaissee / mal posee dans son cadre
 		micro_tilt += (th - 0.5) * (th.x < 0.08 ? 0.085 : 0.042);
+	} else if (tiling_mode == 4) {
+		// Carrelage de piscine clinique (Poolrooms) : UV monde droits, aucune tache ni grime,
+		// micro-variation de ton (+-2 %) et de normale (+-0,8 deg) par carreau
+		alb = texture(albedo_tex, UV).rgb;
+		nrm = texture(normal_tex, UV).rgb;
+		orm = texture(orm_tex, UV).rgb;
+		vec2 tid4 = floor(UV * tile_count);
+		vec2 th4 = hash22(tid4);
+		alb *= 0.98 + th4.y * 0.04;
+		micro_tilt = (th4 - 0.5) * 0.028;
 	} else {
 		// Papier peint (les physiques de 53 cm quand tile_count = 3.0) / Briques :
 		// decalage vertical, teinte de bain, ondulation placoplatre et decollement au joint !
@@ -177,7 +211,9 @@ void fragment() {
 	float m_broad = vnoise(wp * 0.08 + vec2(level_seed * 0.11, 2.3));
 	float grime = fbm2(wp * 0.24 + vec2(level_seed * 0.31, 4.7));
 	float blotch = smoothstep(0.62, 0.88, vnoise(wp * 0.75 + vec2(13.4, level_seed * 0.19)));
-	alb *= (0.90 + m_broad * 0.20) * (1.0 + (grime - 0.5) * (0.16 + wear_amount * 0.26) - blotch * wear_amount * 0.24);
+	if (tiling_mode != 4) {
+		alb *= (0.90 + m_broad * 0.20) * (1.0 + (grime - 0.5) * (0.16 + wear_amount * 0.26) - blotch * wear_amount * 0.24);
+	}
 
 	float rough = orm.g;
 	float metal = orm.b;
@@ -186,7 +222,23 @@ void fragment() {
 	float pile_flatten = 0.0;
 	float ceil_bounce = 0.0;
 	float carpet_sheen = 0.0;
-	if (is_wall > 0.5) {
+	float caust_e = 0.0;
+	if (tiling_mode == 4) {
+		// bandeau mouille : de la ligne d'eau a +0,25 m, carreaux brillants (R = 0,06) ;
+		// sous l'eau, rugosite immergee 0,10-0,18
+		if (rough_target >= 0.0) rough = clamp(rough_target + (rough - 0.5) * 0.12, 0.04, 1.0);
+		float wet_band = 1.0 - smoothstep(water_line, water_line + 0.25, wpos.y);
+		rough = mix(rough, 0.06, wet_band);
+		alb *= 1.0 - wet_band * 0.04;
+		// caustiques : refractees sous l'eau (+25-40 %), reflechies au-dessus (+10-20 %,
+		// attenuees exponentiellement avec la hauteur)
+		if (caustic_amount > 0.0) {
+			float c = caustics(wpos.xz + wpos.y * 0.35 * vec2(wnorm.z, -wnorm.x), TIME);
+			float under = step(wpos.y, water_line);
+			float above = exp(-max(wpos.y - water_line, 0.0) * 0.55) * (1.0 - under);
+			caust_e = c * caustic_amount * (under * 0.34 + above * 0.16);
+		}
+	} else if (is_wall > 0.5) {
 		// Remontee capillaire & trace de colle/serpilliere au ras des plinthes (sans bande sombre a mi-hauteur des grands halls !)
 		float damp_h = (0.17 + wear_amount * 0.38) * (0.45 + grime * 1.05);
 		float floor_damp = (1.0 - smoothstep(0.01, max(0.06, damp_h), wpos.y)) * (0.19 + wetness_boost * 0.30);
@@ -252,5 +304,5 @@ void fragment() {
 	METALLIC = clamp(metal, 0.0, 1.0);
 	AO = ao;
 	AO_LIGHT_AFFECT = ao_affect;
-	EMISSION = alb * ceil_bounce;
+	EMISSION = alb * ceil_bounce + vec3(0.92, 0.98, 1.0) * caust_e;
 }
