@@ -1,0 +1,397 @@
+# ArchExtras.gd — constructeur geometrique haute performance (SurfaceTool fusionne)
+# pour l'architecture multi-etages et liminale inspiree des videos Backrooms & du Wiki :
+# escaliers 3D montants/descendants, mezzanines a garde-corps, puits abyssaux (Pitfalls),
+# tunnels cylindriques ronds praticables, toboggans tubulaires glissants, mobilier reel
+# (bureaux + moniteurs CRT, canapes, etageres, classeurs) et anomalies non-euclidiennes.
+class_name BkrArchExtras
+extends RefCounted
+
+# Ajoute un escalier 3D praticable (14 marches visuelles + rampe de collision lisse sans accroc)
+static func build_staircase(
+	chunk: ChunkView, st_main: SurfaceTool, st_trim: SurfaceTool,
+	start_pos: Vector3, dir_vec: Vector3, width: float, rise_h: float, run_len: float,
+	uv_s: float, wox: float, woz: float, with_railing: bool = true
+) -> void:
+	var n_steps := 14
+	var step_h := rise_h / float(n_steps)
+	var step_d := run_len / float(n_steps)
+	var along_z := absf(dir_vec.z) > 0.5
+	var sign_d := signf(dir_vec.z if along_z else dir_vec.x)
+
+	for i in n_steps:
+		var prog := (float(i) + 0.5) * step_d * sign_d
+		var cy := start_pos.y + (float(i) + 0.5) * step_h
+		var bsize := Vector3(width, step_h, step_d + 0.03) if along_z else Vector3(step_d + 0.03, step_h, width)
+		var bpos := start_pos + (Vector3(0, 0, prog) if along_z else Vector3(prog, 0, 0))
+		bpos.y = cy
+		chunk._add_box_st(st_main, bsize, bpos, uv_s, wox, woz)
+		# Nez de marche sombre antiderapant
+		var nsize := Vector3(width + 0.02, 0.03, 0.05) if along_z else Vector3(0.05, 0.03, width + 0.02)
+		var npos := bpos + Vector3(0, step_h * 0.5, -step_d * 0.45 * sign_d if along_z else 0.0)
+		if not along_z:
+			npos.x -= step_d * 0.45 * sign_d
+		chunk._add_box_st(st_trim, nsize, npos, 0.5, 0, 0)
+
+	# Garde-corps lateraux d'escalier
+	if with_railing:
+		for side in [-1.0, 1.0]:
+			for p_i in [0, 7, 13]:
+				var u := float(p_i) / 13.0
+				var ppos := start_pos + dir_vec * (u * run_len)
+				ppos.y = start_pos.y + u * rise_h + 0.52
+				if along_z: ppos.x += side * (width * 0.48)
+				else: ppos.z += side * (width * 0.48)
+				chunk._add_box_st(st_trim, Vector3(0.06, 0.95, 0.06), ppos, 0.5, 0, 0)
+
+	# Rampe de collision inclinee unique ultra-fluide pour CharacterBody3D !
+	var hyp := sqrt(run_len * run_len + rise_h * rise_h)
+	var pitch := atan2(rise_h, run_len)
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(width, 0.18, hyp) if along_z else Vector3(hyp, 0.18, width)
+	col.shape = sh
+	var mid := start_pos + dir_vec * (run_len * 0.5)
+	mid.y = start_pos.y + rise_h * 0.5 - 0.06
+	col.position = mid
+	if along_z:
+		col.rotation.x = -pitch * sign_d
+	else:
+		col.rotation.z = pitch * sign_d
+	chunk.add_child(col)
+
+# Ajoute un tunnel cylindrique rond praticable ("passage etroit avec un truc rond" !)
+static func build_round_tunnel(
+	chunk: ChunkView, st_wall: SurfaceTool, st_trim: SurfaceTool,
+	center: Vector3, radius: float, length: float, along_x: bool,
+	uv_s: float, wox: float, woz: float
+) -> void:
+	var segs := 16
+	var hlen := length * 0.5
+	var thick := 0.22
+	var off := Vector3(wox, 0.0, woz)
+
+	for k in segs:
+		# Laisse un léger plat praticable tout en bas (segments 11..12) ou cylindre complet
+		var a0 := float(k) * TAU / float(segs)
+		var a1 := float(k + 1) * TAU / float(segs)
+		var c0 := cos(a0); var s0 := sin(a0)
+		var c1 := cos(a1); var s1 := sin(a1)
+		var r_in := radius
+		var r_out := radius + thick
+
+		# Paroi interne visible (normale pointant vers l'interieur du tunnel !)
+		var n_in := -Vector3(0, s0 + s1, c0 + c1).normalized() if along_x else -Vector3(c0 + c1, s0 + s1, 0).normalized()
+		var pa := center + (Vector3(-hlen, s0 * r_in, c0 * r_in) if along_x else Vector3(c0 * r_in, s0 * r_in, -hlen))
+		var pb := center + (Vector3(-hlen, s1 * r_in, c1 * r_in) if along_x else Vector3(c1 * r_in, s1 * r_in, -hlen))
+		var pc := center + (Vector3( hlen, s1 * r_in, c1 * r_in) if along_x else Vector3(c1 * r_in, s1 * r_in,  hlen))
+		var pd := center + (Vector3( hlen, s0 * r_in, c0 * r_in) if along_x else Vector3(c0 * r_in, s0 * r_in,  hlen))
+		var tg := Plane(1, 0, 0, 1) if along_x else Plane(0, 0, 1, 1)
+		# Ordre inverse pour face interne + externe
+		chunk._quad_uv(st_wall, pd, pc, pb, pa, n_in, tg, uv_s, off, 0 if along_x else 2)
+		var pa2 := center + (Vector3(-hlen, s0 * r_out, c0 * r_out) if along_x else Vector3(c0 * r_out, s0 * r_out, -hlen))
+		var pb2 := center + (Vector3(-hlen, s1 * r_out, c1 * r_out) if along_x else Vector3(c1 * r_out, s1 * r_out, -hlen))
+		var pc2 := center + (Vector3( hlen, s1 * r_out, c1 * r_out) if along_x else Vector3(c1 * r_out, s1 * r_out,  hlen))
+		var pd2 := center + (Vector3( hlen, s0 * r_out, c0 * r_out) if along_x else Vector3(c0 * r_out, s0 * r_out,  hlen))
+		chunk._quad_uv(st_wall, pa2, pb2, pc2, pd2, -n_in, tg, uv_s, off, 0 if along_x else 2)
+
+		# Collisions octogonales autour du cylindre pour marcher dedans sans pouvoir traverser les bords
+		if k % 2 == 0:
+			var ang_m := (a0 + a1) * 0.5
+			var cm := cos(ang_m); var sm := sin(ang_m)
+			var col := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			var chord := radius * 0.85
+			sh.size = Vector3(length, thick, chord) if along_x else Vector3(chord, thick, length)
+			col.shape = sh
+			col.position = center + (Vector3(0, sm * (radius + 0.08), cm * (radius + 0.08)) if along_x else Vector3(cm * (radius + 0.08), sm * (radius + 0.08), 0))
+			if along_x: col.rotation.x = -ang_m + PI * 0.5
+			else: col.rotation.z = ang_m - PI * 0.5
+			chunk.add_child(col)
+
+	# Anneaux de renfort circulaires tous les 3 m a l'interieur du tunnel
+	for r_off in [-hlen + 0.6, 0.0, hlen - 0.6]:
+		for k in segs:
+			var a := float(k) * TAU / float(segs)
+			var bpos := center + (Vector3(r_off, sin(a) * (radius - 0.03), cos(a) * (radius - 0.03)) if along_x else Vector3(cos(a) * (radius - 0.03), sin(a) * (radius - 0.03), r_off))
+			chunk._add_box_st(st_trim, Vector3(0.10, 0.14, 0.14), bpos, 0.5, 0, 0)
+
+# Ajoute un toboggan tubulaire / gouttiere coloree brillante ("toboggans" Poolrooms / Playrooms !)
+static func build_tubular_slide(
+	chunk: ChunkView, top_pos: Vector3, dir_vec: Vector3, drop_h: float, run_len: float, color_idx: int
+) -> Dictionary:
+	var colors := [
+		Color(0.78, 0.14, 0.14), # Rouge fibre de verre
+		Color(0.12, 0.44, 0.78), # Bleu piscine
+		Color(0.84, 0.66, 0.12), # Jaune liminal
+		Color(0.14, 0.68, 0.64), # Turquoise
+	]
+	var col_mat := StandardMaterial3D.new()
+	col_mat.albedo_color = colors[posmod(color_idx, colors.size())]
+	col_mat.roughness = 0.12
+	col_mat.metallic = 0.05
+	col_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_segs := 14
+	var rad := 0.62
+	var arc_pts := 11 # gouttiere 240 degres (demi-tube haut ouvert pour glisser dedans !)
+	var right := Vector3(-dir_vec.z, 0.0, dir_vec.x).normalized()
+
+	for i in n_segs:
+		var u0 := float(i) / float(n_segs)
+		var u1 := float(i + 1) / float(n_segs)
+		# Courbe en S douce de toboggan (pente raide au milieu, atterrissage horizontal en bas !)
+		var y0 := top_pos.y - drop_h * (u0 * u0 * (3.0 - 2.0 * u0))
+		var y1 := top_pos.y - drop_h * (u1 * u1 * (3.0 - 2.0 * u1))
+		var sway0 := sin(u0 * PI) * 0.65
+		var sway1 := sin(u1 * PI) * 0.65
+		var c0 := Vector3(top_pos.x, y0 + rad, top_pos.z) + dir_vec * (u0 * run_len) + right * sway0
+		var c1 := Vector3(top_pos.x, y1 + rad, top_pos.z) + dir_vec * (u1 * run_len) + right * sway1
+
+		for a_i in (arc_pts - 1):
+			var ang0 := -PI * 1.15 + (float(a_i) / float(arc_pts - 1)) * (PI * 1.30)
+			var ang1 := -PI * 1.15 + (float(a_i + 1) / float(arc_pts - 1)) * (PI * 1.30)
+			var off00 := right * (sin(ang0) * rad) + Vector3(0, cos(ang0) * rad, 0)
+			var off01 := right * (sin(ang1) * rad) + Vector3(0, cos(ang1) * rad, 0)
+			var p00 := c0 + off00; var p01 := c0 + off01
+			var p11 := c1 + off01; var p10 := c1 + off10_fix(off00)
+			var nrm := (-off00 - off01).normalized()
+			st.set_normal(nrm); st.add_vertex(p00)
+			st.set_normal(nrm); st.add_vertex(p01)
+			st.set_normal(nrm); st.add_vertex(p11)
+			st.set_normal(nrm); st.add_vertex(p00)
+			st.set_normal(nrm); st.add_vertex(p11)
+			st.set_normal(nrm); st.add_vertex(p10)
+
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = col_mat
+	chunk.add_child(mi)
+
+	# Rampe physique glissante sous le toboggan
+	var hyp := sqrt(run_len * run_len + drop_h * drop_h)
+	var col := CollisionShape3D.new()
+	var bsh := BoxShape3D.new()
+	bsh.size = Vector3(1.1, 0.12, hyp) if absf(dir_vec.z) > 0.5 else Vector3(hyp, 0.12, 1.1)
+	col.shape = bsh
+	var mid := top_pos + dir_vec * (run_len * 0.5)
+	mid.y = top_pos.y - drop_h * 0.5
+	col.position = mid
+	var pitch := atan2(drop_h, run_len)
+	if absf(dir_vec.z) > 0.5:
+		col.rotation.x = pitch * signf(dir_vec.z)
+	else:
+		col.rotation.z = -pitch * signf(dir_vec.x)
+	chunk.add_child(col)
+
+	return {
+		"start": top_pos,
+		"end": top_pos + dir_vec * run_len - Vector3(0, drop_h, 0),
+		"dir": (dir_vec * run_len + Vector3(0, -drop_h, 0)).normalized(),
+	}
+
+static func off10_fix(v: Vector3) -> Vector3:
+	return v
+
+static var _gltf_cache: Dictionary = {}
+
+static func _mip_tex(t: Texture2D) -> Texture2D:
+	if t is ImageTexture:
+		var img := (t as ImageTexture).get_image()
+		if img != null and not img.is_empty() and not img.has_mipmaps():
+			img.generate_mipmaps()
+			return ImageTexture.create_from_image(img)
+	return t
+
+static func _prepare_gltf_mat(mat: Material) -> Material:
+	if mat is BaseMaterial3D:
+		var bm := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+		if bm.albedo_texture != null: bm.albedo_texture = _mip_tex(bm.albedo_texture)
+		if bm.normal_texture != null: bm.normal_texture = _mip_tex(bm.normal_texture)
+		if bm.orm_texture != null: bm.orm_texture = _mip_tex(bm.orm_texture)
+		if bm.roughness_texture != null: bm.roughness_texture = _mip_tex(bm.roughness_texture)
+		if bm.metallic_texture != null: bm.metallic_texture = _mip_tex(bm.metallic_texture)
+		if bm.ao_texture != null: bm.ao_texture = _mip_tex(bm.ao_texture)
+		return bm
+	return mat
+
+# Charge et fusionne un modele glTF CC0 Poly Haven depuis le disque (sans dependre de .godot/imported)
+static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
+	if _gltf_cache.has(rel_path):
+		return _gltf_cache[rel_path]
+	var abs_p := ProjectSettings.globalize_path("res://" + rel_path)
+	if not FileAccess.file_exists(abs_p):
+		_gltf_cache[rel_path] = null
+		return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var err := doc.append_from_file(abs_p, state)
+	if err != OK:
+		_gltf_cache[rel_path] = null
+		return null
+	var root := doc.generate_scene(state) as Node3D
+	if root == null:
+		_gltf_cache[rel_path] = null
+		return null
+
+	var by_mat: Dictionary = {}
+	var mat_list: Array = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var m: Mesh = null
+		if n is MeshInstance3D:
+			m = (n as MeshInstance3D).mesh
+		elif n is ImporterMeshInstance3D and (n as ImporterMeshInstance3D).mesh != null:
+			m = (n as ImporterMeshInstance3D).mesh.get_mesh()
+		if m != null:
+			var xf := Transform3D.IDENTITY
+			var cur: Node = n
+			while cur != null and cur != root:
+				if cur is Node3D:
+					xf = (cur as Node3D).transform * xf
+				cur = cur.get_parent()
+			for si in m.get_surface_count():
+				var orig_mat := m.surface_get_material(si)
+				if not by_mat.has(orig_mat):
+					var st := SurfaceTool.new()
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					var prep_mat := _prepare_gltf_mat(orig_mat)
+					by_mat[orig_mat] = {"st": st, "mat": prep_mat}
+					mat_list.append(orig_mat)
+				(by_mat[orig_mat]["st"] as SurfaceTool).append_from(m, si, xf)
+		for c in n.get_children():
+			stack.append(c)
+	root.free()
+
+	var merged := ArrayMesh.new()
+	for key_m in mat_list:
+		var entry: Dictionary = by_mat[key_m]
+		var st_m: SurfaceTool = entry["st"]
+		st_m.commit(merged)
+		var s_idx := merged.get_surface_count() - 1
+		if s_idx >= 0 and entry["mat"] != null:
+			merged.surface_set_material(s_idx, entry["mat"])
+	_gltf_cache[rel_path] = merged
+	return merged
+
+static func _spawn_gltf(
+	chunk: ChunkView, rel_path: String, local_tf: Transform3D,
+	deform_tf: Transform3D = Transform3D.IDENTITY, vis_end: float = 24.0
+) -> bool:
+	var mesh := _load_gltf_mesh(rel_path)
+	if mesh == null or mesh.get_surface_count() == 0:
+		return false
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = deform_tf * local_tf
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.visibility_range_end = vis_end
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	if rel_path.find("fluorescent") >= 0:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(mi)
+	return true
+
+# Mobilier reel statique CC0 glTF (Poly Haven) & anomalies bizarres !
+static func build_furniture(
+	chunk: ChunkView, st_wood: SurfaceTool, st_metal: SurfaceTool, st_dark: SurfaceTool,
+	kind: String, pos: Vector3, yaw_q: int, ceiling_h: float,
+	deform_tf: Transform3D = Transform3D.IDENTITY
+) -> void:
+	var rot_x := (yaw_q % 2 == 1)
+	var yaw_rad := float(posmod(yaw_q, 4)) * (PI * 0.5)
+	var basis_y := Basis(Vector3.UP, yaw_rad)
+	match kind:
+		"desk_crt":
+			var dw := 1.72 if not rot_x else 0.82
+			var dd := 0.82 if not rot_x else 1.72
+			var ok_desk := _spawn_gltf(
+				chunk, "assets/furniture/metal_office_desk/metal_office_desk_1k.gltf",
+				Transform3D(basis_y.scaled(Vector3.ONE * 0.86), pos), deform_tf
+			)
+			if ok_desk:
+				_spawn_gltf(
+					chunk, "assets/furniture/Television_01/Television_01_1k.gltf",
+					Transform3D((basis_y * Basis(Vector3.UP, 0.14)).scaled(Vector3.ONE * 0.82), pos + basis_y * Vector3(-0.22, 0.677, -0.04)),
+					deform_tf
+				)
+				_spawn_gltf(
+					chunk, "assets/furniture/ArmChair_01/ArmChair_01_1k.gltf",
+					Transform3D((basis_y * Basis(Vector3.UP, PI + 0.24)).scaled(Vector3.ONE * 0.80), pos + basis_y * Vector3(0.12, 0.0, 0.74)),
+					deform_tf
+				)
+			else:
+				chunk._add_box_st(st_wood, Vector3(dw, 0.05, dd), pos + Vector3(0, 0.74, 0), 0.8, 0, 0)
+				chunk._add_box_st(st_metal, Vector3(0.40, 0.36, 0.38), pos + Vector3(-0.12, 0.96, 0), 1.0, 0, 0)
+			chunk._add_col(Vector3(dw, 1.05, dd), pos + Vector3(0, 0.52, 0))
+		"sofa_lamp":
+			var sw := 2.15 if not rot_x else 0.82
+			var sd := 0.82 if not rot_x else 2.15
+			var ok_sofa := _spawn_gltf(
+				chunk, "assets/furniture/sofa_03/sofa_03_1k.gltf",
+				Transform3D(basis_y.scaled(Vector3.ONE * 0.80), pos), deform_tf
+			)
+			if not ok_sofa:
+				chunk._add_box_st(st_wood, Vector3(sw, 0.38, sd), pos + Vector3(0, 0.22, 0), 0.7, 0, 0)
+				chunk._add_box_st(st_wood, Vector3(sw, 0.52, 0.22) if not rot_x else Vector3(0.22, 0.52, sd), pos + (Vector3(0, 0.62, -0.31) if not rot_x else Vector3(-0.31, 0.62, 0)), 0.7, 0, 0)
+			# Lampadaire haut a cote du canape
+			var lpos := pos + basis_y * Vector3(1.30, 0.0, 0.0)
+			chunk._add_box_st(st_metal, Vector3(0.30, 0.025, 0.30), lpos + Vector3(0, 0.012, 0), 1.0, 0, 0)
+			chunk._add_box_st(st_metal, Vector3(0.03, 1.58, 0.03), lpos + Vector3(0, 0.80, 0), 1.0, 0, 0)
+			chunk._add_box_st(st_wood, Vector3(0.36, 0.28, 0.36), lpos + Vector3(0, 1.62, 0), 1.0, 0, 0)
+			chunk._add_col(Vector3(sw, 0.88, sd), pos + Vector3(0, 0.44, 0))
+		"shelf_rack":
+			var rw := 1.95 if not rot_x else 0.96
+			var rd := 0.96 if not rot_x else 1.95
+			var ok_cart := _spawn_gltf(
+				chunk, "assets/furniture/CoffeeCart_01/CoffeeCart_01_1k.gltf",
+				Transform3D(basis_y.scaled(Vector3.ONE * 0.92), pos), deform_tf
+			)
+			_spawn_gltf(
+				chunk, "assets/furniture/korean_fire_extinguisher_01/korean_fire_extinguisher_01_1k.gltf",
+				Transform3D(basis_y * Basis(Vector3.UP, 0.35), pos + basis_y * Vector3(1.16, 0.0, 0.12)),
+				deform_tf
+			)
+			if not ok_cart:
+				for sy in [0.15, 0.78, 1.42, 2.05]:
+					chunk._add_box_st(st_metal, Vector3(rw, 0.04, rd), pos + Vector3(0, sy, 0), 1.0, 0, 0)
+			chunk._add_col(Vector3(rw, 1.62, rd), pos + Vector3(0, 0.81, 0))
+		"fire_extinguisher":
+			var ok_ext := _spawn_gltf(
+				chunk, "assets/furniture/korean_fire_extinguisher_01/korean_fire_extinguisher_01_1k.gltf",
+				Transform3D(basis_y, pos), deform_tf
+			)
+			if not ok_ext:
+				chunk._add_box_st(st_metal, Vector3(0.22, 0.62, 0.22), pos + Vector3(0, 0.31, 0), 1.0, 0, 0)
+		"fluorescent_tube":
+			_spawn_gltf(
+				chunk, "assets/furniture/mounted_fluorescent_lights/mounted_fluorescent_lights_1k.gltf",
+				Transform3D(basis_y.scaled(Vector3(1.24, 1.0, 0.74)), pos), deform_tf
+			)
+		"anomaly_ceiling_desk":
+			# Anomalie Backrooms pure : vrai bureau glTF + TV CRT + fauteuil colles A L'ENVERS au plafond !
+			var c_y := ceiling_h
+			var inv_b := basis_y * Basis(Vector3.FORWARD, PI)
+			var ceil_pos := Vector3(pos.x, c_y, pos.z)
+			var ok_inv := _spawn_gltf(
+				chunk, "assets/furniture/metal_office_desk/metal_office_desk_1k.gltf",
+				Transform3D(inv_b.scaled(Vector3.ONE * 0.86), ceil_pos), deform_tf
+			)
+			if ok_inv:
+				_spawn_gltf(
+					chunk, "assets/furniture/Television_01/Television_01_1k.gltf",
+					Transform3D((inv_b * Basis(Vector3.UP, 0.14)).scaled(Vector3.ONE * 0.82), ceil_pos + inv_b * Vector3(-0.22, 0.677, -0.04)),
+					deform_tf
+				)
+				_spawn_gltf(
+					chunk, "assets/furniture/ArmChair_01/ArmChair_01_1k.gltf",
+					Transform3D((inv_b * Basis(Vector3.UP, PI + 0.20)).scaled(Vector3.ONE * 0.80), ceil_pos + inv_b * Vector3(0.12, 0.0, 0.72)),
+					deform_tf
+				)
+			else:
+				chunk._add_box_st(st_wood, Vector3(1.35, 0.05, 0.70), Vector3(pos.x, c_y - 0.72, pos.z), 0.8, 0, 0)
+		"anomaly_stairs_nowhere":
+			# Escalier absurde qui monte tout droit... dans un plafond plein !
+			build_staircase(chunk, st_wood, st_dark, pos, Vector3(0, 0, 1) if not rot_x else Vector3(1, 0, 0), 1.35, ceiling_h - 0.1, 3.8, 0.6, 0, 0, true)

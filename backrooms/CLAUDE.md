@@ -1,0 +1,42 @@
+# Univers Backrooms (Godot 4.7.2)
+
+Jeu Backrooms en première personne : simulation infinie, persistante, fidèle au wiki
+(49 niveaux canon vérifiés, entités-agents, portails, sauvegarde). Projet Godot dans `game/`.
+
+## Origine
+
+Le projet vivait sur le PC de Léo (`C:\Users\leola\Projets\backrooms-univers-fusion\game`).
+Ce code vient de l'archive portable du Drive du 8 déc. 2026 (14h55). Les reprises des plans des
+L1, L2, L4 et L5 et la reprise du L0 faites le soir du 8 déc. sur le PC n'y sont **pas** : elles sont à refaire ici.
+
+## Mise en place (conteneur Linux)
+
+```bash
+./setup.sh                      # Godot Linux + assets (435 Mo, non versionnés)
+tools/godot --headless --path game --script core/Tests.gd          # tests (plusieurs minutes)
+tools/godot --headless --path game --script core/PlanMap.gd -- --level=0 --out=plan.png --n=5
+```
+
+## Architecture des plans (`core/PlanGen.gd`)
+
+- Chunks de 48 m (`SPAN`), zones = sites de Voronoi (`SITE_P` 56 m, déformés, ancrés au monde),
+  macro-secteurs de 280 m (`sector_at`, `sector_category`).
+- Style par zone tiré par N-WFC (`_style_of_site`) : block_maze, stagger, pillar_field, jog_rooms,
+  void, closets, diagonal, long_corridor, arch_rooms, hole_field.
+- Aides : `_irregular_lines`, `_line_in_zone`, `_add`, hachages `h01`/`hr`.
+- `core/GrammarGen.gd` : plans propres à certains niveaux (hôtel, couloirs techniques…).
+
+## Faits du wiki pour le L0
+
+- Salles à piliers « toujours en grille », colonnes parfaitement espacées, sur des kilomètres
+  (rapport Gemini : grille de 6 m), avec une asymétrie occasionnelle.
+- Trous groupés en grille. « randomly segmented rooms, hallways, and stairs ».
+- Arches : murs pâles, culs-de-sac, moquette épaisse.
+
+## Objectifs en cours
+
+1. Répartition spatiale : grille parfaite de piliers au L0, dédale de cloisons segmentées, casser les
+   peignes réguliers (stagger, closets), plans propres à chaque niveau.
+2. Graphismes et réalisme de chaque niveau (usure, taches, éclairage varié, échelle du papier peint).
+   Auto-notation très sévère, objectif ≥ 9/10 par niveau.
+3. Rien ne doit toucher la vraie sauvegarde de Léo. Assets uniquement CC0 ou crédités.

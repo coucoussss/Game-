@@ -1,0 +1,6 @@
+# Assets lourds (435 Mo) et binaires : récupérés par setup.sh depuis le Drive
+game/assets
+game/.godot/
+game/shots/
+tools/
+*.log

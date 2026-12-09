@@ -1,0 +1,84 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_always, cull_back, specular_schlick_ggx;
+
+uniform vec3 shallow_color : source_color = vec3(0.32, 0.82, 0.84);
+uniform vec3 deep_color : source_color = vec3(0.05, 0.36, 0.44);
+uniform float clarity : hint_range(0.1, 4.0) = 1.4;
+uniform float wave_speed : hint_range(0.1, 3.0) = 0.75;
+uniform float wave_scale : hint_range(0.2, 5.0) = 1.6;
+// [WaterFX] (x, z, instant de naissance, amplitude) ; (x, z, rayon des jambes, intensite)
+uniform vec4 fx_ripples[24];
+uniform float fx_time = 0.0;
+uniform vec4 fx_wader = vec4(0.0);
+uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float w = sin(world_pos.x * 2.4 + TIME * wave_speed * 1.7) * cos(world_pos.z * 2.1 - TIME * wave_speed * 1.3);
+	VERTEX.y += w * 0.008;
+}
+
+float caustic_pattern(vec2 p, float t) {
+	vec2 a = p * 2.6 + vec2(sin(t * 0.7 + p.y * 1.8), cos(t * 0.6 + p.x * 1.6)) * 0.45;
+	float v1 = abs(sin(a.x * 3.14159) + cos(a.y * 3.14159));
+	vec2 b = p * 3.7 - vec2(cos(t * 0.85 - p.y * 1.4), sin(t * 0.75 + p.x * 1.9)) * 0.35;
+	float v2 = abs(sin(b.x * 3.14159) + cos(b.y * 3.14159));
+	return pow(clamp(1.0 - min(v1, v2) * 0.65, 0.0, 1.0), 4.0);
+}
+
+void fragment() {
+	vec2 p = world_pos.xz * wave_scale;
+	float t = TIME * wave_speed;
+
+	// Normales d'ondes croisees tres fines (eau calme de bassin / salle inondee)
+	float nx = cos(p.x * 4.2 + t * 1.9) * 0.035 + cos((p.x + p.y) * 7.1 - t * 2.4) * 0.020;
+	float nz = sin(p.y * 3.9 - t * 1.6) * 0.035 + sin((p.x - p.y) * 6.5 + t * 2.1) * 0.020;
+	// [WaterFX] anneaux d'ondes du joueur (tampon circulaire, world/WaterFX.gd) + ecume aux jambes
+	float foam = 0.0;
+	for (int i = 0; i < 24; i++) {
+		vec4 rp = fx_ripples[i];
+		float age = fx_time - rp.z;
+		if (rp.w <= 0.0 || age < 0.0 || age > 4.5) { continue; }
+		vec2 dv = world_pos.xz - rp.xy;
+		float dd = length(dv) + 0.0001;
+		float xr = (dd - (0.05 + 0.32 * age)) / (0.05 + 0.09 * age);
+		float env = exp(-xr * xr) * rp.w * exp(-age * 0.85) / (1.0 + dd * 1.6);
+		float ph = xr * (0.05 + 0.09 * age) * 58.0;   // longueur d'onde ~ 11 cm
+		float slope = env * sin(ph) * 0.5;
+		nx += dv.x / dd * slope;
+		nz += dv.y / dd * slope;
+		foam += env * smoothstep(0.55, 1.0, cos(ph)) * (1.0 - smoothstep(0.0, 0.9, age));
+	}
+	float dw = length(world_pos.xz - fx_wader.xy);
+	float brk = 0.5 + 0.5 * sin(dw * 38.0 - fx_time * 5.0 + sin(world_pos.x * 23.0 + world_pos.z * 17.0) * 2.5);
+	foam += fx_wader.w * (1.0 - smoothstep(fx_wader.z, fx_wader.z + 0.18, dw)) * (0.45 + 0.55 * brk);
+	foam = clamp(foam, 0.0, 0.9);
+	NORMAL_MAP = normalize(vec3(nx, nz, 1.0)) * 0.5 + 0.5;
+	NORMAL_MAP_DEPTH = 0.85;
+
+	// Refraction + absorption de Beer-Lambert
+	vec2 refr_uv = clamp(SCREEN_UV + vec2(nx, nz) * 0.35, 0.002, 0.998);
+	vec3 bg = texture(screen_tex, refr_uv).rgb;
+
+	float raw_d = texture(depth_tex, SCREEN_UV).r;
+	vec4 upos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_d, 1.0);
+	float scene_z = -upos.z / max(upos.w, 0.0001);
+	float surf_z = -VERTEX.z;
+	float water_d = max(scene_z - surf_z, 0.0);
+
+	float absorb = clamp(1.0 - exp(-water_d * clarity), 0.0, 1.0);
+	vec3 water_tint = mix(shallow_color, deep_color, clamp(water_d * 0.65, 0.0, 1.0));
+	float caust = caustic_pattern(world_pos.xz, t) * exp(-water_d * 1.1) * 0.28;
+
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	vec3 col = mix(bg * shallow_color + caust * shallow_color, water_tint, absorb);
+	ALBEDO = mix(col, deep_color * 1.25, fresnel * 0.45);
+	ALBEDO = mix(ALBEDO, vec3(0.90, 0.96, 0.97), foam);   // [WaterFX]
+	ROUGHNESS = mix(0.03, 0.45, foam);
+	METALLIC = 0.02;
+	SPECULAR = 0.65;
+	ALPHA = 0.96;
+}
