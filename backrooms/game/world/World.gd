@@ -351,10 +351,11 @@ func _apply_atmosphere(l: Laws) -> void:
 			env.fog_density = l.fog_density * 0.32
 			env.volumetric_fog_density = clampf(l.fog_density * 0.22, 0.003, 0.009)
 			env.background_color = Color(0.12, 0.12, 0.06, 1)
-			env.ambient_light_color = Color(0.36, 0.37, 0.20, 1)
+			# photo d'origine : jaune chaud (rouge >= vert), pas le vert-de-gris des neons froids
+			env.ambient_light_color = Color(0.38, 0.35, 0.19, 1)
 			env.ambient_light_energy = 0.42
-			env.fog_light_color = Color(0.60, 0.60, 0.34, 1)
-			env.volumetric_fog_albedo = Color(0.91, 0.92, 0.65, 1)
+			env.fog_light_color = Color(0.62, 0.58, 0.33, 1)
+			env.volumetric_fog_albedo = Color(0.93, 0.90, 0.64, 1)
 			env.volumetric_fog_emission = Color(0.08, 0.08, 0.03, 1)
 		"concrete":
 			env.background_color = Color(0.08, 0.09, 0.11, 1)

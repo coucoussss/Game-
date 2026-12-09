@@ -136,7 +136,7 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 	m.wall_uv_scale = 0.42 * uv_mod
 	m.ceil_uv_scale = 0.42
 
-	var light_col := Color(0.96, 0.99, 0.78)
+	var light_col := Color(1.0, 0.97, 0.80)   # tubes fluo blanc chaud vieillis (diffuseur jauni)
 	var light_e := 5.6
 
 	match surf_pair:
@@ -244,8 +244,9 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 			light_col = Color(1.0, 0.72, 0.36)
 		_:
 			# Level 0 "Threshold" & variantes de bureaux jaunes (chaque niveau garde son propre ADN !)
-			m.carpet = _make_surface_mat("carpet_yellow", f_tint, 1.35, 0, false, p_seed, wear, wet, H)
-			m.wallpaper = _make_surface_mat("wallpaper_yellow", w_tint, 0.95, 2, true, p_seed, wear, wet, H)
+			# photo d'origine : papier peint moutarde sature (pas creme) et moquette brun-moutarde
+			m.carpet = _make_surface_mat("carpet_yellow", Color(0.93, 0.87, 0.72) * f_tint, 1.35, 0, false, p_seed, wear, wet, H)
+			m.wallpaper = _make_surface_mat("wallpaper_yellow", Color(1.05, 0.99, 0.76) * w_tint, 0.95, 2, true, p_seed, wear, wet, H)
 			m.ceiling = _make_surface_mat("ceiling_acoustic", Color.WHITE, 1.25, 1, false, p_seed, wear, 0.0, H)
 			# Plinthe vinyle souple commerciale & huisserie acier peint taupe-olive satiné (realiste, non noir charbon !)
 			m.baseboard = _make_surface_mat("plaster_aged", Color(0.32, 0.28, 0.20), 0.32, 0, true, p_seed + 2.1, 0.38, 0.14, H)
