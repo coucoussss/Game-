@@ -44,4 +44,4 @@ tools/godot --headless --path game --script core/PlanMap.gd -- --level=0 --out=p
 ## Objectif permanent
 
 Suivre `OBJECTIF.md` : boucle mesurer → corriger → vérifier → se renoter sévèrement → commit,
-jusqu’\à 9/10 minimum sur chaque critère de chaque niveau.
+jusqu’à 9/10 minimum sur chaque critère de chaque niveau.
