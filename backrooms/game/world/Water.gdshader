@@ -69,12 +69,19 @@ void fragment() {
 	float surf_z = -VERTEX.z;
 	float water_d = max(scene_z - surf_z, 0.0);
 
-	float absorb = clamp(1.0 - exp(-water_d * clarity), 0.0, 1.0);
-	vec3 water_tint = mix(shallow_color, deep_color, clamp(water_d * 0.65, 0.0, 1.0));
+	// Beer-Lambert par canal (rapport Poolrooms, regle 5) : le rouge s'eteint vite, le vert-bleu
+	// porte loin -> limpide sous 30 cm, turquoise vers 1-2 m, bleu-vert profond au-dela de 4 m.
+	// 'clarity' (1,4 par defaut) module la turbidite propre a chaque niveau.
+	vec3 sigma = vec3(0.45, 0.14, 0.10) * (clarity / 1.4);
+	vec3 trans = exp(-water_d * sigma);
+	float absorb = clamp(1.0 - (trans.r + trans.g + trans.b) / 3.0, 0.0, 1.0);
+	vec3 water_tint = mix(shallow_color, deep_color, clamp(water_d * 0.25, 0.0, 1.0));
 	float caust = caustic_pattern(world_pos.xz, t) * exp(-water_d * 1.1) * 0.28;
 
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 col = mix(bg * shallow_color + caust * shallow_color, water_tint, absorb);
+	// Fresnel physique de l'eau (F0 = 0,02, Schlick exposant 5)
+	float cosv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fresnel = 0.02 + 0.98 * pow(1.0 - cosv, 5.0);
+	vec3 col = bg * trans + caust * trans + water_tint * (1.0 - trans) * 0.85;
 	ALBEDO = mix(col, deep_color * 1.25, fresnel * 0.45);
 	ALBEDO = mix(ALBEDO, vec3(0.90, 0.96, 0.97), foam);   // [WaterFX]
 	ROUGHNESS = mix(0.03, 0.45, foam);

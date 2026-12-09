@@ -90,6 +90,9 @@ func _decal(tex_name: String, size: Vector3, pos: Vector3, basis: Basis, alpha: 
 	add_child(dc)
 
 func _add_grime(data: Dictionary, span: float, laws: Laws, arch: String, cxi: int, cyi: int) -> void:
+	# Poolrooms (canon : « without blemish or defect ») : aucune tache, moisissure ni coulure
+	if arch == "poolrooms":
+		return
 	var r := Rng.new(Seeds.mix(Seeds.mix(0x6121E, cxi * 92821), cyi * 68917))
 	var wear := clampf(0.8 + laws.danger * 0.3, 0.8, 1.0)
 	# moquette / sol
