@@ -317,11 +317,21 @@ func _r_emit(kind: String) -> void:
 var _P: int = 4
 var _loop_p: float = 0.2
 
+# Galeries principales espacees IRREGULIEREMENT : une par bloc de (_P + 1) tuiles, a une position
+# tiree dans [1, _P - 1] du bloc. Ecart entre deux troncs : de 3 a 2 * _P - 1 tuiles (18-42 m pour
+# _P = 4) au lieu d'une grille fixe de 24 m. Chaque noeud remonte toujours vers un tronc (ouest ou
+# nord, voir _force) en un nombre fini de pas : le reseau reste connexe.
+func _trunk_at(g: int, salt: int) -> bool:
+	var B := _P + 1
+	var blk := int(floor(float(g) / B))
+	var off := 1 + int(_hf(blk, salt, 109) * float(_P - 1) * 0.9999)
+	return g - blk * B == off
+
 func _trunk_r(gj: int) -> bool:
-	return posmod(gj, _P) == 0
+	return _trunk_at(gj, 1)
 
 func _trunk_c(gi: int) -> bool:
-	return posmod(gi, _P) == 0
+	return _trunk_at(gi, 2)
 
 func _force(gi: int, gj: int) -> int:
 	if _trunk_r(gj) or _trunk_c(gi):
@@ -341,13 +351,17 @@ func _edge_s(gi: int, gj: int) -> bool:
 func _deg(gi: int, gj: int) -> int:
 	return int(_edge_e(gi, gj)) + int(_edge_e(gi - 1, gj)) + int(_edge_s(gi, gj)) + int(_edge_s(gi, gj - 1))
 
-var _jit: float = 0.8
+var _jit: float = 1.6
 var _cave: bool = false
 
 func _node(gi: int, gj: int) -> Vector2:
 	if _cave:
 		return Vector2(gi * TILE + 3.0 + (_hf(gi, gj, 211) - 0.5) * 3.4, gj * TILE + 3.0 + (_hf(gi, gj, 212) - 0.5) * 3.4)
-	return Vector2(gi * TILE + 3.0 + (_hf(gi, 0, 201) - 0.5) * 2.0 * _jit, gj * TILE + 3.0 + (_hf(0, gj, 202) - 0.5) * 2.0 * _jit)
+	# trame irreguliere : chaque colonne / rangee decalee de +-_jit (pas de 4,4 a 7,6 m), plus un
+	# petit decrochement propre au noeud (reseau construit par morceaux, jamais parfaitement aligne)
+	var jx := (_hf(gi, gj, 205) - 0.5) * 0.6
+	var jz := (_hf(gi, gj, 206) - 0.5) * 0.6
+	return Vector2(gi * TILE + 3.0 + (_hf(gi, 0, 201) - 0.5) * 2.0 * _jit + jx, gj * TILE + 3.0 + (_hf(0, gj, 202) - 0.5) * 2.0 * _jit + jz)
 
 var _wmin: float = 1.4
 var _wmax: float = 2.4
@@ -412,6 +426,14 @@ func _g_lattice() -> void:
 				_r_seg(a, a + Vector2(0.01, 0), lerpf(3.0, 5.2, _hf(gi, gj, 232)), 0.9)
 			elif g == "sewer" and _trunk_r(gj) and _trunk_c(gi):
 				_r_rect(a.x - 2.6, a.y - 2.6, a.x + 2.6, a.y + 2.6)
+			elif g in ["utility", "electrical", "bunker"] and deg >= 2 and not _is_spawn_tile(gi, gj) \
+					and _hf(gi, gj, 233) < 0.07:
+				# local technique traversant (chaufferie, tableau, pompes), de taille variable,
+				# decale par rapport au noeud : casse le rythme des galeries
+				var rw := lerpf(3.2, 6.8, _hf(gi, gj, 234))
+				var rd := lerpf(2.8, 5.2, _hf(gi, gj, 235))
+				var rc := a + Vector2((_hf(gi, gj, 236) - 0.5) * 2.0, (_hf(gi, gj, 237) - 0.5) * 2.0)
+				_r_rect(rc.x - rw * 0.5, rc.y - rd * 0.5, rc.x + rw * 0.5, rc.y + rd * 0.5)
 			if deg == 1 and not _is_spawn_tile(gi, gj) and not _cave:
 				var dir := Vector2i(1, 0) if _edge_e(gi, gj) else (Vector2i(-1, 0) if _edge_e(gi - 1, gj) else (Vector2i(0, 1) if _edge_s(gi, gj) else Vector2i(0, -1)))
 				dead_ends.append([gi, gj, dir])
@@ -568,7 +590,195 @@ func _g_lattice() -> void:
 					damp.append([6.0 + k * 12.0, z, 2.6])
 
 # ================================================================== PEIGNE (hotel / mall)
+# Tranches monde de largeurs irregulieres, partagees par toutes les bandes (les couloirs
+# transversaux traversent donc tout le batiment). Ancre tous les 64 m ; dans chaque bloc,
+# une tranche (d'indice tire entre 0 et 2) est un couloir transversal.
+# Renvoie des [x0_monde, x1_monde, id, cross].
+func _comb_slots(x_from: float, x_to: float, cross_w: float) -> Array:
+	var out: Array = []
+	var blk := int(floor(x_from / 64.0))
+	while blk * 64.0 < x_to:
+		var x := blk * 64.0
+		var end := (blk + 1) * 64.0
+		var cross_i := int(_hf(blk, 0, 461) * 2.999)
+		var i := 0
+		while x < end - 0.01:
+			var cross := i == cross_i
+			var w := cross_w if cross else lerpf(3.4, 5.2, _hf(blk, i, 462))
+			# la derniere tranche du bloc absorbe le reste (jamais une chambre de 50 cm)
+			if end - (x + w) < 3.4:
+				w = end - x
+			if x + w > x_from and x < x_to:
+				out.append([x, x + w, blk * 32 + i, cross])
+			x += w
+			i += 1
+		blk += 1
+	return out
+
 func _g_comb(mall: bool) -> void:
+	if not mall:
+		_g_hotel()
+		return
+	_g_comb_regular(true)
+
+# Level 5 « Terror Hotel » : couloirs d'hotel sans fin, chambres numerotees de tailles inegales,
+# suites, salons ouverts sur le couloir, couloirs transversaux irreguliers.
+func _g_hotel() -> void:
+	var cw := lerpf(_gp("corridor_w", 0, 2.4), _gp("corridor_w", 1, 3.0), _hf(0, 0, 401))
+	var period := cw + 2.0 * 4.6               # pas moyen des bandes (couloir + deux rangees)
+	var zref := SPAWN.y
+	var H := laws.ceiling_height
+	var t := 0.16
+	var rr := Seeds.chunk_rng(useed, lvl, cx, cy, "g_comb")
+	var slots := _comb_slots(ox - 8.0, ox + SPAN + 8.0, minf(cw + 0.6, 3.6))
+	var k0 := int(floor((oz - zref - period) / period))
+	var k1 := int(ceil((oz + SPAN - zref + period) / period))
+	var cross_xs: Array = []
+	for sl in slots:
+		if bool(sl[3]):
+			cross_xs.append([(float(sl[0]) + float(sl[1])) * 0.5 - ox, float(sl[1]) - float(sl[0]) - 0.6])
+	for k in range(k0, k1 + 1):
+		# le couloir n'est pas centre dans sa bande : profondeurs nord / sud differentes
+		var zc := zref + k * period + (_hf(k, 0, 463) - 0.5) * 1.1 - oz
+		var zn := zc - cw * 0.5; var zs := zc + cw * 0.5
+		var zback_n := zref + (k - 0.5) * period - oz
+		var zback_s := zref + (k + 0.5) * period - oz
+		# mur de fond partage (perce aux couloirs transversaux et a l'interieur des salles de bal)
+		var back_gaps: Array = cross_xs.duplicate()
+		var gz := int(floor(k / float(HALL_BANDS)))
+		if posmod(k, HALL_BANDS) != HALL_BANDS - 1:
+			for sl in slots:
+				if _hotel_hall(_slot_blk(sl), gz):
+					back_gaps.append([(float(sl[0]) + float(sl[1])) * 0.5 - ox, float(sl[1]) - float(sl[0]) + 0.02])
+		_wall_x(-0.1, SPAN + 0.1, zback_s, 0.24, back_gaps)
+		var gaps_n: Array = []
+		var gaps_s: Array = []
+		for sl in slots:
+			var xa: float = float(sl[0]) - ox
+			var xb: float = float(sl[1]) - ox
+			var sid: int = sl[2]
+			var xm := (xa + xb) * 0.5
+			var sw := xb - xa
+			var sb := _slot_blk(sl)
+			if _hotel_hall(sb, gz):
+				_hotel_hall_slot(sl, sb, gz, k, zc, cw, zback_n, zback_s, t, gaps_n, gaps_s, rr)
+				continue
+			if bool(sl[3]):
+				var cwx := sw - 0.6
+				gaps_n.append([xm, cwx]); gaps_s.append([xm, cwx])
+				_wall_z(zback_n, zn, xa, t, [])
+				_wall_z(zback_n, zn, xb, t, [])
+				_wall_z(zs, zback_s, xa, t, [])
+				_wall_z(zs, zback_s, xb, t, [])
+				_light(xm, (zback_n + zn) * 0.5, _light_state(_hf(sid, k, 411), 0.12, 0.15))
+				_light(xm, (zs + zback_s) * 0.5, _light_state(_hf(sid, k, 412), 0.12, 0.15))
+				free_pts.append(Vector2(xm, (zback_n + zn) * 0.5))
+				# ascenseur dans le couloir principal, face au transversal
+				_blk(xm - 0.85, zs - 0.02, xm + 0.85, zs + 0.08, {"h": 2.25, "kind": "frame", "nocol": true})
+				continue
+			for side: int in [-1, 1]:
+				var zwall := zn if side < 0 else zs
+				var zfar := zback_n if side < 0 else zback_s
+				var zr := (zwall + zfar) * 0.5
+				var kk := k * 2 + (0 if side < 0 else 1)
+				# cloison ouest : absente 14 % du temps -> suite (deux chambres reunies)
+				if _hf(sid, kk, 464) >= 0.14:
+					_wall_z(minf(zfar, zwall), maxf(zfar, zwall), xa, t * 0.8, [])
+				var hs := _hf(sid, kk, 421)
+				if _hf(sid, kk, 465) < 0.06:
+					# salon / palier ouvert sur le couloir : pas de facade, un ou deux meubles
+					var ow := sw - 0.9
+					if side < 0: gaps_n.append([xm, ow])
+					else: gaps_s.append([xm, ow])
+					_blk(xm - ow * 0.5, zwall - t * 0.5, xm + ow * 0.5, zwall + t * 0.5, {"y0": 2.35, "h": maxf(0.3, H - 2.35 + 0.05)})
+					free_pts.append(Vector2(xm, zr))
+					_furn(xm - sw * 0.2, zr + side * 0.6, gen._pick_furniture(rr, laws.archetype), rr.range_i(0, 3))
+					_light(xm, zr, _light_state(_hf(sid, k, 466 + side), 0.2, 0.2))
+					continue
+				# chambre : porte numerotee, decalee dans la tranche
+				var dx := clampf(xm + (_hf(sid, kk, 467) - 0.5) * (sw - 2.0), xa + 0.95, xb - 0.95)
+				if side < 0: gaps_n.append([dx, DOOR_W + 0.04])
+				else: gaps_s.append([dx, DOOR_W + 0.04])
+				# quotas (regle 19) : 50 % verrouillee, 30 % reduit vide 2 x 2 m, 15 % chambre, 5 % piege
+				var dq := door_quota(hs)
+				var st := "locked" if dq == "locked" else "open"
+				if _in(dx, zwall) and dx > 0.7 and dx < SPAN - 0.7: door_stats[dq] += 1
+				_door(dx, zwall, true, st, t)
+				if dq == "deadend":
+					var zb := zwall + side * 2.0
+					_blk(dx - 1.2, minf(zwall, zb), dx - 1.0, maxf(zwall, zb))
+					_blk(dx + 1.0, minf(zwall, zb), dx + 1.2, maxf(zwall, zb))
+					_blk(dx - 1.2, zb - 0.1, dx + 1.2, zb + 0.1)
+					st = "locked"
+				elif dq == "trap" and _in(dx, zr):
+					portals.append({"x": dx, "z": zr, "y": -1.0, "r": 0.8, "kind": "door"})
+				# numero : etage tire par bande, puis numero de chambre
+				var num := (1 + posmod(k, 9)) * 100 + posmod(sid, 97) + 1
+				if _in(dx, zwall) and dx > 0.7 and dx < SPAN - 0.7:
+					labels.append({"x": dx + DOOR_W * 0.5 + 0.22, "y": 1.65, "z": zwall - side * (t * 0.5 + 0.012), "text": str(num), "yaw": 0.0 if side > 0 else PI})
+				if st != "locked":
+					free_pts.append(Vector2(xm, zr))
+					_furn(xm + rr.range_f(-sw * 0.25, sw * 0.25), zr + side * 0.8, gen._pick_furniture(rr, laws.archetype), rr.range_i(0, 3))
+					_light(xm, zr, _light_state(_hf(sid, k, 441 + side), 0.25, 0.15))
+			# appliques du couloir, une tranche sur deux, irregulieres
+			if _hf(sid, k, 453) < 0.55:
+				_light(xm, zc, _light_state(_hf(sid, k, 454), 0.12, 0.18))
+			free_pts.append(Vector2(xm, zc))
+		_wall_x(-0.1, SPAN + 0.1, zn, t, gaps_n)
+		_wall_x(-0.1, SPAN + 0.1, zs, t, gaps_s)
+
+# Salles de bal : un bloc de 64 m sur HALL_BANDS bandes (environ 40 m), tire par le monde,
+# remplace chambres et cloisons par une grande salle a colonnes que les couloirs traversent.
+const HALL_BANDS := 4
+const HALL_P := 0.11
+
+func _slot_blk(sl: Array) -> int:
+	return int(floor((float(sl[0]) + 0.01) / 64.0))
+
+func _hotel_hall(blk: int, gz: int) -> bool:
+	return _hf(blk, gz, 470) < HALL_P
+
+func _hotel_hall_slot(sl: Array, blk: int, gz: int, k: int, zc: float, cw: float,
+		zback_n: float, zback_s: float, t: float, gaps_n: Array, gaps_s: Array, rr: Rng) -> void:
+	var xa: float = float(sl[0]) - ox
+	var xb: float = float(sl[1]) - ox
+	var xm := (xa + xb) * 0.5
+	var sw := xb - xa
+	var zn := zc - cw * 0.5; var zs := zc + cw * 0.5
+	gaps_n.append([xm, sw + 0.02]); gaps_s.append([xm, sw + 0.02])
+	# bords est / ouest de la salle : on referme les chambres voisines
+	var first := absf(float(sl[0]) - blk * 64.0) < 0.02
+	var last := absf(float(sl[1]) - (blk + 1) * 64.0) < 0.02
+	for e: Array in [[first, blk - 1, xa], [last, blk + 1, xb]]:
+		if bool(e[0]) and not _hotel_hall(int(e[1]), gz):
+			_wall_z(zback_n, zn, float(e[2]), t, [])
+			_wall_z(zs, zback_s, float(e[2]), t, [])
+	# colonnes sur une grille monde de 6 m, hors de l'axe du couloir
+	var g0 := int(ceil((float(sl[0]) - 3.0) / 6.0))
+	var g1 := int(floor((float(sl[1]) - 3.0) / 6.0))
+	var zw0 := zback_n + oz; var zw1 := zback_s + oz
+	for gi in range(g0, g1 + 1):
+		var wx := gi * 6.0 + 3.0
+		for gj in range(int(ceil(zw0 / 6.0)), int(floor(zw1 / 6.0)) + 1):
+			var wz := gj * 6.0
+			var lx := wx - ox; var lz := wz - oz
+			if absf(lz - zc) < cw * 0.5 + 0.6 or lz - zback_n < 0.8 or zback_s - lz < 0.8:
+				continue
+			if absf(wx - float(sl[0])) < 0.5 or absf(wx - float(sl[1])) < 0.5:
+				continue
+			_blk(lx - 0.3, lz - 0.3, lx + 0.3, lz + 0.3, {"kind": "pillar"})
+			if _hf(gi, gj, 471) < 0.5:
+				_light(lx, lz + 3.0, _light_state(_hf(gi, gj, 472), 0.18, 0.2))
+	# mobilier epars (tables rondes, chaises renversees)
+	for side: int in [-1, 1]:
+		var zr := ((zn + zback_n) * 0.5) if side < 0 else ((zs + zback_s) * 0.5)
+		free_pts.append(Vector2(xm, zr))
+		if _hf(int(sl[2]), k * 2 + side, 473) < 0.35:
+			_furn(xm + rr.range_f(-sw * 0.3, sw * 0.3), zr, gen._pick_furniture(rr, laws.archetype), rr.range_i(0, 3))
+	free_pts.append(Vector2(xm, zc))
+
+# version a pas fixe (galerie marchande ; l'hotel l'utilisait avant)
+func _g_comb_regular(mall: bool) -> void:
 	var cw := lerpf(_gp("corridor_w", 0, 8.0 if mall else 2.4), _gp("corridor_w", 1, 12.0 if mall else 3.0), _hf(0, 0, 401))
 	var depth := 10.0 if mall else 4.6        # profondeur des chambres / boutiques
 	var slot := 8.0 if mall else 4.0          # largeur d'une chambre / boutique

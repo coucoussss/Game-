@@ -577,8 +577,57 @@ func _zone_tiles(zi: int) -> Array:
 				out.append(Vector2i(int(round(_ox / TILE)) + ti, int(round(_oz / TILE)) + tj))
 	return out
 
-# masses epaisses de tailles toutes differentes (Escape the Backrooms)
+# « randomly segmented rooms, hallways » (wiki L0) : trame monde irreguliere de cloisons fines.
+# Chaque arete de la trame porte un mur avec une probabilite pw ; la plupart des murs sont
+# incomplets (bouts rognes), ce qui donne des salles ouvertes les unes sur les autres et des
+# couloirs improvises, sans grille visible. Quelques massifs (gaines, poteaux noyes) aux noeuds.
 func _st_block_maze(zi: int, p: Dictionary) -> void:
+	var k: int = p["key"]
+	var xs := _irregular_lines(k + 1, _ox - 12.0, _ox + SPAN + 12.0, 2.8, 5.5)
+	var zs := _irregular_lines(k + 2, _oz - 12.0, _oz + SPAN + 12.0, 2.8, 5.5)
+	var th0 := lerpf(0.18, 0.34, float(p["thick"]))
+	var pw := lerpf(0.42, 0.56, float(p["pitch"]))
+	# murs paralleles a z, poses sur les lignes x
+	for ii in xs.size():
+		for jj in range(zs.size() - 1):
+			_maze_edge(zi, k, xs[ii], zs[jj], zs[jj + 1], false, th0, pw)
+	# murs paralleles a x, poses sur les lignes z
+	for jj in zs.size():
+		for ii in range(xs.size() - 1):
+			_maze_edge(zi, k, zs[jj], xs[ii], xs[ii + 1], true, th0, pw)
+	# massifs aux noeuds
+	for ii in xs.size():
+		for jj in zs.size():
+			var hx := int(round(float(xs[ii]) * 10.0))
+			var hz := int(round(float(zs[jj]) * 10.0))
+			if h01(_seed, hx, hz, k + 40) >= 0.10:
+				continue
+			var lx := _lx(xs[ii]); var lz := _lz(zs[jj])
+			if lx < 0.0 or lz < 0.0 or lx >= SPAN or lz >= SPAN or _zone_at_local(lx, lz) != zi:
+				continue
+			var m := hr(_seed, hx, hz, k + 41, 0.55, 1.15)
+			_add(lx, lz, m * hr(_seed, hx, hz, k + 42, 0.8, 1.6), m, "wall")
+
+func _maze_edge(zi: int, k: int, at_w: float, s0w: float, s1w: float, along_x: bool, th0: float, pw: float) -> void:
+	var ha := int(round(at_w * 10.0)) + (500000 if along_x else 0)
+	var hb := int(round(s0w * 10.0))
+	if h01(_seed, ha, hb, k + 30) >= pw:
+		return
+	var L := s1w - s0w
+	var a := s0w
+	var b := s1w
+	if h01(_seed, ha, hb, k + 31) < 0.62:
+		a += L * hr(_seed, ha, hb, k + 32, 0.0, 0.42)
+		b -= L * hr(_seed, ha, hb, k + 33, 0.0, 0.42)
+	if b - a < 0.6:
+		return
+	var th := th0 * hr(_seed, ha, hb, k + 34, 0.85, 1.25)
+	var at := (at_w - _oz) if along_x else (at_w - _ox)
+	var o := _ox if along_x else _oz
+	_line_in_zone(zi, a - o, b - o, at, along_x, th)
+
+# ancienne version : masses epaisses isolees (conservee pour comparaison)
+func _st_block_maze_legacy(zi: int, p: Dictionary) -> void:
 	var k: int = p["key"]
 	for t in _zone_tiles(zi):
 		var n := int(hr(_seed, t.x, t.y, k + 1, 0.0, 2.99))
@@ -617,7 +666,8 @@ func _st_lines(zi: int, p: Dictionary, corridor: bool) -> void:
 		var line_w := phase + li * pitch + hr(_seed, li, k, 1, -pitch * 0.22, pitch * 0.22)
 		var th := base_th * hr(_seed, li, k, 2, 0.7, 1.4)
 		if corridor:
-			th = hr(_seed, li, k, 2, 0.6, 2.2)
+			# epaisseur propre a l'archetype : bureaux = cloisons, sinon murs porteurs/gaines
+			th = hr(_seed, li, k, 2, float(_weights.get("_corr_th_lo", 0.6)), float(_weights.get("_corr_th_hi", 2.2)))
 		var cw := hr(_seed, li, k, 3, 1.5, 2.5)  # largeur du couloir (couloirs interminables)
 		var Q := hr(_seed, li, k, 4, 4.0, 8.0)
 		var m0 := int(floor((along0 - 12.0) / Q))
@@ -655,8 +705,50 @@ func _st_lines(zi: int, p: Dictionary, corridor: bool) -> void:
 					var pat := at2 + sgn * (th * 0.5 + pj * 0.5)
 					_line_in_zone(zi, pc - pw * 0.5, pc + pw * 0.5, pat, ax, pj)
 
-# halls a piliers (Kane Pixels) : reseau monde, gigue, tailles melees, trous
+# halls a piliers : GRILLE PARFAITE (wiki L0 : « always appear in a lattice or grid pattern »,
+# colonnes parfaitement espacees sur des kilometres ; rapport Gemini : trame de 6 m).
+# La trame est ancree sur le macro-secteur : deux zones a piliers voisines du meme secteur
+# partagent exactement la meme grille, donc le champ continue d'une zone a l'autre.
+# Asymetrie rare (« after shifting ») : quelques piliers manquants ou deplaces.
 func _st_pillars(zi: int, p: Dictionary) -> void:
+	var site: Vector2i = zones[zi]["site"]
+	var c := _site_pos(site.x, site.y)
+	var sec := sector_at(c.x, c.y)
+	var sk := _seed ^ 0x9111
+	var s := lerpf(float(_weights.get("_pillar_lo", 3.6)), float(_weights.get("_pillar_hi", 7.2)), h01(sk, sec.x, sec.y, 1))
+	var base := lerpf(float(_weights.get("_pillar_w_lo", 0.75)), float(_weights.get("_pillar_w_hi", 1.45)), h01(sk, sec.x, sec.y, 2))
+	var phx := h01(sk, sec.x, sec.y, 3) * s
+	var phz := h01(sk, sec.x, sec.y, 4) * s
+	var k: int = sec.x * 7919 + sec.y * 104729 + 7000
+	var i0 := int(floor((_ox - phx) / s)) - 1
+	var i1 := int(ceil((_ox + SPAN - phx) / s)) + 1
+	var j0 := int(floor((_oz - phz) / s)) - 1
+	var j1 := int(ceil((_oz + SPAN - phz) / s)) + 1
+	for i in range(i0, i1 + 1):
+		for j in range(j0, j1 + 1):
+			if h01(sk, i, j, k + 1) < 0.035:
+				continue  # pilier manquant
+			var wx := phx + i * s
+			var wz := phz + j * s
+			if h01(sk, i, j, k + 2) < 0.03:
+				wx += hr(sk, i, j, k + 3, -0.28, 0.28) * s
+				wz += hr(sk, i, j, k + 4, -0.28, 0.28) * s
+			var lx := _lx(wx)
+			var lz := _lz(wz)
+			if lx < 0.0 or lz < 0.0 or lx >= SPAN or lz >= SPAN:
+				continue
+			if _zone_at_local(lx, lz) != zi:
+				continue
+			_add(lx, lz, base, base, "pillar")
+			# rare cloison basse tendue jusqu'au pilier suivant
+			if h01(sk, i, j, k + 5) < 0.025:
+				if h01(sk, i, j, k + 6) < 0.5:
+					_add(lx + s * 0.5, lz, s - base, 0.22)
+				else:
+					_add(lx, lz + s * 0.5, 0.22, s - base)
+
+# ancienne version (gigue, tailles melees) conservee pour comparaison
+func _st_pillars_legacy(zi: int, p: Dictionary) -> void:
 	var k: int = p["key"]
 	# trame propre a l'archetype (rapport 6.2 : bureaux grille ~6 m, entrepots travees 8-12 m)
 	var s := lerpf(float(_weights.get("_pillar_lo", 3.6)), float(_weights.get("_pillar_hi", 7.2)), float(p["pitch"]))
@@ -779,19 +871,38 @@ func _st_closets(zi: int, p: Dictionary) -> void:
 		if h01(_seed, int(bw * 10), k, 1) < 0.45:
 			continue  # bande couloir
 		var at_back := bw - across0
+		var hbw := int(round(bw * 10.0))
 		var cells := _irregular_lines(k + 4 + bi, along0 - 8.0, along0 + SPAN + 8.0, 1.9, 3.8)
-		_line_in_zone(zi, cells[0] - along0 if cells.size() > 0 else 0.0, cells[cells.size() - 1] - along0 if cells.size() > 0 else SPAN, at_back, ax, th)
-		for ci in cells.size():
-			var c: float = cells[ci] - along0
-			if h01(_seed, int(cells[ci] * 10), bi, k + 6) < 0.3:
-				continue  # cellule double
-			# cloison de separation (pas toujours jusqu'au couloir), parfois de travers
-			var reach := depth * hr(_seed, int(cells[ci] * 10), bi, k + 5, 0.35, 1.0)
-			c += hr(_seed, int(cells[ci] * 10), bi, k + 7, -0.4, 0.4)
-			if ax:
-				_line_in_zone(zi, at_back, at_back + reach, c, false, th)
-			else:
-				_line_in_zone(zi, at_back, at_back + reach, c, true, th)
+		# la rangee est coupee en ilots de 2 a 5 cellules : entre deux ilots, un passage
+		# traversant, et chaque ilot a son propre recul (le dos des placards n'est plus une regle)
+		var group_left := 0
+		var jog := 0.0
+		var skip := false
+		for ci in range(cells.size() - 1):
+			var hc := int(round(float(cells[ci]) * 10.0))
+			if group_left <= 0:
+				group_left = int(hr(_seed, hc, hbw, k + 8, 2.0, 5.99))
+				jog = hr(_seed, hc, hbw, k + 9, -0.55, 0.55)
+				skip = h01(_seed, hc, hbw, k + 10) < 0.22   # trou d'un ilot entier
+			group_left -= 1
+			if skip:
+				continue
+			var c0: float = cells[ci] - along0
+			var c1: float = cells[ci + 1] - along0
+			var back := at_back + jog
+			var last := group_left == 0
+			# dos de la cellule (le dernier de l'ilot s'arrete court : passage)
+			_line_in_zone(zi, c0, c1 - (hr(_seed, hc, hbw, k + 11, 0.9, 1.6) if last else 0.0), back, ax, th)
+			if h01(_seed, hc, bi, k + 6) < 0.3:
+				continue  # cellule double : pas de cloison
+			# cloison de separation, longueur variable
+			var reach := depth * hr(_seed, hc, bi, k + 5, 0.35, 1.0)
+			var c := c0 + hr(_seed, hc, bi, k + 7, -0.25, 0.25)
+			_line_in_zone(zi, back, back + reach, c, not ax, th)
+			# facade partielle : certaines cellules ont un retour de mur cote couloir (vrai placard)
+			if reach > depth * 0.8 and h01(_seed, hc, bi, k + 12) < 0.35:
+				var fl := (c1 - c0) * hr(_seed, hc, bi, k + 13, 0.25, 0.45)
+				_line_in_zone(zi, c, c + fl, back + reach, ax, th)
 
 func _st_void(zi: int, p: Dictionary) -> void:
 	var k: int = p["key"]

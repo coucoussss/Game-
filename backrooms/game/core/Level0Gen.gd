@@ -786,6 +786,13 @@ func _style_weights(arch: String) -> Dictionary:
 	var share := CAT_SHARE.duplicate()
 	if arch in ["poolrooms", "flooded_ruins", "vintage_hotel", "urban"]:
 		share["rooms"] = float(share["rooms"]) + float(share["pits"]); share["pits"] = 0.0
+	# Level 1 (wiki) : entrepot/parking en beton a perte de vue, forets de piliers ; pas de fosses.
+	# Les halls dominent, les salles ne sont que des enclos et des rangees de stockage.
+	if arch == "concrete_warehouse":
+		share = {"rooms": 0.20, "corridors": 0.10, "halls": 0.66, "arches": 0.04, "pits": 0.0}
+	# Level 4 (wiki) : immeuble de bureaux vide, salles et couloirs ; pas de fosses ni de diagonales.
+	elif arch == "empty_office":
+		share = {"rooms": 0.60, "corridors": 0.24, "halls": 0.08, "arches": 0.08, "pits": 0.0}
 	var tot := {}
 	for st in raw:
 		var c: String = BkrPlanGen.CATEGORY.get(st, "rooms")
@@ -799,6 +806,9 @@ func _style_weights(arch: String) -> Dictionary:
 		out["_pillar_lo"] = 8.0; out["_pillar_hi"] = 12.0; out["_pillar_w_lo"] = 0.9; out["_pillar_w_hi"] = 1.6
 	elif arch in ["yellow_office", "empty_office"]:
 		out["_pillar_lo"] = 4.8; out["_pillar_hi"] = 7.2
+	# L4 : couloirs de bureaux bordes de cloisons, pas de murs de 2 m
+	if arch == "empty_office":
+		out["_corr_th_lo"] = 0.18; out["_corr_th_hi"] = 0.45
 	return out
 
 # poids internes des styles par archetype
@@ -807,11 +817,11 @@ func _style_weights_raw(arch: String) -> Dictionary:
 		"yellow_office":
 			return {"block_maze": 3.0, "stagger": 3.0, "pillar_field": 2.2, "jog_rooms": 2.5, "void": 1.2, "closets": 0.8, "diagonal": 0.35, "long_corridor": 1.0}
 		"empty_office":
-			return {"block_maze": 1.5, "stagger": 1.5, "pillar_field": 1.0, "jog_rooms": 3.0, "void": 1.0, "closets": 2.0, "diagonal": 0.3, "long_corridor": 0.8}
+			return {"block_maze": 2.0, "stagger": 1.2, "pillar_field": 1.0, "jog_rooms": 3.5, "void": 0.4, "closets": 1.5, "diagonal": 0.0, "long_corridor": 1.2}
 		"electrical_brick", "pipe_corridors", "lights_out":
 			return {"block_maze": 2.5, "stagger": 3.0, "pillar_field": 0.5, "jog_rooms": 1.0, "void": 0.3, "closets": 1.0, "diagonal": 0.3, "long_corridor": 3.0}
 		"concrete_warehouse":
-			return {"block_maze": 1.5, "stagger": 0.8, "pillar_field": 4.0, "jog_rooms": 0.4, "void": 2.0, "closets": 0.3, "diagonal": 0.3, "long_corridor": 0.5}
+			return {"block_maze": 1.0, "stagger": 0.8, "pillar_field": 4.0, "jog_rooms": 0.6, "void": 1.0, "closets": 1.2, "diagonal": 0.0, "long_corridor": 0.8}
 		"poolrooms":
 			return {"block_maze": 0.8, "stagger": 0.6, "pillar_field": 2.5, "jog_rooms": 1.5, "void": 2.0, "closets": 0.2, "diagonal": 0.3, "long_corridor": 0.8}
 		"flooded_ruins":

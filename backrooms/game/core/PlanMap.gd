@@ -16,7 +16,7 @@ func _init() -> void:
 		elif a.begins_with("--ox="): ox = int(a.substr(5))
 		elif a.begins_with("--oy="): oy = int(a.substr(5))
 	var px := 4  # pixels par metre
-	var span := Level0Gen.CELLS * Level0Gen.CELL
+	var span := BkrPlanGen.SPAN
 	var size := int(span * n * px)
 	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
 	img.fill(Color(0.93, 0.88, 0.62))
