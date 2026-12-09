@@ -30,3 +30,13 @@ L'ancienne archive portable lançait l'éditeur Godot sur le projet brut, sans s
 cache d'import : les classes du jeu n'étaient pas enregistrées (117 erreurs de
 script) et le jeu ne démarrait pas. Cette version est un vrai export Windows
 (exe + pck) qui contient tous les sons, textures et données du jeu.
+
+NOUVEAUTÉS DE CETTE VERSION
+- Level 37 (Poolrooms) entièrement refait d'après le rapport de recherche :
+  5 zones (lumineuse, labyrinthe, obscure, Deep End, galerie), 12 types de salles,
+  puits de lumière du jour au lieu des néons, carrelage blanc clinique (CC0),
+  eau qui se teinte avec la profondeur, reflets d'eau sur les murs, traces de pas
+  mouillés, réverbération qui suit la taille des salles, poches de silence.
+- Plans revus : grille de piliers du Level 0, entrepôt du Level 1, couloirs du
+  Level 2, bureaux du Level 4, hôtel du Level 5 avec ses salles de bal.
+- Level 0 : papier peint moutarde plus fidèle, prises et grilles d'aération.
