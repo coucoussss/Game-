@@ -40,3 +40,8 @@ tools/godot --headless --path game --script core/PlanMap.gd -- --level=0 --out=p
 2. Graphismes et réalisme de chaque niveau (usure, taches, éclairage varié, échelle du papier peint).
    Auto-notation très sévère, objectif ≥ 9/10 par niveau.
 3. Rien ne doit toucher la vraie sauvegarde de Léo. Assets uniquement CC0 ou crédités.
+
+## Objectif permanent
+
+Suivre `OBJECTIF.md` : boucle mesurer → corriger → vérifier → se renoter sévèrement → commit,
+jusqu’\à 9/10 minimum sur chaque critère de chaque niveau.
