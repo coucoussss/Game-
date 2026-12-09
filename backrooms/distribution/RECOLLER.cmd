@@ -114,7 +114,7 @@ try {
     Say "Décompression dans $here ..."
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $here)
     Say 'Terminé. Le jeu est dans le dossier Univers-Backrooms.' Green
-    Say "(Tu peux supprimer $Name et les morceaux .001 à .070.)"
+    Say "(Tu peux supprimer $Name et les morceaux .001 et suivants.)"
     Lancer
 } catch {
     Say ("Erreur : " + $_.Exception.Message) Red
