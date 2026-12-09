@@ -593,6 +593,8 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 				var bc_st := st_trim if arch == "vintage_hotel" else st_frame
 				var bc_h := 0.07 if arch == "vintage_hotel" else 0.026
 				_add_box_st(bc_st, Vector3(bsz.x + 0.018, bc_h, bsz.z + 0.018), Vector3(bc.x, crown - bc_h * 0.5, bc.z), 0.5, world_ox, world_oz)
+			if arch in ["yellow_office", "empty_office"]:
+				_wall_fixtures(st_outlet, st_frame, st_dkind, bsz, bc, minf(BH, _h_at(bc.x, bc.z)), world_ox, world_oz)
 			_add_col(bsz, bc)
 		else:
 			_add_box_rot_st(st_wall, bsz, bc, brot, mats.wall_uv_scale, world_ox, world_oz)
@@ -1082,6 +1084,42 @@ func _process(dt: float) -> void:
 			mult = 0.30
 		(f["light"] as Light3D).light_energy = float(f["base_e"]) * mult * _blackout_mult
 		(f["mat"] as StandardMaterial3D).emission_energy_multiplier = 2.6 * mult * _blackout_mult
+
+# Prises doubles (30 cm du sol) et grilles de reprise d'air (sous la corniche) sur les deux faces
+# longues d'un mur du plan libre ; positions tirees du monde, donc stables d'un chargement a l'autre.
+func _wall_fixtures(st_o: SurfaceTool, st_f: SurfaceTool, st_d: SurfaceTool, bsz: Vector3, bc: Vector3, crown: float, wox: float, woz: float) -> void:
+	var along_x := bsz.x >= bsz.z
+	var L := bsz.x if along_x else bsz.z
+	var th := (bsz.z if along_x else bsz.x) * 0.5
+	if L < 1.8 or th < 0.05:
+		return
+	for sgn: float in [-1.0, 1.0]:
+		var n := Vector3(0, 0, sgn) if along_x else Vector3(sgn, 0, 0)
+		var u_ax := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+		var k := 0
+		var u := -L * 0.5 + 0.7
+		while u < L * 0.5 - 0.7:
+			var wp := bc + u_ax * u + Vector3(wox, 0, woz)
+			var hh := absf(sin(wp.x * 12.9898 + wp.z * 78.233 + sgn * 37.719 + k * 4.1) * 43758.5453)
+			hh -= floor(hh)
+			var fc := bc + u_ax * u + n * (th + 0.006)
+			if hh < 0.55:
+				# plaque de prise double 7 x 11,5 cm, epaisseur 1 cm
+				var osz := Vector3(0.07, 0.115, 0.012) if along_x else Vector3(0.012, 0.115, 0.07)
+				_add_box_st(st_o, osz, fc + Vector3(0, 0.30, 0), 1.0, 0, 0)
+			elif hh > 0.93 and crown > 2.3:
+				# grille de reprise d'air 45 x 25 cm : cadre clair + fond sombre en retrait
+				var gsz := Vector3(0.45, 0.25, 0.014) if along_x else Vector3(0.014, 0.25, 0.45)
+				var gy := crown - 0.30
+				_add_box_st(st_f, gsz, fc + Vector3(0, gy, 0), 1.0, 0, 0)
+				var isz := Vector3(0.39, 0.19, 0.016) if along_x else Vector3(0.016, 0.19, 0.39)
+				_add_box_st(st_d, isz, fc + n * 0.002 + Vector3(0, gy, 0), 1.0, 0, 0)
+				for s in 5:
+					var ly := gy - 0.08 + s * 0.04
+					var lsz := Vector3(0.39, 0.012, 0.02) if along_x else Vector3(0.02, 0.012, 0.39)
+					_add_box_st(st_f, lsz, fc + n * 0.004 + Vector3(0, ly, 0), 1.0, 0, 0)
+			u += 1.8 + hh * 2.6
+			k += 1
 
 func _add_col(size: Vector3, pos: Vector3, rot_y: float = 0.0) -> void:
 	var col := CollisionShape3D.new()
