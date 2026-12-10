@@ -666,7 +666,9 @@ func _light_budget(c: Cell) -> void:
 		return
 	# salle « non eclairee » : penombre de jour (puits voiles), jamais un trou noir
 	# (0,3 et un seul puits : R13 non eclairee restait une nuit noire, capture m4)
-	var target := 8.0
+	# les grands volumes (halls de 8-10 m) demandent plus de puits : deux puits laissaient R14
+	# gris, piliers presque noirs (capture m11, R14a)
+	var target := 8.0 + clampf((c.h - 4.5) * 1.0, 0.0, 6.0)
 	var gain := 0.9 if c.lit else 0.45
 	var r := c.rect()
 	var pts: Array = []
