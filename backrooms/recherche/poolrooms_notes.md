@@ -171,3 +171,16 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   (`poolrooms_passe16_tunnels_sous_eau.jpg`).
 - Restent : mur de pierre grise dans R38 (matériau sombre), portes noires vers les salles éteintes (R03, R35),
   R39 très sombre, R42 beige sale.
+
+## Passes 17 et 18 : reflets de l'eau au plafond (Vie)
+
+- Le canon interdit toute entité et tout bruit de présence : la vie des Poolrooms passe par l'eau.
+  Les gouttes visibles, les flotteurs qui tanguent et les poussières dans les faisceaux existaient déjà ;
+  il manquait l'image la plus typique d'une piscine : la lumière de l'eau qui ondule au plafond.
+- `PoolCeilRipple.gdshader` : au-dessus des bassins (≥ 30 cm) des salles éclairées, sous les plafonds
+  de moins de 7 m, jamais devant un puits ; fondu vers les bords ; même réseau de lignes que les caustiques.
+  Intensité 0,07 invisible (m17), puis 0,25 (m18, `poolrooms_reflets_plafond_R36.png`).
+- Test ajouté : `vie : reflets de l'eau au plafond` (11 morceaux dans R36).
+- R36 : 7,5 → 8. Vie : 6,5 → 7 (la preuve est une image fixe ; l'animation reste à juger en jeu).
+- R38 (égout-donjon, veilleuses 0-15 lx), R39 (Deep End sombre, lumière maladive) et R42 (grotte thermale,
+  brume ocre) sont conformes au rapport : R39 5,5 → 7, R42 6 → 7.

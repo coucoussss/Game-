@@ -1898,6 +1898,7 @@ func _build_pool_extras(data: Dictionary, mats: BkrMaterials, laws: Laws, with_a
 		var cs := CylinderShape3D.new(); cs.radius = r; cs.height = h
 		col.shape = cs; col.position = mi.position
 		add_child(col)
+	_ceiling_ripples(data)
 	# brumes locales : vapeur des saunas et grottes, absorption des salles noires (anti-fuite SDFGI)
 	for fg in data.get("fogs", []):
 		var fv := FogVolume.new()
@@ -1998,6 +1999,53 @@ func _build_occluders(data: Dictionary) -> void:
 	var oi := OccluderInstance3D.new()
 	oi.occluder = occ
 	add_child(oi)
+
+# reflets de l'eau au plafond (vie d'une piscine sans entite) : au-dessus des bassins des salles
+# eclairees seulement, sous les plafonds de moins de 7 m, jamais devant un puits de jour
+var _ripple_shader: Shader = null
+func _ceiling_ripples(data: Dictionary) -> void:
+	if _ripple_shader == null:
+		_ripple_shader = load("res://world/PoolCeilRipple.gdshader") as Shader
+	var skys: Array = data.get("skylights", [])
+	for bz in data.get("basins", []):
+		if float(bz.get("depth", 0.0)) < 0.3:
+			continue
+		var br := Rect2(float(bz["x"]), float(bz["z"]), float(bz["w"]), float(bz["d"]))
+		var ctr := br.get_center()
+		var cell_r := Rect2()
+		var lit := false
+		for pc in pool_cells:
+			var cr := Rect2(float(pc["x0"]), float(pc["z0"]), 24.0, 24.0)
+			if cr.has_point(ctr):
+				cell_r = cr
+				lit = bool(pc.get("lit", false)) and not bool(pc.get("dark", false))
+		if not lit:
+			continue
+		var ch := _h_at(ctr.x, ctr.y)
+		if ch > 7.0:
+			continue
+		var area := br.grow(0.6).intersection(cell_r.grow(-0.15))
+		var parts: Array = [area]
+		for sk in skys:
+			parts = _rect_sub(parts, Rect2(float(sk["x"]) - 0.2, float(sk["z"]) - 0.2, float(sk["w"]) + 0.4, float(sk["d"]) + 0.4))
+		var strength := 0.25 * clampf(1.4 - ch / 8.0, 0.35, 1.0)
+		for pr: Rect2 in parts:
+			if pr.size.x < 0.4 or pr.size.y < 0.4:
+				continue
+			var mi := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = pr.size
+			pm.flip_faces = true
+			mi.mesh = pm
+			var sm := ShaderMaterial.new()
+			sm.shader = _ripple_shader
+			sm.set_shader_parameter("ctr_off", pr.get_center() - ctr)
+			sm.set_shader_parameter("half_size", br.size * 0.5 + Vector2(0.6, 0.6))
+			sm.set_shader_parameter("strength", strength)
+			mi.material_override = sm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = Vector3(pr.get_center().x, ch - 0.012, pr.get_center().y)
+			add_child(mi)
 
 # une Area3D par salle : la reverberation des sources 3D suit l'archetype (rapport 3.4)
 func _build_reverb_areas() -> void:

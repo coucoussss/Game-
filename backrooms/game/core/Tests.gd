@@ -191,6 +191,17 @@ func _t_poolrooms_runtime() -> int:
 	cvf.build(Level0Gen.new(0xBACC_0000_1234, "37").generate(-5, 3), BkrMaterials.for_laws(lw37), lw37, false, {})
 	f += _ok(cvf._floaters.size() >= 2, "vie : objets flottants animes sur l'eau (%d)" % cvf._floaters.size())
 	cvf.queue_free()
+	# reflets de l'eau au plafond au-dessus des bassins des salles eclairees (salle R36 du chunk -1,1)
+	var cvr := ChunkView.new()
+	root.add_child(cvr)
+	cvr.build(Level0Gen.new(0xBACC_0000_1234, "37").generate(-1, 1), BkrMaterials.for_laws(lw37), lw37, false, {})
+	var nrip := 0
+	for chn in cvr.get_children():
+		var mi := chn as MeshInstance3D
+		if mi != null and mi.material_override is ShaderMaterial and (mi.material_override as ShaderMaterial).shader.resource_path.ends_with("PoolCeilRipple.gdshader"):
+			nrip += 1
+	f += _ok(nrip >= 1, "vie : reflets de l'eau au plafond (%d)" % nrip)
+	cvr.queue_free()
 	return f
 
 func _ok(cond: bool, name: String) -> int:
