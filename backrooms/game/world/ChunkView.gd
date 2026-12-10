@@ -47,6 +47,8 @@ var steady_lights: Array = []    # Array de { "light": Light3D, "bounce": OmniLi
 var _flickers: Array = []
 var _anim_doors: Array = []      # Portes animees en souplesse sur leurs gonds
 var _blackout_mult: float = 1.0
+const FLOATERS := ["duck", "beach_ball", "pool_ring", "pool_noodle", "pool_kickboard"]
+var _floaters: Array = []        # objets flottants des Poolrooms : { node, y, rz, ph }
 
 func set_blackout_factor(mult: float) -> void:
 	_blackout_mult = mult
@@ -364,7 +366,15 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 				elif nd is CollisionShape3D:
 					(nd as CollisionShape3D).position.y = fpos.y - (nd as CollisionShape3D).position.y
 		else:
+			var nb1 := get_child_count()
 			BkrArchExtras.build_furniture(self, st_wood, st_frame, st_dead, str(fn["kind"]), fpos, int(fn["yaw"]), _h_at(fpos.x, fpos.z))
+			# Poolrooms : ce qui flotte (canards, ballons, bouees, frites) tangue doucement sur l'eau
+			if arch == "poolrooms" and str(fn["kind"]) in FLOATERS and fpos.y <= laws.water_height + 0.15:
+				for ci in range(nb1, get_child_count()):
+					var fl := get_child(ci)
+					if fl is Node3D and not (fl is CollisionShape3D):
+						_floaters.append({"node": fl, "y": (fl as Node3D).position.y, "rz": (fl as Node3D).rotation.z,
+							"ph": fpos.x * 1.7 + fpos.z * 0.9})
 
 	# Plafond (sauf niveau urbain a ciel ouvert embrume)
 	if arch != "urban" and tile_h.size() == 100:
@@ -1142,6 +1152,14 @@ func _process(dt: float) -> void:
 			piv.rotation.y += vel * dt
 			d["ang_vel"] = vel
 
+	if not _floaters.is_empty():
+		var tf := Time.get_ticks_msec() * 0.001
+		for fo in _floaters:
+			var fnode := fo["node"] as Node3D
+			if fnode == null or not is_instance_valid(fnode): continue
+			var ph := float(fo["ph"])
+			fnode.position.y = float(fo["y"]) + sin(tf * 1.1 + ph) * 0.018 + sin(tf * 2.3 + ph * 1.7) * 0.007
+			fnode.rotation.z = float(fo["rz"]) + sin(tf * 0.9 + ph * 0.5) * 0.04
 	if _flickers.is_empty():
 		return
 	var t := Time.get_ticks_msec() * 0.001

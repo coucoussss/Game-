@@ -184,6 +184,13 @@ func _t_poolrooms_runtime() -> int:
 	BkrPoolGen.acoustic_mode = "sublimity"
 	f += _ok(BkrPoolGen.reverb_bus("R01") == "Reverb_Sublimity_Anomalous", "audio : mode Sublimity -> bus anomal")
 	BkrPoolGen.acoustic_mode = save_m
+	# vie sans entite : les canards et ballons poses sur l'eau du diorama R47 tanguent
+	var lw37 := Laws.for_level("37")
+	var cvf := ChunkView.new()
+	root.add_child(cvf)
+	cvf.build(Level0Gen.new(0xBACC_0000_1234, "37").generate(-5, 3), BkrMaterials.for_laws(lw37), lw37, false, {})
+	f += _ok(cvf._floaters.size() >= 2, "vie : objets flottants animes sur l'eau (%d)" % cvf._floaters.size())
+	cvf.queue_free()
 	return f
 
 func _ok(cond: bool, name: String) -> int:
