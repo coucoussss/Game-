@@ -247,7 +247,7 @@ void fragment() {
 			float under = step(wpos.y, water_line);
 			// au-dessus de l'eau : seulement le reflet sur les parois, sur 1 a 2 m (jamais sur un sol sec)
 			float above = exp(-max(wpos.y - water_line, 0.0) * 1.4) * (1.0 - under) * vert;
-			caust_e = c * caustic_amount * (under * 0.34 + above * 0.16);
+			caust_e = c * caustic_amount * (under * 0.34 + above * 0.05);
 		}
 	} else if (is_wall > 0.5) {
 		// Remontee capillaire & trace de colle/serpilliere au ras des plinthes (sans bande sombre a mi-hauteur des grands halls !)
