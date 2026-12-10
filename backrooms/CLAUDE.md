@@ -61,3 +61,18 @@ tools/godot --headless --path game --script core/PlanMap.gd -- --level=0 --out=p
 
 Suivre `OBJECTIF.md` : boucle mesurer → corriger → vérifier → se renoter sévèrement → commit,
 jusqu’à 9/10 minimum sur chaque critère de chaque niveau.
+
+## Version web (artefact jouable sur iPhone/iPad)
+
+Leçons du 10 déc. 2026 (plantages en boucle sur iPad, puis « Échec du chargement ») :
+- **Son en mode flux** : `audio/general/default_playback_type.web=0`. En mode « échantillon » (défaut
+  web depuis Godot 4.3), chaque son 3D crée ses propres nœuds Web Audio : 20 000 nœuds en une minute,
+  15 000 vivants, Safari tue la page. En mode flux : 26 nœuds stables.
+- **Pas de textures brutes** dans le paquet web : le jeu les lit en priorité et les envoie décompressées
+  au GPU. Garder les textures importées, compressées (`compress/mode=2`) avec
+  `textures/vram_compression/import_etc2_astc=true` pour iOS ; images réduites à 512 px.
+- **Sons bruts obligatoires** (`importer="keep"` pour .wav et .mp3) : `AudioSynth` et le menu ne lisent
+  que les fichiers d'origine. Modèles .glb : importés (le décodage brut coûte trop de mémoire).
+- Chargeur : le paquet est rempli morceau par morceau dans un seul tampon et confié au système de
+  fichiers sans recopie (`window.bkrLoadPck` dans l'index, `canOwn:true` dans index.js).
+- Toujours publier d'abord dans un artefact de test, et ne remplacer le vrai qu'après confirmation sur iPad.
