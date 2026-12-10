@@ -1724,6 +1724,19 @@ func _build_fixture(f: Dictionary, mats: BkrMaterials) -> void:
 			sp.spot_attenuation = 0.9
 			e *= clampf(y / 3.5, 1.0, 3.0)
 			light = sp
+			# rebond du sol carrele vers le plafond : sans lui, le cone n'eclairait que le sol et
+			# les plafonds restaient noirs (captures R27, R28, R31) ; omni douce sans reflet, enfant
+			# du spot (meme budget LOD), a 0,9 m du sol le long de l'axe du cone
+			var fb := OmniLight3D.new()
+			fb.position = Vector3(0.0, 0.0, -maxf(0.5, y - 0.9))
+			fb.light_color = col
+			fb.light_energy = e * 0.18   # meme facteur que set_blackout_factor
+			fb.light_specular = 0.0
+			fb.omni_range = 7.0
+			fb.omni_attenuation = 1.0
+			fb.shadow_enabled = false
+			fb.light_volumetric_fog_energy = 0.0
+			sp.add_child(fb)
 			if t == "tube" and bool(f.get("buzz", false)):
 				var ap := AudioStreamPlayer3D.new()
 				BkrAudioEngine.configure_3d_loop(ap, BkrAudioSynth.get_buzz(), Vector3(p.x, y - 0.1, p.z), -24.0, 8.0)
@@ -1778,7 +1791,10 @@ func _build_fixture(f: Dictionary, mats: BkrMaterials) -> void:
 	light.shadow_enabled = false
 	light.visible = false
 	add_child(light)
-	steady_lights.append({"light": light, "base_e": e})
+	var bounce: OmniLight3D = null
+	if light.get_child_count() > 0 and light.get_child(0) is OmniLight3D:
+		bounce = light.get_child(0) as OmniLight3D
+	steady_lights.append({"light": light, "bounce": bounce, "base_e": e})
 
 func _build_pool_extras(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool, wox: float, woz: float) -> void:
 	pool_cells = data.get("pool_cells", [])

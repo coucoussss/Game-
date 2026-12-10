@@ -1085,11 +1085,13 @@ static func _biome(pg: BkrPoolGen, c: BkrPoolGen.Cell, kind: String, tile: Strin
 	for k in n:
 		var a := float(k) * TAU / float(n) + _h(pg, c, 51)
 		var p := _cc(c) + Vector2(cos(a), sin(a)) * 7.5
-		pg.fix("glow", p.x, c.h - 0.6, p.y, pg.lux_of(c, k), 0.0, {"col": [col.r, col.g, col.b], "range": 9.0})
+		# les 10-50 lx du rapport donnaient 0,15 d'energie Godot : une salle d'un noir total (capture R40).
+		# x 3,5 : une lueur sourde mais visible, comme a l'oeil dans une salle a 30 lx
+		pg.fix("glow", p.x, c.h - 0.6, p.y, pg.lux_of(c, k) * 3.5, 0.0, {"col": [col.r, col.g, col.b], "range": 11.0})
 	if c.id == "R40":
 		# escalier vers le haut, dans le noir (liaison verticale)
 		pg.g.stairs.append({"x": c.x0 + 2.0, "y": 0.0, "z": c.z0 + 3.0, "dx": 0.0, "dz": 1.0, "w": 1.4, "rise": minf(c.h - 2.3, 3.4), "run": roundf(minf(c.h - 2.3, 3.4) / 0.17) * 0.29})
-	pg.fogs.append({"x": _cc(c).x, "z": _cc(c).y, "w": C - 0.6, "d": C - 0.6, "y": c.h * 0.5, "h": c.h, "density": 0.06, "albedo": [col.r * 0.4, col.g * 0.4, col.b * 0.4]})
+	pg.fogs.append({"x": _cc(c).x, "z": _cc(c).y, "w": C - 0.6, "d": C - 0.6, "y": c.h * 0.5, "h": c.h, "density": 0.035, "albedo": [col.r * 0.5, col.g * 0.5, col.b * 0.5]})
 
 static func _r41(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	# atrium ultraviolet (37.3) ou lueur verte (Found Footage #2) ; echelles qui montent sans fin
