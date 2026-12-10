@@ -8,6 +8,7 @@ uniform float wave_speed : hint_range(0.1, 3.0) = 0.75;
 uniform float wave_scale : hint_range(0.2, 5.0) = 1.6;
 uniform float refr_strength = 0.35;   // decalage de refraction (UV ecran par unite de normale)
 uniform float refr_depth = 0.0;       // 1 : decalage proportionnel a l'epaisseur d'eau (Poolrooms)
+uniform float emit_refr = 0.0;        // 1 : le fond refracte (deja eclaire) passe en emission, sans double eclairage
 uniform float wave_amp = 0.008;   // demi-amplitude (m) ; Poolrooms : 3-12 mm crete-a-crete
 // [WaterFX] (x, z, instant de naissance, amplitude) ; (x, z, rayon des jambes, intensite)
 uniform vec4 fx_ripples[24];
@@ -94,6 +95,14 @@ void fragment() {
 	float fresnel = 0.02 + 0.98 * pow(1.0 - cosv, 5.0);
 	vec3 col = bg * trans + caust * trans + water_tint * (1.0 - trans) * 0.85;
 	ALBEDO = mix(col, deep_color * 1.25, fresnel * 0.45);
+	if (emit_refr > 0.0) {
+		// l'image de fond est deja eclairee : la relire en albedo la ferait eclairer une seconde fois
+		// (eau laiteuse sous les puits de jour). Le fond transmis passe en emission ; la teinte et
+		// les caustiques, eux, restent eclaires par les lampes.
+		vec3 lit_part = caust * trans + water_tint * (1.0 - trans) * 0.85;
+		EMISSION = bg * trans * (1.0 - fresnel * 0.45) * (1.0 - foam) * emit_refr;
+		ALBEDO = mix(ALBEDO, mix(lit_part, deep_color * 1.25, fresnel * 0.45), emit_refr);
+	}
 	ALBEDO = mix(ALBEDO, vec3(0.90, 0.96, 0.97), foam);   // [WaterFX]
 	ROUGHNESS = mix(0.03, 0.45, foam);
 	METALLIC = 0.02;

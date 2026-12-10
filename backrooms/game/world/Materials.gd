@@ -263,6 +263,7 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 			# eau de bassin calme : les lignes de nage du fond ondulent a peine (0,35 les tordait en gribouillis)
 			m.water_mat.set_shader_parameter("refr_strength", 0.12)
 			m.water_mat.set_shader_parameter("refr_depth", 1.0)
+			m.water_mat.set_shader_parameter("emit_refr", 1.0)
 			# lumiere du jour neutre 5 400-6 200 K (puits zenithaux), jamais de neon
 			light_col = Color(0.97, 0.985, 1.0); light_e = 4.2
 		"aquatic", "arctic":
