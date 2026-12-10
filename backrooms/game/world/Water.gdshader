@@ -8,6 +8,7 @@ uniform float wave_speed : hint_range(0.1, 3.0) = 0.75;
 uniform float wave_scale : hint_range(0.2, 5.0) = 1.6;
 uniform float refr_strength = 0.35;   // decalage de refraction (UV ecran par unite de normale)
 uniform float refr_depth = 0.0;       // 1 : decalage proportionnel a l'epaisseur d'eau (Poolrooms)
+uniform float caust_web = 0.0;        // 1 : caustiques en fin reseau de lignes (Poolrooms) au lieu du treillis de taches
 uniform float emit_refr = 0.0;        // 1 : le fond refracte (deja eclaire) passe en emission, sans double eclairage
 uniform float wave_amp = 0.008;   // demi-amplitude (m) ; Poolrooms : 3-12 mm crete-a-crete
 // [WaterFX] (x, z, instant de naissance, amplitude) ; (x, z, rayon des jambes, intensite)
@@ -39,6 +40,18 @@ float caustic_pattern(vec2 p, float t) {
 	vec2 b = p * 3.7 - vec2(cos(t * 0.85 - p.y * 1.4), sin(t * 0.75 + p.x * 1.9)) * 0.35;
 	float v2 = abs(sin(b.x * 3.14159) + cos(b.y * 3.14159));
 	return pow(clamp(1.0 - min(v1, v2) * 0.65, 0.0, 1.0), 4.0);
+}
+
+// reseau de caustiques : lignes lumineuses fines et sinueuses (trois familles d'ondes deformees,
+// on garde leurs cretes) ; mailles de ~60 cm, sans treillis visible
+float caustic_web(vec2 p, float t) {
+	p *= 1.6;
+	vec2 w = p + 0.35 * vec2(sin(p.y * 2.1 + t), cos(p.x * 1.9 - t * 0.8));
+	float f1 = sin(w.x * 3.1 + sin(w.y * 2.3 + t * 0.7) * 1.4);
+	float f2 = sin(w.y * 2.9 + sin(w.x * 2.7 - t * 0.6) * 1.4);
+	float f3 = sin((w.x + w.y) * 2.2 + sin((w.x - w.y) * 1.8 + t * 0.5) * 1.2);
+	float l = pow(1.0 - abs(f1), 10.0) + pow(1.0 - abs(f2), 10.0) + pow(1.0 - abs(f3), 10.0);
+	return clamp(l, 0.0, 1.5);
 }
 
 void fragment() {
@@ -88,7 +101,8 @@ void fragment() {
 	vec3 trans = exp(-water_d * sigma);
 	float absorb = clamp(1.0 - (trans.r + trans.g + trans.b) / 3.0, 0.0, 1.0);
 	vec3 water_tint = mix(shallow_color, deep_color, clamp(water_d * 0.25, 0.0, 1.0));
-	float caust = caustic_pattern(world_pos.xz, t) * exp(-water_d * 1.1) * 0.28;
+	float caust_raw = caust_web > 0.5 ? caustic_web(world_pos.xz, t) * 1.3 : caustic_pattern(world_pos.xz, t);
+	float caust = caust_raw * exp(-water_d * 1.1) * 0.28;
 
 	// Fresnel physique de l'eau (F0 = 0,02, Schlick exposant 5)
 	float cosv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
