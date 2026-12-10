@@ -9,12 +9,12 @@ l'origine de la salle). Une note ne monte que si une capture le prouve. « — �
 |---|---|---|
 | Plan | 7 | Salles crédibles, mais plusieurs vues se ressemblent (couloirs carrelés gris) |
 | Échelle | 7 | Hauteurs et carreaux justes ; objets muraux (bouée, armoires) pas encore vus en capture |
-| Matières | 6.5 | Carrelage gris terne dès que la lumière manque, reflets saturés sous les puits |
-| Lumière | 4.5 | Plus de la moitié des vues quasi noires (R02, R05, R06, R07, R09, R10) |
+| Matières | 7 | Carrelage blanc et eau turquoise lisibles ; carrelage uniforme, peu de variation d'une salle à l'autre |
+| Lumière | 7 | Plus aucune salle noire depuis le budget de puits, les rebonds et l'arrêt du SDFGI ; image un peu plate, peu d'ombres douces |
 | Son | 7 | 6 bus de réverbération, ventilation, sous l'eau : vérifiés par tests, pas à l'oreille |
-| Détails | 6 | Peu d'objets visibles dans les vues ; murs nus |
+| Détails | 6.5 | Bouée, chaises, statues, canards justes ; beaucoup de murs nus, applique minuscule |
 | Vie | 6 | Eau animée, empreintes mouillées ; aucune entité (le canon est Sûr) |
-| Technique | 7 | Aucun SCRIPT ERROR ; 60 i/s non mesurés sur matériel réel |
+| Technique | 7.5 | Aucun SCRIPT ERROR ; SDFGI coupé (gros gain de calcul) ; 60 i/s non mesurés sur matériel réel |
 
 ## Passe 1 (avant budget de lumière)
 
@@ -91,3 +91,35 @@ Comparaison sous les mêmes angles : `m1` (avant) → `m3` (après).
 | R28 / R31 | 5.5 | Plafonds toujours sombres malgré le rebond |
 | R07 | 5.5 | Fût du puits éclairé |
 | R40 Red Pools (vue du centre) | 5 | Murs cramoisis enfin visibles (le « rouge » était une mosaïque bleu-vert assombrie) ; sol noir |
+
+## Passe 9 : Poolrooms sans SDFGI (même liste, mêmes angles que la passe 1)
+
+Planche : `recherche/poolrooms_avant_apres_sans_sdfgi.jpg`.
+
+| Salle | Passe 1 | Passe 9 | Constat |
+|---|---|---|---|
+| R01 couloir inondé | 6.5 | 7.5 | Carrelage blanc, eau claire |
+| R02 | 4 | 7 | Couloir lisible, eau turquoise |
+| R05 conduit immergé | 3 | 6.5 | Lisible, mais n'a plus rien d'inquiétant |
+| R06 | 4 | 7.5 | Salle claire, puits lisible |
+| R07 | 4.5 | 7 | Plus de plafond marbré |
+| R09 | 3 | 7 | Murs blancs, eau turquoise |
+| R10 | 2.5 | 7 | Claire ; teinte chaude un peu sale |
+| R11 | 8 | 8 | L'image visée |
+| R12 | 6.5 | 8 | Bassin et plage lumineux |
+| R13 rivière lente | 4 | 8 | Chenal turquoise, île blanche, puits |
+| R15 | 5 | 7.5 | Plage claire, piliers |
+| R16 | 2 | 8 | Puits zénithal, bassin |
+| R17 | 7 | 7 | Inchangée |
+| R18 | 7.5 | 7.5 | Un peu plus sombre au premier plan |
+| R20 | 4.5 | 8 | Bassin turquoise lisible ; marques sombres au fond du bassin à vérifier |
+| R21 | 3.5 | 7.5 | Bassin turquoise, échelle |
+| R24 | 3.5 | 7 | Couloir blanc |
+| R26 | 6 | 8 | Plongeoir, échelle, eau turquoise |
+| R27 | 5.5 | 7.5 | Plafond éclairé |
+| R28 | 5 | 7.5 | Bancs bleus, plafond clair |
+| R31 | 5 | 7.5 | Plafond clair, bloc bois |
+| R34 fosse | 3 | 7.5 | Fosse sombre au milieu d'une salle claire : lisible et inquiétante |
+| R40 Red Pools | 1 | 7.5 | Vraie salle rouge, sol rouge sous l'eau |
+| R41 UV | 7 | 7 | Inchangée |
+| R48 sortie rouge | 4.5 | 7 | Panneaux rouges, sol lisible |
