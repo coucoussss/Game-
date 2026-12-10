@@ -29,3 +29,37 @@ l'origine de la salle). Une note ne monte que si une capture le prouve. « — �
 | R10 | 2.5 | Noir |
 | R11 | 8 | L'image visée : puits zénithaux, bassin, carrelage blanc ; sol un peu brûlé |
 | R12 | 6.5 | Bassin lisible, murs gris sans source visible |
+
+## Passe 3 (budget de lumière + rebond sous les puits, spéculaire du puits encore à 0,25)
+
+Comparaison sous les mêmes angles : `m1` (avant) → `m3` (après).
+
+| Salle | Avant | Après | Constat |
+|---|---|---|---|
+| R01 couloir inondé | 6.5 | 6.5 | Inchangé (déjà éclairé par ses luminaires) |
+| R02 | 4 | 4.5 | Couloir « dégradé » du rapport : plus lisible, encore très sombre |
+| R05 conduit immergé | 3 | 3 | Volontairement sombre, mais trop noir |
+| R06 | 4 | 6 | Murs blancs revenus ; tache spéculaire saturée sur l'eau |
+| R07 | 4.5 | 5 | Plafond gris marbré, verrière peu visible, tache saturée |
+| R09 | 3 | 4.5 | Mur révélé ; grosse tache saturée au sol |
+| R10 | 2.5 | 5 | Sort du noir, teinte chaude sale |
+| R11 | 8 | 8 | L'image visée |
+| R12 | 6.5 | 7.5 | Bassin et plage clairs |
+| R13 rivière lente | 4 | 4.5 | Encore sombre (8 appliques faibles comptées comme 8 sources : corrigé ensuite) |
+| R15 | 5 | 7 | Plage claire, piliers lisibles |
+| R16 puits zénithal | 2 | 7.5 | Du noir à une vraie salle « Dream Pools » ; sol un peu surexposé |
+| R17 | 7 | 7 | Inchangé |
+| R18 | 7.5 | 7.5 | Belle salle, tache saturée au sol |
+| R20 | 4.5 | 7.5 | Bassin turquoise lisible, plage claire |
+| R21 | 3.5 | 4 | Sombre, tache saturée |
+| R24 | 3.5 | 4 | Sombre |
+| R26 | 6 | 6.5 | Plongeoir, échelle ; fond sombre |
+| R27 | 5.5 | 5.5 | Plafond noir, sol beige |
+| R28 | 5 | 5 | Bancs bleus massifs, plafond noir |
+| R31 | 5 | 5.5 | Sol brillant, plafond noir |
+| R34 fosse | 3 | 3.5 | Pénombre voulue, trop noire |
+| R40 Red Pools | 1 | 1 | Entièrement noir : la lueur cramoisie ne se voit pas |
+| R41 UV | 7 | 7 | Lueur violette crédible |
+| R48 sortie rouge | 4.5 | 4.5 | Signalétique rouge lisible, sol noir |
+| R14 grand hall | 6 | 6 | Piliers sombres ; tache saturée au sol |
+| DETAIL | 4 | 4 | Tache blanche brûlée en plein cadre (spéculaire du puits) |

@@ -669,10 +669,16 @@ func _light_budget(c: Cell) -> void:
 	var gain := 0.9 if c.lit else 0.3
 	var r := c.rect()
 	var pts: Array = []
+	# un luminaire compte selon ce qu'il eclaire vraiment : une applique de 140 lx (portee 6 m)
+	# ne vaut pas une dalle de plafond ; R13 et ses 8 appliques sortaient presque noires
+	var score := 0.0
 	for f in fixtures:
 		if r.has_point(Vector2(float(f["x"]), float(f["z"]))):
 			pts.append(Vector2(float(f["x"]), float(f["z"])))
-	var score := float(pts.size())
+			var wt := clampf(float(f.get("lux", 150.0)) / 350.0, 0.3, 1.0)
+			if str(f.get("t", "")) in ["sconce", "strip", "sign", "glow"]:
+				wt *= 0.6
+			score += wt
 	for sk in g.skylights:
 		var ctr := Vector2(float(sk["x"]) + float(sk["w"]) * 0.5, float(sk["z"]) + float(sk["d"]) * 0.5)
 		if r.has_point(ctr):
