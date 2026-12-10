@@ -400,7 +400,7 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 					_add_box_st(st_ceil, Vector3(srr.size.x, slab_t, srr.size.y), Vector3(srr.get_center().x, h0 + slab_t * 0.5 - 0.005, srr.get_center().y), mats.ceil_uv_scale, world_ox, world_oz)
 				ti = ti1
 		for skl2 in data.get("skylights", []):
-			_build_skylight(st_ceil, skl2, mats, world_ox, world_oz)
+			_build_skylight(st_ceil, skl2, mats, world_ox, world_oz, arch == "poolrooms")
 		for uwl in data.get("uw_lights", []):
 			_build_uw_light(uwl)
 		# grilles de machinerie immergees : bourdonnement de pompe 50-120 Hz tres discret (regle 27)
@@ -1213,7 +1213,7 @@ func _wall_fixtures(st_o: SurfaceTool, st_f: SurfaceTool, st_d: SurfaceTool, bsz
 # Puits de lumiere zenithal (rapport Poolrooms, regles 2, 8, 16) : cheminee carrelee de 2 a 6 m
 # qui cache le ciel, fermee en haut par un plan laiteux #F5FAFF (HDR) ; un projecteur large au
 # sommet eclaire la salle en oblique (25 a 55 deg de la verticale) a 5 400-6 200 K.
-func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox: float, woz: float) -> void:
+func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox: float, woz: float, motes: bool = false) -> void:
 	var x := float(sk["x"]); var z := float(sk["z"]); var w := float(sk["w"]); var d := float(sk["d"])
 	var cx0 := x + w * 0.5; var cz0 := z + d * 0.5
 	var h0 := _h_at(cx0, cz0)
@@ -1296,6 +1296,54 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 	wl.light_volumetric_fog_energy = 0.0
 	sp.add_child(wl)
 	steady_lights.append({"light": sp, "bounce": bo, "base_e": sp.light_energy})
+	if motes:
+		_skylight_motes(Vector3(cx0, h0, cz0), w, d, h0, col)
+
+# poussieres en suspension dans le faisceau d'un puits : quelques points clairs qui derivent tres
+# lentement (vie discrete d'un niveau sans entite) ; non eclaires, alpha faible, sans collision
+func _skylight_motes(base: Vector3, w: float, d: float, h: float, col: Color) -> void:
+	var gp := GPUParticles3D.new()
+	gp.position = Vector3(base.x, h * 0.5, base.z)
+	gp.amount = int(clampf(w * d * 1.6, 10.0, 40.0))
+	gp.lifetime = 9.0
+	gp.preprocess = 9.0
+	gp.randomness = 0.6
+	gp.visibility_aabb = AABB(Vector3(-w, -h * 0.5 - 1.0, -d), Vector3(w * 2.0, h + 2.0, d * 2.0))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(w * 0.45, maxf(0.5, h * 0.45), d * 0.45)
+	pm.direction = Vector3(0, -1, 0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.01
+	pm.initial_velocity_max = 0.05
+	pm.gravity = Vector3(0, -0.004, 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_scale = 3.0
+	pm.turbulence_noise_speed_random = 0.1
+	pm.turbulence_influence_min = 0.02
+	pm.turbulence_influence_max = 0.06
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0)); fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.2, Color(1, 1, 1, 1)); fade.add_point(0.8, Color(1, 1, 1, 1))
+	var gt := GradientTexture1D.new(); gt.gradient = fade
+	pm.color_ramp = gt
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	gp.process_material = pm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.018, 0.018)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.vertex_color_use_as_albedo = true
+	sm.albedo_color = Color(col.r, col.g, col.b, 0.55)
+	qm.material = sm
+	gp.draw_pass_1 = qm
+	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(gp)
 
 func _void_white_mat(mats: BkrMaterials) -> Material:
 	if mats.skylight == null:
