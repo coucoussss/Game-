@@ -192,6 +192,8 @@ func _build_level(level_id: String, use_saved_pos: bool) -> void:
 	_stair_loops = 0
 	laws = Laws.for_level(level_id)
 	mats = BkrMaterials.for_laws(laws)
+	if laws.archetype == "poolrooms":
+		BkrArchExtras.warm_pool_assets_async(mats)
 	gen = Level0Gen.new(store.universe_seed, level_id)
 	reality = RealityField.new(store.universe_seed, level_id)
 	agents_sim = BkrAgents.new(store.universe_seed, level_id, laws)

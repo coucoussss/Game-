@@ -322,9 +322,14 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 	return m
 
 # matieres des archetypes du rapport 2 (biomes, annexes, galerie) pour les blocs et les bassins
+var _kind_mx := Mutex.new()   # pool_kind est aussi appele par le prechargement (thread de travail)
+
 func pool_kind(kind: String) -> Material:
-	if _pool_kinds.has(kind):
-		return _pool_kinds[kind]
+	_kind_mx.lock()
+	var hit: Material = _pool_kinds.get(kind)
+	_kind_mx.unlock()
+	if hit != null:
+		return hit
 	var wl := _pool_wl; var sd := _pool_seed; var H := _pool_H
 	var mt: Material = null
 	match kind:
@@ -371,7 +376,9 @@ func pool_kind(kind: String) -> Material:
 			mt = rm
 		_:
 			mt = wallpaper
+	_kind_mx.lock()
 	_pool_kinds[kind] = mt
+	_kind_mx.unlock()
 	return mt
 
 # carrelage de piscine clinique (mode 4 du shader) : rugosite cible, ligne d'eau, caustiques

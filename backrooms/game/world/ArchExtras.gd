@@ -195,6 +195,13 @@ static func off10_fix(v: Vector3) -> Vector3:
 	return v
 
 static var _gltf_cache: Dictionary = {}
+# le prechargement des Poolrooms remplit ce cache depuis un thread de travail
+static var _cache_mx := Mutex.new()
+
+static func _cache_put(k: String, m: ArrayMesh) -> void:
+	_cache_mx.lock()
+	_gltf_cache[k] = m
+	_cache_mx.unlock()
 
 static func _mip_tex(t: Texture2D) -> Texture2D:
 	if t is ImageTexture:
@@ -218,8 +225,12 @@ static func _prepare_gltf_mat(mat: Material) -> Material:
 
 # Charge et fusionne un modele glTF CC0 Poly Haven depuis le disque (sans dependre de .godot/imported)
 static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
-	if _gltf_cache.has(rel_path):
-		return _gltf_cache[rel_path]
+	_cache_mx.lock()
+	var hit := _gltf_cache.has(rel_path)
+	var cached: ArrayMesh = _gltf_cache.get(rel_path)
+	_cache_mx.unlock()
+	if hit:
+		return cached
 	# « chemin.gltf#motif » : ne garde que les noeuds dont le nom commence par le motif, et
 	# « !motif » les exclut (fichiers Poly Haven qui rangent plusieurs variantes cote a cote)
 	var keep := ""
@@ -233,17 +244,17 @@ static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
 			drop = flt.get_slice("!", 1)
 	var abs_p := ("res://" + file_p)
 	if not FileAccess.file_exists(abs_p):
-		_gltf_cache[rel_path] = null
+		_cache_put(rel_path, null)
 		return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	var err := doc.append_from_file(abs_p, state)
 	if err != OK:
-		_gltf_cache[rel_path] = null
+		_cache_put(rel_path, null)
 		return null
 	var root := doc.generate_scene(state) as Node3D
 	if root == null:
-		_gltf_cache[rel_path] = null
+		_cache_put(rel_path, null)
 		return null
 
 	var by_mat: Dictionary = {}
@@ -288,7 +299,7 @@ static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
 		var s_idx := merged.get_surface_count() - 1
 		if s_idx >= 0 and entry["mat"] != null:
 			merged.surface_set_material(s_idx, entry["mat"])
-	_gltf_cache[rel_path] = merged
+	_cache_put(rel_path, merged)
 	return merged
 
 # GLB mis a l'echelle reelle : la plus grande dimension horizontale vaut 'size' metres
@@ -327,6 +338,28 @@ static func spawn_native(chunk: Node3D, rel_path: String, pos: Vector3, yaw: flo
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.add_child(mi)
 	return true
+
+# Precharge tout ce qu'un chunk des Poolrooms peut demander, sur un thread de travail lance a l'entree
+# du niveau (warm_pool_assets_async) : sans cela, le premier chunk qui contient un modele ou une
+# matiere coutait jusqu'a 700 ms d'un coup sur le thread principal.
+static func warm_pool_assets_async(mats: BkrMaterials) -> int:
+	return WorkerThreadPool.add_task(func(): warm_pool_assets(mats), false, "prechargement Poolrooms")
+
+static func warm_pool_assets(mats: BkrMaterials) -> void:
+	for id in ["WetFloorSign_01", "rubber_duck_toy", "marble_bust_01", "gothic_statue", "lifebuoy",
+			"industrial_wall_sconce", "caged_hanging_light", "plastic_monobloc_chair_01",
+			"modular_industrial_pipes_01", "painted_wooden_bench", "steel_frame_shelves_01", "power_box_01"]:
+		_load_gltf_mesh(ph(id))
+	_load_gltf_mesh(ph("metal_trash_can") + "#metal_trash_can!rust")
+	_load_gltf_mesh(ph("flood_lights") + "#flood_lights_wall_")
+	for glb in ["swim-starting-block.glb", "diving-board.glb", "life-buoy-ring.glb", "lifebuoy-ring.glb",
+			"weathered-red-lifebuoy.glb", "foam-pool-noodle.glb", "swim-kickboard.glb", "pool-lane-rope.glb"]:
+		_load_gltf_mesh("assets/poolrooms/props/" + glb)
+	if mats != null:
+		for k in ["black", "chess_b", "pool_hex", "green", "stained", "pool_subway", "mosaic", "red",
+				"chess_w", "inox", "concrete", "rust", "tank", "sauna", "wood_dark", "hotel_wall",
+				"red_paint", "locker", "statue", "duck", "glass", "porthole", "emit_blue", "emit_red"]:
+			mats.pool_kind(k)
 
 const PH := "assets/furniture/%s/%s_1k.gltf"
 static func ph(id: String) -> String:
