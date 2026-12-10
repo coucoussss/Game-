@@ -54,6 +54,9 @@ func set_blackout_factor(mult: float) -> void:
 		(sl["light"] as Light3D).light_energy = float(sl["base_e"]) * mult
 		if sl.get("bounce") != null:
 			(sl["bounce"] as OmniLight3D).light_energy = float(sl["base_e"]) * 0.18 * mult
+		for ch in (sl["light"] as Light3D).get_children():
+			if ch is Light3D and ch.has_meta("base_e"):
+				(ch as Light3D).light_energy = float(ch.get_meta("base_e")) * mult
 
 static var _decal_tex: Dictionary = {}
 
@@ -1261,6 +1264,19 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 	bo.shadow_enabled = false
 	bo.light_volumetric_fog_energy = 0.0
 	sp.add_child(bo)
+	# le jour qui tombe dans le fut eclaire ses parois carrelees : sans elle, le fut paraissait un
+	# trou noir des que le reflet speculaire du spot a ete coupe (capture R07)
+	var wl := OmniLight3D.new()
+	wl.position = Vector3(0.0, 0.0, -0.35)
+	wl.light_color = col
+	wl.light_energy = clampf(sp.light_energy * 0.35, 0.3, 1.6)
+	wl.set_meta("base_e", wl.light_energy)   # suivi par set_blackout_factor
+	wl.light_specular = 0.0
+	wl.omni_range = dep + 0.6
+	wl.omni_attenuation = 0.8
+	wl.shadow_enabled = false
+	wl.light_volumetric_fog_energy = 0.0
+	sp.add_child(wl)
 	steady_lights.append({"light": sp, "bounce": bo, "base_e": sp.light_energy})
 
 func _void_white_mat(mats: BkrMaterials) -> Material:

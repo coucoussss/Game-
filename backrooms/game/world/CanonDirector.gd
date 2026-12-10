@@ -2347,6 +2347,10 @@ func trigger_dying_neon() -> bool:
 		sl["base_e"] = 0.0
 		if sl.get("bounce") != null:
 			(sl["bounce"] as OmniLight3D).light_energy = 0.0
+		for ch in lt.get_children():
+			if ch is Light3D and ch.has_meta("base_e"):
+				ch.set_meta("base_e", 0.0)
+				(ch as Light3D).light_energy = 0.0
 	else:
 		tw.tween_property(lt, "light_energy", base, 0.3)
 	dying_events += 1
