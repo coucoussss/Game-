@@ -102,6 +102,38 @@ func add_ripple(x: float, z: float, amp: float, delay: float = 0.0) -> void:
 	_rip[_rip_i] = Vector4(x, z, _t + delay, amp)
 	_rip_i = (_rip_i + 1) % MAX_RIPPLES
 
+# goutte qui tombe du plafond (Poolrooms) : on la voit filer, puis rond dans l'eau et son a l'impact
+var _drop_mesh: Mesh
+var _drop_mat: StandardMaterial3D
+func drip(x: float, z: float, ceil_y: float, on_hit: Callable) -> void:
+	if _drop_mesh == null:
+		var cm := CapsuleMesh.new(); cm.radius = 0.006; cm.height = 0.05
+		_drop_mesh = cm
+		_drop_mat = StandardMaterial3D.new()
+		_drop_mat.albedo_color = Color(0.85, 0.95, 1.0, 0.55)
+		_drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_drop_mat.roughness = 0.02
+		_drop_mat.emission_enabled = true
+		_drop_mat.emission = Color(0.7, 0.85, 0.9)
+		_drop_mat.emission_energy_multiplier = 0.35
+	var mi := MeshInstance3D.new()
+	mi.mesh = _drop_mesh
+	mi.material_override = _drop_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var y0 := ceil_y - 0.05
+	var y1 := water_y + 0.01
+	mi.global_position = Vector3(x, y0, z)
+	var t := sqrt(2.0 * maxf(0.2, y0 - y1) / 9.81)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "global_position:y", y1, t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		add_ripple(x, z, 0.35)
+		add_ripple(x, z, 0.2, 0.25)
+		if on_hit.is_valid():
+			on_hit.call()
+		mi.queue_free())
+
 # gerbe : saut dans l'eau, chute dans un bassin, appel d'un saut depuis l'eau
 func splash(pos: Vector3, strength: float) -> void:
 	var s := clampf(strength, 0.1, 1.8)

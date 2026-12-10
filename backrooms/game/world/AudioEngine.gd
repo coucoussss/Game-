@@ -313,7 +313,13 @@ func _step_360_events(dt: float) -> void:
 			var r := _rng.randf_range(3.5, 14.0)
 			var pos := Vector3(ears.x + cos(ang) * r, laws.water_height + 0.05, ears.z + sin(ang) * r)
 			var w := BkrAudioSynth.load_wav("water_drip_%d.wav" % _rng.randi_range(0, 3), false)
-			play_3d_oneshot(w, pos, -11.0, _rng.randf_range(0.88, 1.15), 20.0)
+			var pitch := _rng.randf_range(0.88, 1.15)
+			# Poolrooms : la goutte proche se voit tomber du plafond et ride l'eau (vie du niveau sans entite)
+			var wfx: Node = listener_cam.get_parent().get_node_or_null("WaterFX") if listener_cam.get_parent() != null else null
+			if laws.archetype == "poolrooms" and r < 9.0 and wfx != null and wfx.has_method("drip"):
+				wfx.drip(pos.x, pos.z, minf(_ceil_h, ears.y + 8.0), func() -> void: play_3d_oneshot(w, pos, -11.0, pitch, 20.0))
+			else:
+				play_3d_oneshot(w, pos, -11.0, pitch, 20.0)
 
 	if laws.archetype == "poolrooms":
 		_step_pool_swell(dt)
