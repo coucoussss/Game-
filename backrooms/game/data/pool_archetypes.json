@@ -1,0 +1,97 @@
+{
+  "_source": "Rapport Gemini n°2 « Architecture des Poolrooms et générateur procédural exhaustif sous Godot 4 » (recherche/poolrooms_gemini2.md). Dimensions L×l×H en m, profondeurs en m, éclairage [type, lux min, lux max, kelvin], RT60 d'Eyring en s, poids Puriste / Étendu en %.",
+  "connectors": {
+    "DRY": "plage sèche",
+    "SHW": "eau peu profonde 0,05-0,60 m",
+    "WAD": "marche immergée 0,60-1,20 m",
+    "DEP": "bassin profond >= 1,30 m",
+    "SUB": "conduit subaquatique",
+    "VRT": "liaison verticale escalier/échelle",
+    "SLD": "toboggan/chute unidirectionnelle",
+    "PRT": "portail/sas de sortie"
+  },
+  "families": {
+    "1": {"name": "Circulation, couloirs et conduits", "w": [35.0, 23.0]},
+    "2": {"name": "Bassins géométriques et spécialisés", "w": [24.5, 19.0]},
+    "3": {"name": "Grands halls, colonnades et architectures de lumière", "w": [22.5, 19.0]},
+    "4": {"name": "Verticalité, escaliers, toboggans et plongeon", "w": [7.5, 11.5]},
+    "5": {"name": "Zones sèches et locaux annexes", "w": [3.5, 10.5]},
+    "6": {"name": "Profondeurs, obscurité et submécanophobie", "w": [6.5, 8.0]},
+    "7": {"name": "Sous-niveaux et biomes du lore", "w": [0.5, 5.5]},
+    "8": {"name": "Salles surréalistes « galerie d'art » et sorties", "w": [0.0, 3.5]}
+  },
+  "rooms": {
+    "R01": {"name": "Couloir inondé droit", "fam": 1, "dims": [18.0, 3.0, 3.5], "depth": [0.25, 0.55], "conn": {"SHW": [2, 2]}, "adj": ["R02", "R03", "R07", "R14", "R15"], "light": ["fentes", 120, 220, 5500], "rt60": 6.46, "w": [11.0, 6.5]},
+    "R02": {"name": "Couloir en L / zigzag / boucle", "fam": 1, "dims": [12.0, 3.0, 3.5], "depth": [0.25, 0.60], "conn": {"SHW": [2, 2]}, "adj": ["R01", "R03", "R04", "R27"], "light": ["degrade", 40, 180, 5000], "rt60": 6.24, "w": [8.5, 4.5]},
+    "R03": {"name": "Carrefour en T / croix", "fam": 1, "dims": [6.0, 6.0, 3.8], "depth": [0.30, 0.60], "conn": {"SHW": [3, 4]}, "adj": ["R01", "R02", "R04", "R15", "R21"], "light": ["puits", 180, 180, 5200], "rt60": 7.09, "w": [4.0, 3.0]},
+    "R04": {"name": "Passage bas / tunnel voûté", "fam": 1, "dims": [12.0, 2.0, 2.1], "depth": [0.35, 0.90], "conn": {"SHW": [1, 2], "WAD": [0, 1]}, "adj": ["R01", "R03", "R07", "R37", "R39"], "light": ["retro", 5, 40, 5000], "rt60": 4.52, "w": [7.0, 4.5]},
+    "R05": {"name": "Conduit subaquatique / trou immergé", "fam": 1, "dims": [8.0, 2.0, 2.0], "depth": [2.0, 2.0], "conn": {"SUB": [2, 2]}, "adj": ["R07", "R12", "R34", "R35", "R36"], "light": ["hublots", 2, 30, 6500], "rt60": 4.02, "w": [3.0, 2.0]},
+    "R06": {"name": "Couloir courbe / Wavy Room", "fam": 1, "dims": [20.0, 3.5, 3.5], "depth": [0.20, 0.50], "conn": {"SHW": [2, 2]}, "adj": ["R01", "R09", "R15", "R17"], "light": ["rubans", 150, 250, 5000], "rt60": 6.90, "w": [1.5, 2.5]},
+
+    "R07": {"name": "Salle à bassin rectangulaire", "fam": 2, "dims": [16.0, 12.0, 5.5], "depth": [0.80, 1.60], "conn": {"DRY": [1, 2], "SHW": [1, 2], "SUB": [0, 1]}, "adj": ["R01", "R04", "R15", "R21", "R27"], "light": ["verriere", 250, 350, 5500], "rt60": 10.12, "w": [10.0, 5.5]},
+    "R08": {"name": "Bassin en L / géométrie asymétrique", "fam": 2, "dims": [18.0, 14.0, 5.5], "depth": [0.40, 1.50], "conn": {"SHW": [2, 2], "WAD": [1, 1], "DRY": [1, 1]}, "adj": ["R02", "R07", "R14", "R19"], "light": ["rasante", 120, 300, 5500], "rt60": 10.50, "w": [5.5, 3.5]},
+    "R09": {"name": "Salle circulaire (Circle Room)", "fam": 2, "dims": [14.0, 14.0, 7.0], "depth": [0.50, 1.30], "conn": {"SHW": [3, 4]}, "adj": ["R01", "R06", "R15", "R22"], "light": ["oculus", 300, 450, 6000], "rt60": 11.00, "w": [2.5, 2.5]},
+    "R10": {"name": "Salle circulaire à pilier central", "fam": 2, "dims": [10.0, 10.0, 5.0], "depth": [0.30, 0.80], "conn": {"SHW": [2, 3]}, "adj": ["R04", "R37", "R48"], "light": ["halo_pilier", 80, 160, 4500], "rt60": 8.90, "w": [1.0, 1.5]},
+    "R11": {"name": "Pataugeoire / bassin pellicule", "fam": 2, "dims": [12.0, 10.0, 4.0], "depth": [0.05, 0.35], "conn": {"DRY": [1, 2], "SHW": [2, 2]}, "adj": ["R01", "R27", "R28", "R29"], "light": ["plafond_lumineux", 250, 350, 5000], "rt60": 8.21, "w": [3.0, 2.0]},
+    "R12": {"name": "Bassin à vagues (pente <= 10 %)", "fam": 2, "dims": [28.0, 16.0, 8.0], "depth": [0.0, 2.20], "conn": {"DRY": [2, 2], "SUB": [1, 1]}, "adj": ["R14", "R27", "R36"], "light": ["projecteurs", 300, 300, 5000], "rt60": 12.63, "w": [1.5, 2.0]},
+    "R13": {"name": "Rivière lente (Lazy River)", "fam": 2, "dims": [40.0, 3.5, 4.5], "depth": [0.90, 1.10], "conn": {"WAD": [2, 2], "DRY": [1, 1]}, "adj": ["R06", "R14", "R25", "R27"], "light": ["appliques", 140, 140, 5000], "rt60": 7.28, "w": [1.0, 2.0]},
+
+    "R14": {"name": "Grand Hall / atrium à piliers", "fam": 3, "dims": [30.0, 25.0, 11.0], "depth": [0.45, 1.40], "conn": {"SHW": [4, 4], "WAD": [2, 2], "VRT": [1, 2]}, "adj": ["R01", "R07", "R15", "R18", "R22"], "light": ["baies_hautes", 200, 400, 5500], "rt60": 14.68, "w": [7.0, 4.5]},
+    "R15": {"name": "Galerie d'arches plein cintre", "fam": 3, "dims": [24.0, 6.0, 5.0], "depth": [0.30, 0.70], "conn": {"SHW": [4, 6]}, "adj": ["R01", "R07", "R09", "R14", "R17"], "light": ["rasante", 160, 280, 5500], "rt60": 9.29, "w": [5.5, 3.5]},
+    "R16": {"name": "Salle à puits de lumière zénithal", "fam": 3, "dims": [14.0, 14.0, 9.0], "depth": [0.40, 1.20], "conn": {"SHW": [2, 3], "DRY": [1, 1]}, "adj": ["R01", "R07", "R15", "R19"], "light": ["faisceau", 500, 800, 6000], "rt60": 11.77, "w": [3.5, 3.0]},
+    "R17": {"name": "Salle à fenêtres sur vide blanc", "fam": 3, "dims": [16.0, 12.0, 7.0], "depth": [0.30, 1.00], "conn": {"SHW": [2, 2], "DRY": [1, 1]}, "adj": ["R06", "R14", "R15", "R43"], "light": ["vide_blanc", 600, 1000, 6500], "rt60": 10.93, "w": [2.5, 2.5]},
+    "R18": {"name": "Hall cathédrale multi-niveaux / mezzanines", "fam": 3, "dims": [26.0, 20.0, 16.0], "depth": [0.80, 2.50], "conn": {"DRY": [2, 2], "WAD": [2, 2], "VRT": [2, 2]}, "adj": ["R14", "R22", "R23", "R24", "R25"], "light": ["strate", 60, 450, 5500], "rt60": 15.06, "w": [2.5, 2.5]},
+    "R19": {"name": "Cour-bassin à îlots et plateformes", "fam": 3, "dims": [20.0, 16.0, 8.0], "depth": [0.60, 1.50], "conn": {"DRY": [2, 2], "WAD": [2, 2]}, "adj": ["R07", "R08", "R14", "R16", "R27"], "light": ["zenithal_doux", 280, 380, 5500], "rt60": 11.99, "w": [1.5, 2.0]},
+    "R20": {"name": "Halle sportive avec gradins", "fam": 3, "dims": [35.0, 25.0, 12.0], "depth": [1.35, 2.40], "conn": {"DRY": [3, 3], "VRT": [1, 1]}, "adj": ["R26", "R27", "R28", "R32"], "light": ["rampes", 300, 600, 4500], "rt60": 12.82, "w": [0.0, 1.0]},
+
+    "R21": {"name": "Escalier droit descendant dans l'eau", "fam": 4, "dims": [8.0, 3.5, 5.0], "depth": [0.0, 1.80], "conn": {"DRY": [1, 1], "WAD": [1, 1]}, "adj": ["R01", "R07", "R27", "R34", "R37"], "light": ["declinant", 30, 220, 5500], "rt60": 6.75, "w": [4.0, 3.0]},
+    "R22": {"name": "Escalier monumental / ziggourat", "fam": 4, "dims": [12.0, 12.0, 10.0], "depth": [0.20, 0.60], "conn": {"SHW": [2, 2], "DRY": [2, 2], "VRT": [1, 1]}, "adj": ["R14", "R18", "R19", "R25"], "light": ["verriere", 350, 350, 5500], "rt60": 11.05, "w": [1.5, 2.0]},
+    "R23": {"name": "Tour d'escalier en colimaçon (The Towers)", "fam": 4, "dims": [6.0, 6.0, 14.0], "depth": [0.30, 0.30], "conn": {"VRT": [2, 4]}, "adj": ["R18", "R24", "R38", "R40"], "light": ["helicoidal", 60, 120, 4000], "rt60": 8.83, "w": [0.5, 1.5]},
+    "R24": {"name": "Cage d'escaliers carrés superposés", "fam": 4, "dims": [8.0, 8.0, 12.0], "depth": [0.0, 0.20], "conn": {"DRY": [2, 4], "SLD": [0, 1]}, "adj": ["R18", "R23", "R25", "R27"], "light": ["puits", 140, 240, 5000], "rt60": 10.02, "w": [0.5, 1.5]},
+    "R25": {"name": "Salle de toboggans + bassin de réception", "fam": 4, "dims": [16.0, 10.0, 8.0], "depth": [0.90, 1.20], "conn": {"DRY": [1, 1], "SLD": [1, 3], "SHW": [1, 1]}, "adj": ["R13", "R18", "R22", "R24", "R48"], "light": ["vif", 300, 400, 5000], "rt60": 10.96, "w": [1.0, 2.0]},
+    "R26": {"name": "Fosse de plongeon (plongeoirs 3-10 m)", "fam": 4, "dims": [22.0, 18.0, 15.0], "depth": [3.70, 4.50], "conn": {"DRY": [2, 2], "VRT": [1, 1], "SUB": [1, 1]}, "adj": ["R18", "R20", "R27", "R34"], "light": ["projecteurs", 400, 600, 5000], "rt60": 14.55, "w": [0.0, 1.5]},
+
+    "R27": {"name": "Plage sèche carrelée / zone de transition", "fam": 5, "dims": [9.0, 4.5, 3.8], "depth": [0.0, 0.0], "conn": {"DRY": [2, 3], "SHW": [1, 1]}, "adj": ["*"], "light": ["plafonniers_ip65", 200, 250, 4500], "rt60": 6.35, "w": [3.5, 2.5]},
+    "R28": {"name": "Vestiaires collectifs et casiers", "fam": 5, "dims": [14.0, 6.0, 3.0], "depth": [0.0, 0.0], "conn": {"DRY": [2, 3]}, "adj": ["R20", "R27", "R29", "R30"], "light": ["tubes", 200, 200, 4000], "rt60": 4.85, "w": [0.0, 1.5]},
+    "R29": {"name": "Galerie de douches et pédiluve", "fam": 5, "dims": [10.0, 4.0, 2.8], "depth": [0.0, 0.12], "conn": {"DRY": [2, 2]}, "adj": ["R11", "R27", "R28", "R31"], "light": ["spots_ip65", 200, 200, 4000], "rt60": 5.73, "w": [0.0, 1.5]},
+    "R30": {"name": "Sanitaires / toilettes carrelées", "fam": 5, "dims": [7.0, 5.0, 2.8], "depth": [0.0, 0.05], "conn": {"DRY": [1, 2]}, "adj": ["R27", "R28", "R29"], "light": ["reglettes", 180, 180, 4500], "rt60": 5.56, "w": [0.0, 1.0]},
+    "R31": {"name": "Sauna bois / hammam vapeur", "fam": 5, "dims": [8.0, 6.0, 2.3], "depth": [0.0, 0.0], "conn": {"DRY": [1, 2]}, "adj": ["R27", "R29", "R42"], "light": ["sous_bancs", 40, 90, 2850], "rt60": 2.05, "w": [0.0, 1.5]},
+    "R32": {"name": "Local technique de filtration", "fam": 5, "dims": [14.0, 8.0, 4.0], "depth": [0.0, 0.10], "conn": {"DRY": [2, 2], "VRT": [1, 1]}, "adj": ["R20", "R33", "R36", "R38"], "light": ["tubes_grilles", 150, 250, 4000], "rt60": 5.63, "w": [0.0, 1.5]},
+    "R33": {"name": "Galerie sous-bassin et bac tampon", "fam": 5, "dims": [18.0, 4.0, 2.6], "depth": [0.05, 0.25], "conn": {"DRY": [2, 2], "SUB": [0, 1]}, "adj": ["R32", "R34", "R36", "R38"], "light": ["cages_hublots", 30, 80, 4000], "rt60": 5.04, "w": [0.0, 1.0]},
+
+    "R34": {"name": "Puits vertical noyé / fosse abyssale", "fam": 6, "dims": [10.0, 10.0, 22.0], "depth": [6.0, 12.0], "conn": {"WAD": [1, 2], "SUB": [1, 1]}, "adj": ["R05", "R21", "R26", "R33", "R35"], "light": ["puits_eteint", 0, 250, 6000], "rt60": 12.21, "w": [2.0, 2.0]},
+    "R35": {"name": "Bassin sans rebord (No-Ledge)", "fam": 6, "dims": [18.0, 14.0, 6.0], "depth": [2.50, 4.00], "conn": {"DEP": [2, 2], "SUB": [1, 1]}, "adj": ["R05", "R07", "R34", "R36"], "light": ["lueur_froide", 80, 140, 6000], "rt60": 10.82, "w": [1.5, 1.5]},
+    "R36": {"name": "Chambre à grille de machinerie immergée", "fam": 6, "dims": [10.0, 8.0, 5.0], "depth": [1.50, 3.50], "conn": {"WAD": [1, 2], "SUB": [1, 1]}, "adj": ["R05", "R12", "R32", "R33", "R35"], "light": ["contre_jour_grille", 15, 60, 5000], "rt60": 8.54, "w": [1.0, 1.5]},
+    "R37": {"name": "Tunnel sombre fermé / recoin noir", "fam": 6, "dims": [16.0, 2.0, 2.2], "depth": [0.30, 0.80], "conn": {"SHW": [1, 2], "WAD": [0, 1]}, "adj": ["R02", "R04", "R38", "R39", "R48"], "light": ["nul", 0, 5, 5000], "rt60": 4.68, "w": [2.0, 1.5]},
+    "R38": {"name": "Sous-sol obscur / égout-donjon", "fam": 6, "dims": [22.0, 4.0, 3.2], "depth": [0.20, 0.70], "conn": {"SHW": [2, 3], "VRT": [1, 2]}, "adj": ["R23", "R32", "R33", "R37", "R40", "R48"], "light": ["veilleuses", 0, 15, 3500], "rt60": 5.88, "w": [0.0, 1.5]},
+
+    "R39": {"name": "Salle à carreaux sombres / bleus (Deep End)", "fam": 7, "dims": [14.0, 10.0, 4.5], "depth": [0.40, 1.40], "conn": {"SHW": [2, 2], "WAD": [1, 1]}, "adj": ["R04", "R37", "R38", "R42"], "light": ["maladif", 10, 35, 7000], "rt60": 8.99, "w": [0.0, 1.5]},
+    "R40": {"name": "Réservoir sanguin / Red Pools", "fam": 7, "dims": [16.0, 12.0, 6.0], "depth": [0.40, 1.60], "conn": {"SHW": [2, 3], "VRT": [1, 1]}, "adj": ["R23", "R37", "R38", "R48"], "light": ["cramoisi", 15, 50, 2200], "rt60": 10.42, "w": [0.5, 1.5]},
+    "R41": {"name": "Atrium ultraviolet / lueur verte", "fam": 7, "dims": [18.0, 14.0, 7.0], "depth": [0.50, 1.20], "conn": {"SHW": [2, 2], "VRT": [1, 1]}, "adj": ["R14", "R17", "R37", "R44"], "light": ["uv", 90, 160, 0], "rt60": 11.37, "w": [0.0, 1.0]},
+    "R42": {"name": "Grotte thermale / bassins pollués", "fam": 7, "dims": [14.0, 10.0, 5.0], "depth": [0.60, 1.80], "conn": {"WAD": [2, 2], "VRT": [1, 1]}, "adj": ["R31", "R38", "R39"], "light": ["brume_ocre", 30, 80, 3800], "rt60": 8.05, "w": [0.0, 0.5]},
+    "R43": {"name": "Piscine coucher de soleil / faux ciel", "fam": 7, "dims": [24.0, 20.0, 18.0], "depth": [0.40, 1.30], "conn": {"DRY": [1, 2], "SHW": [1, 2]}, "adj": ["R17", "R19", "R27", "R48"], "light": ["crepuscule", 450, 450, 3200], "rt60": 2.48, "w": [0.0, 1.0]},
+
+    "R44": {"name": "Salle échiquier / damier mouvant", "fam": 8, "dims": [16.0, 16.0, 7.0], "depth": [0.0, 0.15], "conn": {"DRY": [2, 2], "SHW": [1, 1]}, "adj": ["R14", "R18", "R41", "R47"], "light": ["zenithal_net", 350, 350, 5500], "rt60": 10.86, "w": [0.0, 1.0]},
+    "R45": {"name": "Hôtel inondé / couloir boisé", "fam": 8, "dims": [14.0, 8.0, 3.5], "depth": [0.0, 0.35], "conn": {"DRY": [2, 2], "SHW": [1, 1]}, "adj": ["R27", "R28", "R46", "R48"], "light": ["appliques_chaudes", 80, 120, 2800], "rt60": 3.18, "w": [0.0, 0.5]},
+    "R46": {"name": "Salle plancher de verre / escalator", "fam": 8, "dims": [16.0, 12.0, 6.0], "depth": [1.20, 1.20], "conn": {"DRY": [2, 2], "VRT": [1, 1]}, "adj": ["R16", "R18", "R45", "R47"], "light": ["caustiques", 300, 300, 5500], "rt60": 8.27, "w": [0.0, 0.5]},
+    "R47": {"name": "Diorama surréaliste (gravité / canards / statues)", "fam": 8, "dims": [18.0, 14.0, 9.0], "depth": [0.20, 0.80], "conn": {"DRY": [1, 2], "SHW": [1, 2]}, "adj": ["R09", "R14", "R44", "R46"], "light": ["museal", 250, 500, 5000], "rt60": 11.99, "w": [0.0, 0.5]},
+    "R48": {"name": "Salle de sortie (couloir rouge / hub / ascenseur)", "fam": 8, "dims": [14.0, 4.0, 3.5], "depth": [0.0, 0.20], "conn": {"SHW": [1, 1], "PRT": [1, 1]}, "adj": ["R10", "R25", "R37", "R38", "R40", "R43"], "light": ["signaletique", 120, 300, 4500], "rt60": 5.54, "w": [0.0, 1.0]}
+  },
+  "exclusion": [
+    {"group": ["R28", "R29", "R30", "R31"], "forbid": ["R05", "R26", "R34", "R35", "R36", "R39", "R40", "R41", "R42", "R43"], "sas": ["R27", "R29"], "penalty": {"to": ["R01", "R02"], "mul": 0.25}},
+    {"group": ["R32", "R33"], "forbid": ["R09", "R16", "R17", "R43", "R47"], "sas_door": ["R20", "R27", "R36", "R38"], "penalty": {"zone": 1, "profile": "puriste", "mul": 0.30}},
+    {"group": ["R39", "R40"], "forbid": ["R16", "R17", "R43", "R28", "R29", "R30", "R31"], "sas": ["R04", "R37", "R38"], "penalty": {"near_spawn_rooms": 6, "mul": 0.15}},
+    {"group": ["R43"], "forbid": ["R32", "R33", "R34", "R37", "R38", "R42"], "sas": ["R17", "R27"], "cap_per_sector": 1},
+    {"group": ["R25"], "forbid_self": true, "cooldown": 5},
+    {"group": ["R35"], "forbid_self": true},
+    {"group": ["R44", "R45", "R46", "R47"], "forbid_group": true, "min_core_neighbors": 2, "cap_per_sector": 1}
+  ],
+  "reverb_buses": {
+    "Reverb_Dry_Wood": {"room_size": 0.35, "damping": 0.65, "rt60": 2.1},
+    "Reverb_Tunnel": {"room_size": 0.60, "damping": 0.25, "rt60": 4.5},
+    "Reverb_Corridor": {"room_size": 0.72, "damping": 0.20, "rt60": 6.5},
+    "Reverb_Pool": {"room_size": 0.85, "damping": 0.15, "rt60": 10.5},
+    "Reverb_Cathedral": {"room_size": 0.98, "damping": 0.10, "rt60": 14.5},
+    "Reverb_Sublimity_Anomalous": {"room_size": 0.50, "damping": 0.80, "wet": 0.08, "lowpass_hz": 2200.0}
+  }
+}
