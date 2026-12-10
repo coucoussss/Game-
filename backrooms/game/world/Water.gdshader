@@ -6,6 +6,8 @@ uniform vec3 deep_color : source_color = vec3(0.05, 0.36, 0.44);
 uniform float clarity : hint_range(0.1, 4.0) = 1.4;
 uniform float wave_speed : hint_range(0.1, 3.0) = 0.75;
 uniform float wave_scale : hint_range(0.2, 5.0) = 1.6;
+uniform float refr_strength = 0.35;   // decalage de refraction (UV ecran par unite de normale)
+uniform float refr_depth = 0.0;       // 1 : decalage proportionnel a l'epaisseur d'eau (Poolrooms)
 uniform float wave_amp = 0.008;   // demi-amplitude (m) ; Poolrooms : 3-12 mm crete-a-crete
 // [WaterFX] (x, z, instant de naissance, amplitude) ; (x, z, rayon des jambes, intensite)
 uniform vec4 fx_ripples[24];
@@ -69,14 +71,14 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 0.85;
 
 	// Refraction + absorption de Beer-Lambert
-	vec2 refr_uv = clamp(SCREEN_UV + vec2(nx, nz) * 0.35, 0.002, 0.998);
-	vec3 bg = texture(screen_tex, refr_uv).rgb;
-
 	float raw_d = texture(depth_tex, SCREEN_UV).r;
 	vec4 upos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_d, 1.0);
 	float scene_z = -upos.z / max(upos.w, 0.0001);
 	float surf_z = -VERTEX.z;
 	float water_d = max(scene_z - surf_z, 0.0);
+	// le decalage croit avec l'epaisseur d'eau traversee (rien au ras du bord, plein effet vers 1,5 m)
+	vec2 refr_uv = clamp(SCREEN_UV + vec2(nx, nz) * refr_strength * mix(1.0, clamp(water_d / 1.5, 0.15, 1.0), refr_depth), 0.002, 0.998);
+	vec3 bg = texture(screen_tex, refr_uv).rgb;
 
 	// Beer-Lambert par canal (rapport Poolrooms, regle 5) : le rouge s'eteint vite, le vert-bleu
 	// porte loin -> limpide sous 30 cm, turquoise vers 1-2 m, bleu-vert profond au-dela de 4 m.

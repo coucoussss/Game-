@@ -260,6 +260,9 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 			# clapotis permanent (regle 13) : 10 mm crete-a-crete, ~0,25 m/s, sans ecume
 			m.water_mat.set_shader_parameter("wave_amp", 0.005)
 			m.water_mat.set_shader_parameter("wave_speed", 0.4)
+			# eau de bassin calme : les lignes de nage du fond ondulent a peine (0,35 les tordait en gribouillis)
+			m.water_mat.set_shader_parameter("refr_strength", 0.12)
+			m.water_mat.set_shader_parameter("refr_depth", 1.0)
 			# lumiere du jour neutre 5 400-6 200 K (puits zenithaux), jamais de neon
 			light_col = Color(0.97, 0.985, 1.0); light_e = 4.2
 		"aquatic", "arctic":
