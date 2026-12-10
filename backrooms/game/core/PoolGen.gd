@@ -664,9 +664,10 @@ const LIGHT_KEEP := ["R34", "R35", "R39", "R40", "R41", "R46", "R48"]   # penomb
 func _light_budget(c: Cell) -> void:
 	if c.id in DARK or c.id == "R05" or (c.lit and c.id in LIGHT_KEEP):
 		return
-	# salle « non eclairee » : penombre de jour faible (un puits voile), jamais un trou noir
-	var target := 8.0 if c.lit else 4.0
-	var gain := 0.9 if c.lit else 0.3
+	# salle « non eclairee » : penombre de jour (puits voiles), jamais un trou noir
+	# (0,3 et un seul puits : R13 non eclairee restait une nuit noire, capture m4)
+	var target := 8.0
+	var gain := 0.9 if c.lit else 0.45
 	var r := c.rect()
 	var pts: Array = []
 	# un luminaire compte selon ce qu'il eclaire vraiment : une applique de 140 lx (portee 6 m)

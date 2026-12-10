@@ -63,3 +63,20 @@ Comparaison sous les mêmes angles : `m1` (avant) → `m3` (après).
 | R48 sortie rouge | 4.5 | 4.5 | Signalétique rouge lisible, sol noir |
 | R14 grand hall | 6 | 6 | Piliers sombres ; tache saturée au sol |
 | DETAIL | 4 | 4 | Tache blanche brûlée en plein cadre (spéculaire du puits) |
+
+## Passe 4 (spéculaire du puits à 0, luminaires pondérés) et gros plans d'objets
+
+| Vue | Note | Constat |
+|---|---|---|
+| DETAIL | 7 | La tache blanche brûlée a disparu : eau claire, caustiques lisibles |
+| R14 grand hall | 6.5 | Plus de tache au sol ; piliers foncés, haut des murs gris |
+| R16 | 8 | Plus de surexposition, bassin turquoise, puits zénithal |
+| R44 | 8 | Damier noir et blanc, puits zénithaux, image propre |
+| R06 | 6 | Plus de tache ; salle encore grise |
+| R07 | 5 | Plus de tache, mais le fût du puits paraît noir ; plafond gris marbré |
+| R13 (non éclairée) | 4 | Nuit noire sous un puits voilé : pénombre relevée ensuite |
+| Bouée | 9 | Droite, au mur, bonne échelle |
+| Applique | 6.5 | Bien orientée, mais minuscule (on ne voit qu'un point lumineux) |
+| Chaises de plage | 8 | Monoblocs posés sur la plage, échelle juste |
+| Armoires électriques | 5 | Local technique trop sombre pour juger les objets |
+| Diorama R47 | 7.5 | Statue, canards, objets collés au plafond (gravité inversée voulue) |
