@@ -1222,7 +1222,7 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 	var yaw := float(sk.get("yaw", 0.0))
 	sp.rotation = Vector3(-PI * 0.5 + tilt, yaw, 0.0)
 	sp.light_color = col
-	sp.light_energy = 3.2 * clampf(w * d / 9.0, 0.6, 1.8)
+	sp.light_energy = 1.8 * clampf(w * d / 9.0, 0.6, 1.8)
 	if sk.has("lux"):
 		# eclairement vise au sol (rapport 2, colonne eclairage) : 350 lx = reference
 		sp.light_energy *= clampf(float(sk["lux"]) / 350.0, 0.15, 3.0)

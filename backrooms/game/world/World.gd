@@ -642,6 +642,8 @@ func _update_player_slide(dt: float) -> void:
 # l'entree dans un hall de la famille 3, pour la seule salle courante et la precedente (2 sondes
 # au plus). Ailleurs, le SDFGI anti-fuite reste l'eclairage global de fond.
 var hall_gi_enabled := true
+# « salles cles » (rapport 2, 3.2) en plus des halls R14-R20 : grands volumes eclaires par le haut
+const HALL_GI_KEY_ROOMS := ["R10", "R12", "R41", "R44", "R46", "R47"]
 var _hall_gi: Array = []        # [{key, node}]
 var _hall_t := 0.0
 
@@ -660,7 +662,9 @@ func _update_hall_gi(dt: float) -> void:
 		var x0 := float(cell["x0"]); var z0 := float(cell["z0"])
 		if lp.x < x0 or lp.x >= x0 + 24.0 or lp.z < z0 or lp.z >= z0 + 24.0:
 			continue
-		if int(cell.get("fam", 0)) != 3:
+		if int(cell.get("fam", 0)) != 3 and not str(cell.get("id", "")) in HALL_GI_KEY_ROOMS:
+			return
+		if not bool(cell.get("lit", true)):
 			return
 		var key := "%s:%d,%d" % [cur_level, int(cell["gx"]), int(cell["gz"])]
 		for e in _hall_gi:

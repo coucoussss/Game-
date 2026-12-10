@@ -47,7 +47,7 @@ Texte intégral du rapport : `poolrooms_gemini2.txt`. Données : `game/data/pool
 | Persistance RLE des empreintes mouillées | `SaveStore.rle_encode`, `World.note_wet_print`, `World._restore_wet` |
 | Spirale infinie par redirection topologique invisible | R23, portail `pool_spiral` |
 
-| VoxelGI pour les grands halls R14–R20 | `World._update_hall_gi` : calculé à l'entrée dans un hall de la famille 3, deux au plus à la fois |
+| VoxelGI pour les grands halls R14–R20 | `World._update_hall_gi` : calculé à l'entrée d'un hall éclairé de la famille 3 ou d'une salle clé (R10, R12, R41, R44, R46, R47), deux au plus à la fois |
 | Portails non euclidiens en SubViewport (caméra hors axe, plan proche oblique), dans des sas secs | `world/Portals.gd` et poches `loop` / `bigger` de `CanonGen` (environ 1 chunk sur 20 au L37) |
 
 ## Écart assumé
