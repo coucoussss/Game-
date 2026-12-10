@@ -358,6 +358,9 @@ func _apply_atmosphere(l: Laws) -> void:
 	env.fog_density = l.fog_density
 	env.volumetric_fog_density = clampf(l.fog_density * 0.85, 0.008, 0.045)
 	env.tonemap_exposure = 1.0
+	# valeurs de default_env.tres : remises a chaque niveau (les Poolrooms les changent)
+	env.tonemap_white = 7.4
+	env.ssao_intensity = 2.65
 	env.volumetric_fog_anisotropy = 0.2
 	env.ssr_max_steps = 32
 	env.ssr_depth_tolerance = 0.3
@@ -437,8 +440,15 @@ func _apply_atmosphere(l: Laws) -> void:
 			# un fond diffus faible rend aux carreaux leur blanc, les recoins restent sombres
 			# esthetique « Dream Pools » : image claire, carrelage blanc qui renvoie la lumiere partout ;
 			# le noir reste reserve aux salles canoniquement eteintes (lit = false, famille sombre)
-			env.ambient_light_energy = 0.34
+			# 0,34 laissait un mur blanc hors des faisceaux a ~0,58 sRGB (gris moyen, passes m11-m14) ;
+			# 0,6 le remonte vers 0,75 : ceramique blanche partout, les puits gardent leur eclat
+			env.ambient_light_energy = 0.6
 			env.tonemap_exposure = 1.12
+			# AgX avec un blanc a 7,4 tassait les tons moyens : la ceramique blanche sortait gris moyen
+			# dans presque toutes les salles (passes m11-m13) ; blanc plus proche et occlusion moins
+			# appuyee (les joints et les angles restent lisibles)
+			env.tonemap_white = 4.2
+			env.ssao_intensity = 1.5
 			# carreaux emailles tres lisses : plus de pas SSR, sinon stries obliques sur les murs
 			env.ssr_max_steps = 64
 			env.ssr_depth_tolerance = 0.12

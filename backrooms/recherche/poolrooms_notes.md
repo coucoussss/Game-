@@ -159,3 +159,15 @@ plafonds bas (R04, R37 à 2,13 m). Les vues des passages bas se prennent à y = 
 
 Défaut le plus visible maintenant : les murs et plafonds blancs restent gris moyen dans la plupart des
 salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un blanc franc.
+
+## Passes 14 à 16 : céramique blanche, tunnels à hauteur d'œil, vue sous l'eau
+
+- Ambiance des Poolrooms 0,34 → 0,6 (point blanc AgX 4,2, SSAO 1,5, remis à zéro pour les autres
+  niveaux). Luminance moyenne : R38 85 → 110, R03 96 → 119, R20 95 → 107 ; R19 168 → 174 (pas de
+  surexposition). Murs nettement plus blancs (`poolrooms_avant_apres_ambiance.jpg`).
+- R04 à hauteur d'œil réelle : couloir carrelé inondé, blanc et lumineux → 8.
+- R37 : tunnel sombre (famille DARK, voulu) → 7.
+- Sous l'eau (R35, 2,8 m) : fenêtre de Snell lisible avec les lampes, eau bleu-vert → 7,5
+  (`poolrooms_passe16_tunnels_sous_eau.jpg`).
+- Restent : mur de pierre grise dans R38 (matériau sombre), portes noires vers les salles éteintes (R03, R35),
+  R39 très sombre, R42 beige sale.
