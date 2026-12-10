@@ -54,24 +54,17 @@ float fbm2(vec2 p) {
 	return vnoise(p) * 0.65 + vnoise(p * 2.37 + vec2(7.1, 3.3)) * 0.35;
 }
 
-// caustiques : deux reseaux de Voronoi defilants (cout negligeable), en coordonnees monde
-float voro(vec2 p, float t) {
-	vec2 i = floor(p); vec2 f = fract(p);
-	float d = 8.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 g = vec2(float(x), float(y));
-			vec2 o = hash22(i + g);
-			o = 0.5 + 0.5 * sin(t * 0.6 + 6.2831 * o);
-			d = min(d, length(g + o - f));
-		}
-	}
-	return d;
-}
+// reseau de lignes fines et sinueuses (cretes de trois familles d'ondes deformees) : le Voronoi
+// precedent eclairait le centre des cellules et dessinait des taches en peau de leopard (captures m11)
 float caustics(vec2 p, float t) {
-	float a = voro(p * 1.6 + vec2(t * 0.18, t * 0.11), t);
-	float b = voro(p * 2.3 - vec2(t * 0.13, -t * 0.16) + 4.1, t);
-	return pow(clamp(1.0 - min(a, b) * 1.9, 0.0, 1.0), 3.0);
+	p *= 1.6;
+	t *= 0.4;
+	vec2 w = p + 0.35 * vec2(sin(p.y * 2.1 + t), cos(p.x * 1.9 - t * 0.8));
+	float f1 = sin(w.x * 3.1 + sin(w.y * 2.3 + t * 0.7) * 1.4);
+	float f2 = sin(w.y * 2.9 + sin(w.x * 2.7 - t * 0.6) * 1.4);
+	float f3 = sin((w.x + w.y) * 2.2 + sin((w.x - w.y) * 1.8 + t * 0.5) * 1.2);
+	float l = pow(1.0 - abs(f1), 10.0) + pow(1.0 - abs(f2), 10.0) + pow(1.0 - abs(f3), 10.0);
+	return clamp(l * 0.9, 0.0, 1.3);
 }
 
 void vertex() {
