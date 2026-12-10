@@ -80,4 +80,19 @@ pool_hvac_sadiquecat.wav :             Sadiquecat — "Dehumidifier (Long versio
 pool_splash_lwdickens.wav :            lwdickens — "water-splash-2" (CC BY 4.0) https://freesound.org/s/269003/
 TXT
 fi
+# --- modeles Poly Haven (CC0) : panneau sol glissant, canard, statues, bouee, luminaires, mobilier ---
+python3 -I tools_polyhaven.py "$ASSETS/furniture" sofa_03 WetFloorSign_01 rubber_duck_toy marble_bust_01 \
+	gothic_statue lifebuoy industrial_wall_sconce caged_hanging_light plastic_monobloc_chair_01 metal_trash_can \
+	modular_industrial_pipes_01 flood_lights painted_wooden_bench steel_frame_shelves_01 power_box_01
+
+# --- corps du joueur : packs CC0 de Quaternius (itch.io, telechargement via Chromium headless) ---
+if [ ! -f "$ASSETS/models/player/player_body.glb" ] && command -v node >/dev/null; then
+	Q="$TMP/quaternius"; mkdir -p "$Q"
+	node tools_itch_download.js https://quaternius.itch.io/universal-base-characters "$Q" Standard
+	node tools_itch_download.js https://quaternius.itch.io/universal-animation-library "$Q" Standard
+	(cd "$Q" && unzip -qo "Universal Base Characters[Standard].zip" && unzip -qo "Universal Animation Library[Standard].zip")
+	tools/godot --headless --path game --script core/BuildPlayerBody.gd -- \
+		"--body=$Q/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf" \
+		"--anims=$Q/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb"
+fi
 echo "Assets du rapport 2 installes"

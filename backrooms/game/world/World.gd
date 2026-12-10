@@ -564,6 +564,7 @@ func _process(dt: float) -> void:
 	_update_player_damp()
 	_update_player_slide(dt)
 	_update_pool_motion(dt)
+	_update_hall_gi(dt)
 	_update_nearest_interactable()
 	_step_phenomena(dt)
 	_step_entities(dt)
@@ -637,6 +638,52 @@ func _update_player_slide(dt: float) -> void:
 			return
 
 # Poolrooms (rapport 2) : courant de la riviere lente (0,4-0,6 m/s) et echelles praticables
+# VoxelGI des grands halls (rapport 2, 3.2 : « choix principal pour R14-R20 ») : calcule a
+# l'entree dans un hall de la famille 3, pour la seule salle courante et la precedente (2 sondes
+# au plus). Ailleurs, le SDFGI anti-fuite reste l'eclairage global de fond.
+var hall_gi_enabled := true
+var _hall_gi: Array = []        # [{key, node}]
+var _hall_t := 0.0
+
+func _update_hall_gi(dt: float) -> void:
+	_hall_t -= dt
+	if _hall_t > 0.0 or not hall_gi_enabled or laws == null or laws.archetype != "poolrooms":
+		return
+	_hall_t = 0.5
+	var span: float = Level0Gen.CELLS * Level0Gen.CELL
+	var pc := _player_chunk()
+	var cv := loaded.get("%d,%d" % [pc.x, pc.y]) as ChunkView
+	if cv == null:
+		return
+	var lp := player.position - cv.position
+	for cell in cv.pool_cells:
+		var x0 := float(cell["x0"]); var z0 := float(cell["z0"])
+		if lp.x < x0 or lp.x >= x0 + 24.0 or lp.z < z0 or lp.z >= z0 + 24.0:
+			continue
+		if int(cell.get("fam", 0)) != 3:
+			return
+		var key := "%s:%d,%d" % [cur_level, int(cell["gx"]), int(cell["gz"])]
+		for e in _hall_gi:
+			if e["key"] == key and is_instance_valid(e["node"]):
+				return
+		var h := float(cell.get("h", 8.0))
+		var vg := VoxelGI.new()
+		vg.subdiv = VoxelGI.SUBDIV_64
+		vg.size = Vector3(24.0, h + 1.0, 24.0)
+		vg.position = Vector3(x0 + 12.0, (h + 1.0) * 0.5 - 0.6, z0 + 12.0)
+		vg.data = VoxelGIData.new()
+		cv.add_child(vg)
+		vg.data.energy = 1.1
+		vg.data.propagation = 0.7
+		vg.data.normal_bias = 0.6
+		vg.bake(cv)
+		_hall_gi.append({"key": key, "node": vg})
+		while _hall_gi.size() > 2:
+			var old: Dictionary = _hall_gi.pop_front()
+			if is_instance_valid(old["node"]):
+				(old["node"] as Node).queue_free()
+		return
+
 func _update_pool_motion(dt: float) -> void:
 	var pc := _player_chunk()
 	var cv := loaded.get("%d,%d" % [pc.x, pc.y]) as ChunkView
@@ -1669,6 +1716,9 @@ func _run_shot() -> void:
 		var ev := BkrEntityVisual.create(_shot_entity, 0.9, false)
 		add_child(ev)
 		ev.sync_state(epos, Vector2(-fwd.x, -fwd.z).normalized(), 2.4, 0.85, "stalk", player.position + Vector3(0, 1.5, 0), 0.1)
+	if "--hall-gi" in OS.get_cmdline_user_args():
+		_hall_t = 0.0
+		_update_hall_gi(1.0)
 	await _capture_after_frames(130)
 
 func _capture_after_frames(n: int) -> void:

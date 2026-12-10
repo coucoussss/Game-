@@ -52,6 +52,31 @@ Les bouées gonflables colorées (anneau rayé) et le ballon de plage sont gén�
 (tore et sphère à quartiers) : aucun modèle CC0 fiable n'a été trouvé. Ceux de Sketchfab et de CGTrader
 sont sous CC-BY, sous licence commerciale ou payants.
 
+## Modèles Poly Haven (CC0)
+
+Téléchargés en glTF 1k par `tools_polyhaven.py` (API publique, sans compte) dans `game/assets/furniture/`.
+
+| Modèle | Usage |
+|---|---|
+| `WetFloorSign_01` | panneau « sol glissant » sur les plages |
+| `plastic_monobloc_chair_01`, `metal_trash_can` | chaises et poubelle de plage |
+| `lifebuoy` | bouée murale |
+| `rubber_duck_toy` | canard géant de 1,2 m (R47) |
+| `gothic_statue`, `marble_bust_01` | statues du diorama surréaliste (R47) |
+| `industrial_wall_sconce`, `caged_hanging_light`, `flood_lights` (projecteur mural) | luminaires « sconce », « cage » et « flood » |
+| `painted_wooden_bench` | bancs des vestiaires (R28) |
+| `power_box_01`, `steel_frame_shelves_01`, `modular_industrial_pipes_01` | local de filtration (R32) |
+
+Quand un fichier rassemble plusieurs variantes côte à côte, un filtre de nœud (`chemin#préfixe!exclu`)
+n'en garde qu'une.
+
+## Corps du joueur (Quaternius, CC0)
+
+`player_body.glb` réunit deux packs : le corps « Universal Base Characters » (Superhero_Male) et
+11 animations de l'« Universal Animation Library » (marche, petite foulée, sprint, accroupi, nage, saut).
+Les deux utilisent le même squelette de 65 os. Les packs viennent d'itch.io, récupérés en navigateur
+headless par `tools_itch_download.js`, puis assemblés par `core/BuildPlayerBody.gd`.
+
 ## Sons
 
 Les aperçus Freesound (MP3 de haute qualité) se téléchargent sans compte. `setup_poolrooms.sh` les

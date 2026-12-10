@@ -220,7 +220,18 @@ static func _prepare_gltf_mat(mat: Material) -> Material:
 static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
 	if _gltf_cache.has(rel_path):
 		return _gltf_cache[rel_path]
-	var abs_p := ("res://" + rel_path)
+	# « chemin.gltf#motif » : ne garde que les noeuds dont le nom commence par le motif, et
+	# « !motif » les exclut (fichiers Poly Haven qui rangent plusieurs variantes cote a cote)
+	var keep := ""
+	var drop := ""
+	var file_p := rel_path
+	if rel_path.contains("#"):
+		file_p = rel_path.get_slice("#", 0)
+		var flt := rel_path.get_slice("#", 1)
+		keep = flt.get_slice("!", 0)
+		if flt.contains("!"):
+			drop = flt.get_slice("!", 1)
+	var abs_p := ("res://" + file_p)
 	if not FileAccess.file_exists(abs_p):
 		_gltf_cache[rel_path] = null
 		return null
@@ -245,6 +256,10 @@ static func _load_gltf_mesh(rel_path: String) -> ArrayMesh:
 			m = (n as MeshInstance3D).mesh
 		elif n is ImporterMeshInstance3D and (n as ImporterMeshInstance3D).mesh != null:
 			m = (n as ImporterMeshInstance3D).mesh.get_mesh()
+		if m != null and keep != "" and not str(n.name).begins_with(keep):
+			m = null
+		if m != null and drop != "" and str(n.name).contains(drop):
+			m = null
 		if m != null:
 			var xf := Transform3D.IDENTITY
 			var cur: Node = n
@@ -287,6 +302,35 @@ static func _spawn_sized(chunk: ChunkView, rel_path: String, pos: Vector3, yaw: 
 	var center := ab.get_center()
 	var p := pos - b * Vector3(center.x, ab.position.y + ab.size.y * 0.5, center.z)
 	_spawn_gltf(chunk, rel_path, Transform3D(b, p), deform_tf)
+
+# Modele Poly Haven a l'echelle reelle, pose par le bas (anchor 0), pendu par le haut (anchor 1) ;
+# height > 0 force une hauteur (canard geant). Rend false si le modele n'est pas installe.
+static func spawn_native(chunk: Node3D, rel_path: String, pos: Vector3, yaw: float, anchor: int = 0,
+		height: float = 0.0, deform_tf: Transform3D = Transform3D.IDENTITY, shadows: bool = true) -> bool:
+	var mesh := _load_gltf_mesh(rel_path)
+	if mesh == null or mesh.get_surface_count() == 0:
+		return false
+	var ab := mesh.get_aabb()
+	var k := height / maxf(0.001, ab.size.y) if height > 0.0 else 1.0
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k)
+	var c := ab.get_center()
+	var ref_y := ab.position.y if anchor == 0 else ab.position.y + ab.size.y
+	var p := pos - b * Vector3(c.x, ref_y, c.z)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = deform_tf * Transform3D(b, p)
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.visibility_range_end = 45.0
+	mi.visibility_range_end_margin = 6.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if not shadows:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(mi)
+	return true
+
+const PH := "assets/furniture/%s/%s_1k.gltf"
+static func ph(id: String) -> String:
+	return PH % [id, id]
 
 static var _ring_mat: StandardMaterial3D = null
 static var _ball_mat: StandardMaterial3D = null
@@ -502,10 +546,43 @@ static func build_furniture(
 			chunk._add_col(Vector3(0.5, 0.75, 0.5), pos + Vector3(0, 0.37, 0))
 		"diving_board":
 			_spawn_sized(chunk, "assets/poolrooms/props/diving-board.glb", pos, yaw_rad, 3.2, deform_tf)
+		# modeles Poly Haven CC0 (tools_polyhaven.py), repli sur les versions generees en code
 		"statue":
-			_build_statue(chunk, pos, yaw_rad)
+			# statue gothique en pied, ou buste de marbre sur socle (selon la position)
+			var bust := posmod(int(pos.x * 3.0 + pos.z * 7.0), 3) == 0
+			if bust:
+				chunk._add_box_st(st_dark, Vector3(0.5, 1.1, 0.5), pos + Vector3(0, 0.55, 0), 1.0, 0, 0)
+				chunk._add_col(Vector3(0.5, 1.1, 0.5), pos + Vector3(0, 0.55, 0))
+				if not spawn_native(chunk, ph("marble_bust_01"), pos + Vector3(0, 1.1, 0), yaw_rad, 0, 0.62, deform_tf):
+					_build_statue(chunk, pos, yaw_rad)
+			elif not spawn_native(chunk, ph("gothic_statue"), pos, yaw_rad, 0, 1.9, deform_tf):
+				_build_statue(chunk, pos, yaw_rad)
+			else:
+				chunk._add_col(Vector3(0.6, 1.9, 0.6), pos + Vector3(0, 0.95, 0))
 		"duck":
-			_build_duck(chunk, pos, yaw_rad, 1.2)
+			if spawn_native(chunk, ph("rubber_duck_toy"), pos, yaw_rad, 0, 1.2, deform_tf):
+				chunk._add_col(Vector3(1.0, 1.1, 1.2), pos + Vector3(0, 0.55, 0))
+			else:
+				_build_duck(chunk, pos, yaw_rad, 1.2)
+		"wet_sign":
+			spawn_native(chunk, ph("WetFloorSign_01"), pos, yaw_rad, 0, 0.0, deform_tf)
+		"pool_chair":
+			spawn_native(chunk, ph("plastic_monobloc_chair_01"), pos, yaw_rad, 0, 0.0, deform_tf)
+		"trash_can":
+			if spawn_native(chunk, ph("metal_trash_can") + "#metal_trash_can!rust", pos, yaw_rad, 0, 0.0, deform_tf):
+				chunk._add_col(Vector3(0.45, 0.8, 0.45), pos + Vector3(0, 0.4, 0))
+		"bench":
+			if spawn_native(chunk, ph("painted_wooden_bench"), pos, yaw_rad, 0, 0.0, deform_tf):
+				chunk._add_col(Vector3(1.6, 0.45, 0.45) if not rot_x else Vector3(0.45, 0.45, 1.6), pos + Vector3(0, 0.22, 0))
+		"shelves":
+			if spawn_native(chunk, ph("steel_frame_shelves_01"), pos, yaw_rad, 0, 2.0, deform_tf):
+				chunk._add_col(Vector3(1.0, 1.9, 0.5) if not rot_x else Vector3(0.5, 1.9, 1.0), pos + Vector3(0, 0.95, 0))
+		"power_box":
+			spawn_native(chunk, ph("power_box_01"), pos + Vector3(0, 1.1, 0), yaw_rad, 0, 0.0, deform_tf)
+		"pipes":
+			spawn_native(chunk, ph("modular_industrial_pipes_01"), pos, yaw_rad, 0, 0.0, deform_tf)
+		"lifebuoy":
+			spawn_native(chunk, ph("lifebuoy"), pos + Vector3(0, 1.2, 0), yaw_rad, 0, 0.0, deform_tf)
 		"fire_extinguisher":
 			var ok_ext := _spawn_gltf(
 				chunk, "assets/furniture/korean_fire_extinguisher_01/korean_fire_extinguisher_01_1k.gltf",

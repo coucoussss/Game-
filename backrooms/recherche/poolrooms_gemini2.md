@@ -47,14 +47,14 @@ Texte intégral du rapport : `poolrooms_gemini2.txt`. Données : `game/data/pool
 | Persistance RLE des empreintes mouillées | `SaveStore.rle_encode`, `World.note_wet_print`, `World._restore_wet` |
 | Spirale infinie par redirection topologique invisible | R23, portail `pool_spiral` |
 
-## Écarts assumés
+| VoxelGI pour les grands halls R14–R20 | `World._update_hall_gi` : calculé à l'entrée dans un hall de la famille 3, deux au plus à la fois |
+| Portails non euclidiens en SubViewport (caméra hors axe, plan proche oblique), dans des sas secs | `world/Portals.gd` et poches `loop` / `bigger` de `CanonGen` (environ 1 chunk sur 20 au L37) |
 
-- **Origine flottante à 1024 m : non faite.** Les agents, la navigation, la mémoire des entités et la
-  sauvegarde travaillent en coordonnées monde absolues, à environ 150 endroits. Un recentrage
-  demanderait de tous les décaler. Or, en 32 bits, la précision vaut encore 0,1 mm à 1 km et 1 mm à
-  10 km : le tremblement n'apparaît qu'à des dizaines de kilomètres. À revoir si un joueur va aussi loin.
-- **VoxelGI pour les grands halls : non fait.** Il faudrait le précalculer à l'exécution, ce qui fige le jeu
-  à chaque chargement de chunk. Le SDFGI anti-fuite et les sondes de réflexion le remplacent.
-- **Portail SubViewport (vue à travers un passage non euclidien) : non fait.** La spirale R23 utilise la
-  redirection invisible, que le rapport présente comme l'alternative.
+## Écart assumé
+
+- **Origine flottante à 1024 m : non faite.** Les agents, la navigation, la mémoire des entités, la
+  sauvegarde et le bruit des shaders travaillent en coordonnées monde absolues, à environ 150 endroits.
+  Le rapport lui-même place le seuil critique à 32 768 unités. En 32 bits, la précision vaut encore
+  0,1 mm à 1 km et 1 mm à 10 km : un recentrage déclenché à 1 km ferait courir le risque de régressions
+  partout, sans gain visible. À reprendre si un joueur dépasse une dizaine de kilomètres.
 - **MultiMesh :** les petits objets répétés sont peu nombreux dans une salle, donc VisibilityRange suffit.

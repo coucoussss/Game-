@@ -435,6 +435,10 @@ func _build_settings_drawer() -> void:
 		if world != null and world.audio_eng != null:
 			world.audio_eng.apply_acoustic_mode()
 	)
+	_add_toggle_row(vbox, "Poolrooms : GI des grands halls (VoxelGI, calcul à l'entrée)", true, func(on: bool):
+		if world != null:
+			world.hall_gi_enabled = on
+	)
 	_add_toggle_row(vbox, "Synchronisation Verticale (VSync)", true, func(on: bool):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
 	)

@@ -454,6 +454,24 @@ static func _r11(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 		_ceil_grid(pg, c, inner.grow(-2.0), 4.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 2.4, "d": 2.4})
 	g.free_pts.append(pool.get_center())
 
+# objet pose sur la plage seche (DRY_Y) ou au sol : modeles Poly Haven CC0 (ArchExtras)
+static func _prop(pg: BkrPoolGen, x: float, z: float, kind: String, yaw: int, y: float = DRY_Y) -> void:
+	var g := pg.g
+	if g._in(x, z) and x > 0.6 and x < BkrGrammarGen.SPAN - 0.6 and z > 0.6 and z < BkrGrammarGen.SPAN - 0.6:
+		g.furniture.append({"kind": kind, "x": x, "y": y, "z": z, "yaw": yaw})
+
+# mobilier d'une plage : panneau « sol glissant », chaises, poubelle, bouee murale (rare et epars)
+static func _deck_props(pg: BkrPoolGen, c: BkrPoolGen.Cell, salt: int) -> void:
+	if _h(pg, c, salt) < 0.55:
+		_prop(pg, c.x0 + 3.0 + 18.0 * _h(pg, c, salt + 1), c.z0 + 2.2, "wet_sign", int(_h(pg, c, salt + 2) * 4.0))
+	if _h(pg, c, salt + 3) < 0.4:
+		for k in 1 + int(_h(pg, c, salt + 4) * 2.99):
+			_prop(pg, c.x0 + C - 2.0, c.z0 + 4.0 + k * 1.1, "pool_chair", 3)
+	if _h(pg, c, salt + 5) < 0.35:
+		_prop(pg, c.x0 + 1.2, c.z0 + C - 1.2, "trash_can", 0)
+	if _h(pg, c, salt + 6) < 0.5:
+		_prop(pg, c.x0 + 6.0 + 12.0 * _h(pg, c, salt + 7), c.z0 + 0.32, "lifebuoy", 0)
+
 static func _r12(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	# bassin a vagues : plage en pente douce de 10 % (marches de 5 cm tous les 50 cm) jusqu'a 2,2 m,
 	# grille de machinerie au fond (submecanophobie), projecteurs lateraux
@@ -477,6 +495,7 @@ static func _r12(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 		var u := gxw - 1.45 + s * 0.18
 		g._blk(u - 0.02, bz + bd - 0.09, u + 0.02, bz + bd - 0.05, {"y0": -dep + 0.15, "h": 1.5, "kind": "frame", "nocol": true})
 	g.grates.append({"x": gxw, "y": -dep + 0.9, "z": bz + bd - 0.1})
+	_deck_props(pg, c, 300)
 	pg.paints.append({"t": "waves", "x": bx, "z": bz, "w": bw, "d": bd, "amp": 0.06})
 	if c.lit:
 		for s2: float in [0.0, 1.0]:
@@ -671,6 +690,7 @@ static func _r20(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	if c.lit:
 		for k2 in 4:
 			pg.fix("flood", c.x0 + 3.0 + k2 * 6.0, c.h - 0.5, c.z0 + 0.6, pg.lux_of(c, k2), pg.kelvin_of(c), {"yaw": 0.0, "pitch": -55.0})
+	_deck_props(pg, c, 310)
 	pg.probes.append({"x": c.x0 + C * 0.5, "z": c.z0 + C * 0.5, "w": C - 0.4, "d": C - 0.4, "h": c.h})
 
 # ================================================================== famille 4 : verticalite
@@ -823,6 +843,7 @@ static func _r27(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 		_basin(pg, c, Rect2(c.x0 + 3.0, c.z0 + C - 7.0, C - 6.0, 4.0), lerpf(0.3, 0.9, _h(pg, c, 45)), "")
 	for k in 3:
 		g.damp.append([c.x0 + 4.0 + 6.0 * k, c.z0 + 6.0 + 4.0 * pg.hf(c.gx + k, c.gz, 2190), 0.8 + pg.hf(c.gx, c.gz + k, 2191)])
+	_deck_props(pg, c, 320)
 	if c.lit:
 		_ceil_grid(pg, c, c.rect().grow(-2.0), 5.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.6, "d": 0.6})
 	g.free_pts.append(_cc(c))
@@ -837,7 +858,9 @@ static func _r28(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 		for k in 2:
 			var x0 := c.x0 + 3.0 + k * 10.0
 			g._blk(x0, z - 0.25, x0 + 8.0, z + 0.25, {"y0": DRY_Y, "h": 1.9, "kind": "locker"})
-			g._blk(x0 + 1.0, z + 1.2, x0 + 7.0, z + 1.55, {"y0": DRY_Y, "h": 0.45, "kind": "wood"})
+			# bancs de vestiaire (Poly Haven, CC0)
+			for b in 3:
+				_prop(pg, x0 + 1.6 + b * 2.4, z + 1.4, "bench", 0)
 	if c.lit:
 		_ceil_grid(pg, c, c.rect().grow(-2.0), 5.0, "tube", pg.lux_of(c), pg.kelvin_of(c), {"len": 1.5})
 	g.free_pts.append(Vector2(c.x0 + 12.0, c.z0 + 4.0))
@@ -914,6 +937,12 @@ static func _r32(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	g.pipes_m.append({"x": c.x0 + C * 0.5, "z": c.z0 + C - 0.3, "along_x": true, "len": C - 1.0, "off": -0.1, "steam": false})
 	g.grates.append({"x": c.x0 + C * 0.5, "y": 1.2, "z": c.z0 + 6.0})
 	c.recolor = "concrete"
+	# armoires electriques, etageres et tuyauterie apparente (Poly Haven, CC0)
+	for k in 2:
+		_prop(pg, c.x0 + 3.0 + k * 1.4, c.z0 + C - 0.45, "power_box", 2)
+	for k in 2:
+		_prop(pg, c.x0 + C - 3.0 - k * 1.3, c.z0 + C - 0.7, "shelves", 0)
+	_prop(pg, c.x0 + C * 0.5, c.z0 + 14.0, "pipes", 0)
 	if c.lit:
 		_ceil_grid(pg, c, c.rect().grow(-2.0), 6.0, "cage", pg.lux_of(c), pg.kelvin_of(c))
 

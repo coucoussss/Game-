@@ -1235,6 +1235,9 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 		aq.position = Vector3(cx0, h0 + 0.6, cz0)
 		add_child(aq)
 	sp.light_size = minf(w, d) * 0.5
+	# le reflet du puits sur le carrelage vient deja du panneau emissif (SSR, sonde) : le reflet
+	# speculaire de la lampe elle-meme faisait un disque blanc sature et crenele
+	sp.light_specular = 0.25
 	sp.spot_range = top + 14.0
 	sp.spot_angle = 68.0
 	sp.spot_angle_attenuation = 0.9
@@ -1253,7 +1256,8 @@ func _void_white_mat(mats: BkrMaterials) -> Material:
 		em.albedo_color = Color(0.961, 0.98, 1.0)
 		em.emission_enabled = true
 		em.emission = Color(0.961, 0.98, 1.0)
-		em.emission_energy_multiplier = 4.5
+		# 4,5 saturait le reflet des puits sur le carrelage brillant en larges taches crenelees
+		em.emission_energy_multiplier = 2.6
 		mats.skylight = em
 	return mats.skylight
 
@@ -1712,13 +1716,21 @@ func _build_fixture(f: Dictionary, mats: BkrMaterials) -> void:
 				add_child(ap)
 		"cage":
 			var y2 := minf(p.y, hl) - 0.35
-			_emissive_box(Vector3(0.12, 0.16, 0.12), Vector3(p.x, y2, p.z), col, 4.0)
+			# suspension grillagee Poly Haven (CC0), pendue au plafond ; ampoule emissive dedans
+			var hung := BkrArchExtras.spawn_native(self, BkrArchExtras.ph("caged_hanging_light"), Vector3(p.x, minf(p.y, hl), p.z), 0.0, 1, 0.0, Transform3D.IDENTITY, false)
+			if hung:
+				y2 = minf(p.y, hl) - 0.55
+			_emissive_box(Vector3(0.1, 0.13, 0.1), Vector3(p.x, y2, p.z), col, 4.0)
 			var ol := OmniLight3D.new()
 			ol.position = Vector3(p.x, y2 - 0.1, p.z); ol.omni_range = 7.0; ol.omni_attenuation = 1.2
 			light = ol
 		"sconce", "sign", "glow":
 			if t == "sconce":
-				_emissive_box(Vector3(0.22, 0.28, 0.22), p, col, 2.6, float(f.get("yaw", 0.0)))
+				# applique industrielle en cage (Poly Haven, CC0) ; repli : boite emissive
+				if not BkrArchExtras.spawn_native(self, BkrArchExtras.ph("industrial_wall_sconce"), p - Vector3(0, 0.17, 0), float(f.get("yaw", 0.0)), 0, 0.0, Transform3D.IDENTITY, false):
+					_emissive_box(Vector3(0.22, 0.28, 0.22), p, col, 2.6, float(f.get("yaw", 0.0)))
+				else:
+					_emissive_box(Vector3(0.08, 0.1, 0.08), p, col, 3.0)
 			elif t == "sign":
 				_emissive_box(Vector3(0.5, 0.16, 0.05), p, col, 4.0)
 			var ol2 := OmniLight3D.new()
@@ -1735,7 +1747,8 @@ func _build_fixture(f: Dictionary, mats: BkrMaterials) -> void:
 			light = ol3
 		"flood", "sun":
 			if t == "flood":
-				_emissive_box(Vector3(0.36, 0.26, 0.08), p, col, 5.0, float(f.get("yaw", 0.0)))
+				if not BkrArchExtras.spawn_native(self, BkrArchExtras.ph("flood_lights") + "#flood_lights_wall_", p - Vector3(0, 0.3, 0), float(f.get("yaw", 0.0)), 0, 0.0, Transform3D.IDENTITY, false):
+					_emissive_box(Vector3(0.36, 0.26, 0.08), p, col, 5.0, float(f.get("yaw", 0.0)))
 			var sp2 := SpotLight3D.new()
 			sp2.position = p
 			sp2.rotation = Vector3(deg_to_rad(float(f.get("pitch", -40.0))), float(f.get("yaw", 0.0)), 0.0)
