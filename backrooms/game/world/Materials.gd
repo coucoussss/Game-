@@ -339,7 +339,9 @@ func pool_kind(kind: String) -> Material:
 		"pool_stained", "stained": mt = _pool_mat("pool_stained", Color(0.95, 0.92, 0.85), 0.32, wl, 0.4, true, sd, H)
 		"pool_subway": mt = _pool_mat("pool_subway", Color(0.97, 0.98, 0.99), 0.12, wl, 0.8, true, sd, H)
 		"mosaic": mt = _pool_mat("pool_mosaic", Color(1, 1, 1), 0.14, wl, 1.0, true, sd, H)
-		"pool_red", "red": mt = _pool_mat("pool_mosaic", Color(1.0, 0.22, 0.18), 0.14, wl, 0.6, true, sd, H)
+		# carrelage blanc teinte (la mosaique bleu-vert x rouge donnait un brun presque noir, et la
+		# lueur cramoisie de R40 ne s'y renvoyait pas : salle noire sur toutes les captures)
+		"pool_red", "red": mt = _pool_mat("pool_white", Color(0.86, 0.30, 0.26), 0.14, wl, 0.6, true, sd, H)
 		"chess_w": mt = _pool_mat("pool_white", Color(0.95, 0.96, 0.965), 0.10, wl, 0.8, false, sd, H)
 		"inox": mt = _make_surface_mat("pool_inox", Color(0.86, 0.88, 0.9), 0.6, 0, true, sd, 0.0, 0.0, H)
 		"concrete": mt = _make_surface_mat("pool_concrete", Color(0.82, 0.83, 0.84), 1.0, 0, true, sd, 0.25, 0.3, H)

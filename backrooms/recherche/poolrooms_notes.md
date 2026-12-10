@@ -80,3 +80,14 @@ Comparaison sous les mêmes angles : `m1` (avant) → `m3` (après).
 | Chaises de plage | 8 | Monoblocs posés sur la plage, échelle juste |
 | Armoires électriques | 5 | Local technique trop sombre pour juger les objets |
 | Diorama R47 | 7.5 | Statue, canards, objets collés au plafond (gravité inversée voulue) |
+
+## Passes 5 à 7 (plafonds, salle courante prioritaire, R40)
+
+| Vue | Note | Constat |
+|---|---|---|
+| R13 | 5 | Deuxième puits éclairé, île lisible ; plafond encore gris marbré |
+| R21 | 5 | Plus de tache ; bassin turquoise visible, salle sombre |
+| R27 | 6 | Plafond un peu moins noir |
+| R28 / R31 | 5.5 | Plafonds toujours sombres malgré le rebond |
+| R07 | 5.5 | Fût du puits éclairé |
+| R40 Red Pools (vue du centre) | 5 | Murs cramoisis enfin visibles (le « rouge » était une mosaïque bleu-vert assombrie) ; sol noir |
