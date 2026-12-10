@@ -1236,8 +1236,9 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 		add_child(aq)
 	sp.light_size = minf(w, d) * 0.5
 	# le reflet du puits sur le carrelage vient deja du panneau emissif (SSR, sonde) : le reflet
-	# speculaire de la lampe elle-meme faisait un disque blanc sature et crenele
-	sp.light_specular = 0.25
+	# speculaire de la lampe elle-meme faisait un disque blanc sature et crenele ; meme a 0,25,
+	# sur l'eau tres lisse, la tache depassait l'eclat du puits lui-meme (captures R06, R07, R09)
+	sp.light_specular = 0.0
 	sp.spot_range = top + 14.0
 	sp.spot_angle = 68.0
 	sp.spot_angle_attenuation = 0.9
@@ -1247,7 +1248,20 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 	sp.light_volumetric_fog_energy = 0.0
 	sp.visible = false
 	add_child(sp)
-	steady_lights.append({"light": sp, "base_e": sp.light_energy})
+	# rebond sur la ceramique blanche : le cone du puits ne touchait qu'un disque au sol et la salle
+	# restait noire autour ; une omni douce sans ombre ni reflet, enfant du spot (meme budget LOD),
+	# posee le long du faisceau sous la dalle, rend aux murs voisins leur blanc
+	var bo := OmniLight3D.new()
+	bo.position = Vector3(0.0, 0.0, -(dep + 1.4))
+	bo.light_color = col.lerp(Color(0.86, 0.95, 0.97), 0.25)
+	bo.light_energy = sp.light_energy * 0.18
+	bo.light_specular = 0.0
+	bo.omni_range = 12.0
+	bo.omni_attenuation = 1.1
+	bo.shadow_enabled = false
+	bo.light_volumetric_fog_energy = 0.0
+	sp.add_child(bo)
+	steady_lights.append({"light": sp, "bounce": bo, "base_e": sp.light_energy})
 
 func _void_white_mat(mats: BkrMaterials) -> Material:
 	if mats.skylight == null:
