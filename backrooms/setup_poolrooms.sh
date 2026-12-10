@@ -95,4 +95,9 @@ if [ ! -f "$ASSETS/models/player/player_body.glb" ] && command -v node >/dev/nul
 		"--body=$Q/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf" \
 		"--anims=$Q/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb"
 fi
+# imports « keep » perimes (archive portable) : ResourceLoader croit la ressource importee et
+# echoue ; sans eux, GLTFDocument lit directement les fichiers bruts, sans erreur en console
+for d in "$ASSETS/furniture/sofa_03" "$ASSETS/models/player"; do
+	[ -d "$d" ] && grep -rl 'importer="keep"' --include='*.import' "$d" | xargs -r rm -f
+done
 echo "Assets du rapport 2 installes"
