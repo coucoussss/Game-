@@ -1723,7 +1723,45 @@ func _run_shot() -> void:
 	if "--hall-gi" in OS.get_cmdline_user_args():
 		_hall_t = 0.0
 		_update_hall_gi(1.0)
+	# --shot-list=fichier : plusieurs vues dans un seul lancement (une ligne par vue :
+	# « nom x,y,z lacet tangage »), images ecrites a cote de --shot-path
+	var list_p := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot-list="): list_p = a.substr(12)
+	if list_p != "":
+		await _capture_list(list_p)
+		return
 	await _capture_after_frames(130)
+
+func _capture_list(list_p: String) -> void:
+	var f := FileAccess.open(list_p, FileAccess.READ)
+	if f == null:
+		get_tree().quit(1)
+		return
+	var dir := shot_path.get_base_dir()
+	for line in f.get_as_text().split("\n"):
+		var parts := line.strip_edges().split(" ", false)
+		if parts.size() < 4 or parts[0].begins_with("#"):
+			continue
+		var xyz := parts[1].split(",")
+		player.position = Vector3(float(xyz[0]), float(xyz[1]), float(xyz[2]))
+		player.velocity = Vector3.ZERO
+		player.rotation.y = deg_to_rad(float(parts[2]))
+		(player.get_node("Camera3D") as Camera3D).rotation.x = deg_to_rad(float(parts[3]))
+		_stream(true)
+		_step_light_lod()
+		_hall_t = 0.0
+		_update_hall_gi(1.0)
+		for i in 110:
+			player.position = Vector3(float(xyz[0]), float(xyz[1]), float(xyz[2]))
+			if i % 10 == 0:
+				_step_light_lod()
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var out := dir.path_join(parts[0] + ".png")
+		get_viewport().get_texture().get_image().save_png(out)
+		print("CAPTURE_SAVED: ", out)
+	get_tree().quit()
 
 func _capture_after_frames(n: int) -> void:
 	for i in n:
