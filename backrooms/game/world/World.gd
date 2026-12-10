@@ -435,8 +435,10 @@ func _apply_atmosphere(l: Laws) -> void:
 			env.ambient_light_color = Color(0.80, 0.86, 0.90, 1)
 			# 0,05 laissait les murs d'un atrium eclaire presque noirs a cote de piliers satures :
 			# un fond diffus faible rend aux carreaux leur blanc, les recoins restent sombres
-			env.ambient_light_energy = 0.2
-			env.tonemap_exposure = 0.95
+			# esthetique « Dream Pools » : image claire, carrelage blanc qui renvoie la lumiere partout ;
+			# le noir reste reserve aux salles canoniquement eteintes (lit = false, famille sombre)
+			env.ambient_light_energy = 0.34
+			env.tonemap_exposure = 1.12
 			# carreaux emailles tres lisses : plus de pas SSR, sinon stries obliques sur les murs
 			env.ssr_max_steps = 64
 			env.ssr_depth_tolerance = 0.12
@@ -489,9 +491,14 @@ func _apply_atmosphere(l: Laws) -> void:
 			env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_50_PERCENT
 			env.sdfgi_min_cell_size = 0.12
 			env.ssil_normal_rejection = 1.0
+			# ceramique blanche : rebonds forts (albedo ~0,9), energie GI relevee
+			env.sdfgi_energy = 2.6
+			env.sdfgi_bounce_feedback = 0.9
 		else:
 			env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
 			env.sdfgi_min_cell_size = 0.15
+			env.sdfgi_energy = 2.05
+			env.sdfgi_bounce_feedback = 0.80
 
 func _unhandled_input(event: InputEvent) -> void:
 	if shot_mode:

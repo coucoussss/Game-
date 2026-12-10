@@ -152,6 +152,12 @@ static func _carve(pg: BkrPoolGen, c: BkrPoolGen.Cell, cw: float, hub: Vector2) 
 			segs.append([p, Vector2(p.x, hub.y), w])
 			segs.append([Vector2(p.x, hub.y), hub, cw])
 	g.free_pts.append(hub)
+	# points de couloir tous les 5 m (le budget de lumiere y pose des puits si la salle est trop sombre)
+	for sg in segs:
+		var a: Vector2 = sg[0]; var b: Vector2 = sg[1]
+		var L := a.distance_to(b)
+		for t in range(1, int(L / 5.0) + 1):
+			c.walk_pts.append(a.lerp(b, float(t) * 5.0 / maxf(L, 0.001)))
 	return segs
 
 static func _hub(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> Vector2:
@@ -401,11 +407,12 @@ static func _r08(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	var x0 := c.x0 + 2.5; var z0 := c.z0 + 2.5
 	var a := Rect2(x0, z0, 14.0, 6.0)
 	var b := Rect2(x0, z0 + 6.0, 6.0, 9.0)
+	# la branche creuse l'est toujours plus que la marche (sinon marches de hauteur negative)
+	var dep_b := maxf(_depth(pg, c), 0.67)
 	pg.basin_r(c, a, 0.5, _tile(pg, c), {"open": [1], "steps_dir": Vector2(-1, 0)})
-	pg.basin_r(c, b, _depth(pg, c), _tile(pg, c), {"open": [0], "steps_dir": Vector2(0, -1)})
-	# le passage entre les deux branches : la difference de fond se fait par 4 marches
+	pg.basin_r(c, b, dep_b, _tile(pg, c), {"open": [0], "steps_dir": Vector2(0, -1)})
+	# le passage entre les deux branches : la difference de fond se fait par des marches de 17 cm
 	var g := pg.g
-	var dep_b := _depth(pg, c)
 	var ns := maxi(1, int(ceilf((dep_b - 0.5) / 0.17)))
 	for s in ns:
 		var top := -0.5 - (dep_b - 0.5) * float(s + 1) / float(ns + 1)

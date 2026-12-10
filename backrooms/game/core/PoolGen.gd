@@ -307,6 +307,7 @@ func height(id: String, gx: int, gz: int) -> float:
 func lit(id: String, z: int, gx: int, gz: int) -> bool:
 	if gx == 0 and gz == 0: return true
 	if id in DARK or id in ["R05"]: return false
+	if id == "R16": return true  # salle à puits zénithal : toujours baignée de jour
 	if z == 3: return false
 	return hf(gx, gz, 2005) >= 0.15
 
@@ -400,6 +401,7 @@ class Cell:
 	var nb_basin: int = 0
 	var door_map: Dictionary = {}  # noeud de porte -> noeud interne (sinon "floor")
 	var recolor: String = ""       # matiere des masses creusees (beton, roche, papier peint...)
+	var walk_pts: Array = []       # points au milieu des couloirs creuses (budget de lumiere)
 	func rect(m: float = 0.2) -> Rect2:
 		return Rect2(x0 + m, z0 + m, C - 2.0 * m, C - 2.0 * m)
 	func edge(a: String, b: String, both: bool = true, gate: String = "") -> void:
@@ -433,6 +435,7 @@ func generate() -> void:
 			_thresholds(c)
 			_door_edges(c)
 			_repair(c)
+			_light_budget(c)
 			if c.recolor != "":
 				_recolor.append([Rect2(c.x0 - 0.01, c.z0 - 0.01, C + 0.02, C + 0.02), c.recolor])
 			cells_out.append({"gx": c.gx, "gz": c.gz, "x0": c.x0, "z0": c.z0, "id": c.id, "fam": fam(c.id),
@@ -653,6 +656,55 @@ func sky(c: Cell, x: float, z: float, w: float, d: float, lux: float, kelvin: fl
 	g.skylights.append({"x": roundf(x), "z": roundf(z), "w": w, "d": d, "depth": lerpf(2.0, 6.0, hf(c.gx * 7 + k, c.gz, 2050)),
 		"kelvin": kelvin, "lux": lux,
 		"tilt": tilt if tilt >= 0.0 else lerpf(25.0, 55.0, hf(c.gx + k, c.gz, 2051)), "yaw": hf(c.gx, c.gz + k, 2052) * TAU})
+
+# Budget de lumiere : une salle eclairee de 24 x 24 m n'a parfois qu'un puits ou deux luminaires, et
+# sort presque noire. On complete jusqu'a un score de 8 (puits = 4, luminaire = 1) par des puits
+# zenithaux doux poses sur des points libres de la salle, loin des sources existantes.
+const LIGHT_KEEP := ["R34", "R35", "R39", "R40", "R41", "R46", "R48"]   # penombre voulue
+func _light_budget(c: Cell) -> void:
+	if c.id in DARK or c.id == "R05" or (c.lit and c.id in LIGHT_KEEP):
+		return
+	# salle « non eclairee » : penombre de jour faible (un puits voile), jamais un trou noir
+	var target := 8.0 if c.lit else 4.0
+	var gain := 0.9 if c.lit else 0.3
+	var r := c.rect()
+	var pts: Array = []
+	for f in fixtures:
+		if r.has_point(Vector2(float(f["x"]), float(f["z"]))):
+			pts.append(Vector2(float(f["x"]), float(f["z"])))
+	var score := float(pts.size())
+	for sk in g.skylights:
+		var ctr := Vector2(float(sk["x"]) + float(sk["w"]) * 0.5, float(sk["z"]) + float(sk["d"]) * 0.5)
+		if r.has_point(ctr):
+			pts.append(ctr)
+			score += 4.0
+	if score >= target:
+		return
+	# candidats : points libres de la salle, puis grille 3 x 3 (salles ouvertes seulement)
+	var cands: Array = c.walk_pts.duplicate()
+	for fp in g.free_pts:
+		if r.grow(-2.0).has_point(fp):
+			cands.append(fp)
+	if not c.id in CARVED:
+		for j in 3:
+			for i in 3:
+				cands.append(Vector2(c.x0 + 5.0 + i * 7.0, c.z0 + 5.0 + j * 7.0))
+	var k := 0
+	for p: Vector2 in cands:
+		if score >= target:
+			break
+		var far := true
+		for q: Vector2 in pts:
+			if q.distance_to(p) < 6.5:
+				far = false
+				break
+		if not far:
+			continue
+		var w := 2.5 if c.id in CARVED else 3.0
+		sky(c, p.x - w * 0.5, p.y - w * 0.5, w, w, lux_of(c, 40 + k) * gain, kelvin_of(c) if kelvin_of(c) > 0.0 else 5500.0, 0.0)
+		pts.append(p)
+		score += 4.0
+		k += 1
 
 # lux tire dans la fourchette de l'archetype (rapport, colonne eclairage)
 func lux_of(c: Cell, salt: int = 0) -> float:
