@@ -123,3 +123,39 @@ Planche : `recherche/poolrooms_avant_apres_sans_sdfgi.jpg`.
 | R40 Red Pools | 1 | 7.5 | Vraie salle rouge, sol rouge sous l'eau |
 | R41 UV | 7 | 7 | Inchangée |
 | R48 sortie rouge | 4.5 | 7 | Panneaux rouges, sol lisible |
+
+## Passes 10 à 13 (10 déc., soir) : eau, caustiques, grands halls, couverture des archétypes
+
+Changements vérifiés par capture (mêmes angles, avant/après) :
+- Eau : le fond réfracté passe en émission (plus de double éclairage). R19 n'est plus laiteux, les
+  lignes de nage de R20 sont droites, R01 sans gribouillis sombres (`poolrooms_avant_apres_eau.jpg`).
+- Grands halls : puits supplémentaires selon la hauteur ; les piliers de R14 ne sont plus noirs.
+- Caustiques : le Voronoi du carrelage (taches en léopard) devient un réseau de lignes fines
+  (`poolrooms_avant_apres_caustiques.jpg`).
+- Vie : poussières dans les faisceaux des puits (visibles mais discrètes, capture sky14).
+
+Note de méthode : `--pos` place le CENTRE du joueur ; y = 1,7 met l'œil à 2,3 m, au-dessus des
+plafonds bas (R04, R37 à 2,13 m). Les vues des passages bas se prennent à y = 0,85 (œil à 1,45 m).
+
+| Archétype | Note | Commentaire |
+|---|---|---|
+| R03 | 7 | Salle carrelée propre |
+| R04 tunnel bas | ? | À recapturer à hauteur d'œil réelle |
+| R08 | 7 | Correct |
+| R14 grand hall | 7.5 | Piliers clairs, caustiques en lignes ; murs encore gris |
+| R19 cour-bassin | 7 | Eau moins laiteuse, îlots lisibles ; reste pâle |
+| R20 halle sportive | 8 | Lignes de nage droites, eau turquoise |
+| R22 pyramide | 7 | Correct |
+| R23 | 7 | Correct |
+| R25 toboggans | 7.5 | Correct |
+| R29 | 7 | Correct |
+| R35 pas japonais | 7.5 | Eau profonde réussie ; portes noires vers des salles sombres |
+| R36 | 7.5 | Bassin profond, caustiques en lignes |
+| R37 | ? | À recapturer à hauteur d'œil réelle |
+| R38 | 7 | Caustiques en lignes ; murs gris |
+| R39 | 5.5 | Très sombre (voulu ?) ; à revoir |
+| R42 | 6 | Murs beiges sales, hors esthétique Dream Pools |
+| R43 | 7 | Bassin turquoise |
+
+Défaut le plus visible maintenant : les murs et plafonds blancs restent gris moyen dans la plupart des
+salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un blanc franc.
