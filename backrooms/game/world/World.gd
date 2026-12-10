@@ -1600,6 +1600,10 @@ func _step_light_lod() -> void:
 	if canon != null and canon.portals != null:
 		eyes = canon.portals.eyes
 	var candidates: Array = []
+	# Poolrooms : salles de 24 m, souvent voisines d'une salle a 20 luminaires (R01, R11) qui raflait
+	# tout le budget ; les lampes de la salle ou l'on se tient passent d'abord (R40 sortait noire)
+	var pool := laws != null and laws.archetype == "poolrooms"
+	var pcell := Vector2i(floori(ppos.x / 24.0), floori(ppos.z / 24.0))
 	for cv_var in loaded.values():
 		var cv := cv_var as ChunkView
 		if cv == null: continue
@@ -1607,6 +1611,10 @@ func _step_light_lod() -> void:
 			var lt := sl["light"] as Light3D
 			if lt == null or not is_instance_valid(lt): continue
 			var d2 := ppos.distance_squared_to(lt.global_position)
+			if pool:
+				var lp := lt.global_position
+				if Vector2i(floori(lp.x / 24.0), floori(lp.z / 24.0)) == pcell:
+					d2 *= 0.15
 			for ev: Vector3 in eyes:
 				d2 = minf(d2, ev.distance_squared_to(lt.global_position) * 1.15)
 			lt.visible = false
@@ -1620,7 +1628,7 @@ func _step_light_lod() -> void:
 			var fd2 := ppos.distance_squared_to(flt.global_position)
 			flt.visible = (fd2 < 324.0) # 18 m
 	candidates.sort_custom(func(a, b): return a["d2"] < b["d2"])
-	for i in mini(20, candidates.size()):
+	for i in mini(28 if pool else 20, candidates.size()):
 		var clt := candidates[i]["lt"] as Light3D
 		clt.visible = true
 		if i < 5:
