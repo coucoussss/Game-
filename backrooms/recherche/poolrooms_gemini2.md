@@ -18,7 +18,7 @@ Texte intégral du rapport : `poolrooms_gemini2.txt`. Données : `game/data/pool
 
 | Point du rapport | Mise en œuvre |
 |---|---|
-| SDFGI anti-fuite : occlusion, `sdfgi_y_scale` à 50 %, rejet des normales SSIL | `World.gd` (réglages d'environnement), Poolrooms seulement |
+| SDFGI anti-fuite : occlusion, `sdfgi_y_scale` à 50 %, rejet des normales SSIL | Fait, puis **remplacé** (10 déc.) : les captures montraient des plafonds marbrés et des salles grises. Les Poolrooms tournent sans SDFGI, avec des omnis de rebond sous les puits et luminaires, plus le VoxelGI des grands halls (`World.gd`, `ChunkView.gd`) |
 | Murs de 0,4 à 0,5 m, dalles de plafond de 0,45 m | `PoolGen._walls`, `ChunkView` |
 | Brume locale (FogVolume), ReflectionProbe en projection de boîte | `ChunkView._build_pool_extras` |
 | OccluderInstance3D sur les murs pleins, occlusion culling activé | `ChunkView._build_occluders`, `project.godot` |

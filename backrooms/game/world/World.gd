@@ -479,26 +479,20 @@ func _apply_atmosphere(l: Laws) -> void:
 			env.fog_light_color = Color(0.56, 0.50, 0.30, 1) * tint
 			env.volumetric_fog_albedo = Color(0.92, 0.86, 0.64, 1) * tint
 			env.volumetric_fog_emission = Color(0.13, 0.11, 0.05, 1) * tint
+	# Poolrooms sans SDFGI : ses cascades grossieres marbraient les plafonds de taches grises,
+	# l'occlusion et l'ambiance x 0,72 plongeaient les salles dans une nuit grise ; sans lui (captures
+	# R07 et R13 avant/apres) : carrelage blanc lisible, eau turquoise, et bien moins de calcul.
+	# Les rebonds viennent des omnis douces sous puits et luminaires, et du VoxelGI des grands halls.
+	env.sdfgi_enabled = l.archetype != "poolrooms"
 	# eclairage global SDFGI : la lumiere des neons rebondit sur murs/moquette ;
 	# l'ambiance uniforme baisse pour laisser apparaitre coins sombres et taches de lumiere
 	if env.sdfgi_enabled:
 		env.ambient_light_energy *= 0.72
 		env.ssao_intensity = 1.6
-		# Poolrooms (rapport 2, 3.2) : anti-fuite de lumiere a travers les murs de carrelage
-		# (occlusion SDFGI, cascades verticales a 50 %, rejet des normales du SSIL)
-		if l.archetype == "poolrooms":
-			env.sdfgi_use_occlusion = true
-			env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_50_PERCENT
-			env.sdfgi_min_cell_size = 0.12
-			env.ssil_normal_rejection = 1.0
-			# ceramique blanche : rebonds forts (albedo ~0,9), energie GI relevee
-			env.sdfgi_energy = 2.6
-			env.sdfgi_bounce_feedback = 0.9
-		else:
-			env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
-			env.sdfgi_min_cell_size = 0.15
-			env.sdfgi_energy = 2.05
-			env.sdfgi_bounce_feedback = 0.80
+		env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
+		env.sdfgi_min_cell_size = 0.15
+		env.sdfgi_energy = 2.05
+		env.sdfgi_bounce_feedback = 0.80
 
 func _unhandled_input(event: InputEvent) -> void:
 	if shot_mode:
