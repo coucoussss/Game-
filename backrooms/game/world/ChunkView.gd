@@ -38,6 +38,10 @@ var slide_zones: Array = []      # Array de {start:Vector3, end:Vector3, dir:Vec
 var portals: Array = []          # Array de {x,z,y,r,kind} (local) : passages vers un niveau improbable
 var interactables: Array = []    # Array de Dictionary {kind, id, pos:Vector3, node:Node3D, col:CollisionShape3D, open:bool}
 var st_pdark: SurfaceTool = null
+var st_kinds: Dictionary = {}    # matiere libre des archetypes Poolrooms (rapport 2) -> SurfaceTool
+var climb_zones: Array = []      # echelles praticables {x, z, y0, y1, nx, nz} (local)
+var current_zones: Array = []    # courant de la riviere lente {x, z, w, d, vx, vz} (local)
+var pool_cells: Array = []       # salles Poolrooms du chunk (archetype, RT60, bus de reverberation)
 var st_pblue: SurfaceTool = null
 var steady_lights: Array = []    # Array de { "light": Light3D, "bounce": OmniLight3D, "base_e": float }
 var _flickers: Array = []
@@ -182,7 +186,7 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 		for bz0 in data.get("basins", []):
 			rects = _rect_sub(rects, Rect2(float(bz0["x"]), float(bz0["z"]), float(bz0["w"]), float(bz0["d"])))
 			var btile := str(bz0.get("tile", ""))
-			var bst: SurfaceTool = st_pdark if btile == "dark" else (st_pblue if btile == "blue" else null)
+			var bst: SurfaceTool = st_pdark if btile == "dark" else (st_pblue if btile == "blue" else (null if btile == "" else _kind_st(btile)))
 			_build_basin(bst if bst != null else st_floor, bst if bst != null else st_wall, st_trim, bz0, mats, world_ox, world_oz)
 		for rc: Rect2 in rects:
 			var fsz := Vector3(rc.size.x, 0.24, rc.size.y)
@@ -282,7 +286,7 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 	for st_d in data.get("stairs", []):
 		# L33-ID : volee de verre (Glass Ascent) ou moussue (Verdant Steps) -> surface dediee
 		var special := "glass" if bool(st_d.get("glass", false)) else ("verdant" if bool(st_d.get("verdant", false)) else "")
-		var st_sp: SurfaceTool = _begin_st() if special != "" else st_floor
+		var st_sp: SurfaceTool = _begin_st() if special != "" else (_kind_st("inox") if bool(st_d.get("metal", false)) else st_floor)
 		BkrArchExtras.build_staircase(
 			self, st_sp, st_trim,
 			Vector3(float(st_d["x"]), float(st_d["y"]), float(st_d["z"])),
@@ -344,6 +348,18 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 					var fmi := MeshInstance3D.new()
 					fmi.mesh = mesh; fmi.material_override = pair[1]; fmi.transform = tf
 					add_child(fmi)
+		elif bool(fn.get("ceil", false)):
+			# gravite renversee (diorama R47) : l'objet pend du plafond, retourne
+			var nb0 := get_child_count()
+			BkrArchExtras.build_furniture(self, st_wood, st_frame, st_dead, str(fn["kind"]), Vector3(fpos.x, 0.0, fpos.z), int(fn["yaw"]), _h_at(fpos.x, fpos.z))
+			for ci in range(nb0, get_child_count()):
+				var nd := get_child(ci)
+				if nd is Node3D and not (nd is CollisionShape3D):
+					var n3 := nd as Node3D
+					n3.position.y = fpos.y - n3.position.y
+					n3.rotation.z += PI
+				elif nd is CollisionShape3D:
+					(nd as CollisionShape3D).position.y = fpos.y - (nd as CollisionShape3D).position.y
 		else:
 			BkrArchExtras.build_furniture(self, st_wood, st_frame, st_dead, str(fn["kind"]), fpos, int(fn["yaw"]), _h_at(fpos.x, fpos.z))
 
@@ -365,8 +381,10 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 				var slab_rects: Array = [Rect2(ti * 6.0, tj * 6.0, cw, 6.0)]
 				for skl in data.get("skylights", []):
 					slab_rects = _rect_sub(slab_rects, Rect2(float(skl["x"]), float(skl["z"]), float(skl["w"]), float(skl["d"])))
+				# rapport 2 (2.5) : dalles de 0,45 m en Poolrooms contre les fuites de lumiere du SDFGI
+				var slab_t := 0.45 if arch == "poolrooms" else 0.24
 				for srr: Rect2 in slab_rects:
-					_add_box_st(st_ceil, Vector3(srr.size.x, 0.24, srr.size.y), Vector3(srr.get_center().x, h0 + 0.115, srr.get_center().y), mats.ceil_uv_scale, world_ox, world_oz)
+					_add_box_st(st_ceil, Vector3(srr.size.x, slab_t, srr.size.y), Vector3(srr.get_center().x, h0 + slab_t * 0.5 - 0.005, srr.get_center().y), mats.ceil_uv_scale, world_ox, world_oz)
 				ti = ti1
 		for skl2 in data.get("skylights", []):
 			_build_skylight(st_ceil, skl2, mats, world_ox, world_oz)
@@ -599,6 +617,8 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 				"lit": st_k = st_on
 				"pool_band": st_k = st_pband
 				"void_white": st_k = st_void
+				"wall": st_k = st_wall
+				_: st_k = _kind_st(bk2)
 			if absf(brot) < 0.001:
 				_add_box_st(st_k, bsz2, bc2, mats.floor_uv_scale if bk2 == "floor" else mats.wall_uv_scale, world_ox, world_oz)
 				if by0 < 0.01 and bk2 in ["wall", "arch_wall"] and bh > 1.0:
@@ -615,7 +635,8 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 		if absf(brot) < 0.001:
 			# "Arch variation" : murs plus pales, lisses (rapport Gemini 2.1)
 			var bk := str(b["kind"])
-			_add_box_st(st_arch if bk == "arch_wall" else (st_manila if bk == "manila_wall" else st_wall), bsz, bc, mats.wall_uv_scale, world_ox, world_oz)
+			var st_b: SurfaceTool = st_arch if bk == "arch_wall" else (st_manila if bk == "manila_wall" else (st_wall if bk == "wall" else _kind_st(bk)))
+			_add_box_st(st_b, bsz, bc, mats.wall_uv_scale, world_ox, world_oz)
 			_add_box_st(st_trim, tsz, tc, 0.5, world_ox, world_oz)
 			if arch != "urban":
 				# Corniche : profilé L alu/blanc fin de faux-plafond (2,6 cm), ou boiserie en hotel
@@ -901,6 +922,14 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 	_commit_st(st_void, _void_white_mat(mats))
 	_commit_st(st_pdark, mats.pool_dark if mats.pool_dark != null else mats.wallpaper)
 	_commit_st(st_pblue, mats.pool_blue if mats.pool_blue != null else mats.wallpaper)
+	for kk in st_kinds:
+		var km: Material = mats.pool_kind(str(kk)) if mats.has_method("pool_kind") else mats.wallpaper
+		var nb_k := get_child_count()
+		_commit_st(st_kinds[kk], km)
+		if str(kk) == "glass" and get_child_count() > nb_k:
+			(get_child(get_child_count() - 1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	st_kinds.clear()
+	_build_pool_extras(data, mats, laws, with_audio, world_ox, world_oz)
 
 	# numeros peints (portes du Level 21, chambres d'hotel)
 	for lb in data.get("labels", []):
@@ -909,6 +938,11 @@ func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = 
 		l3.font_size = 48
 		l3.pixel_size = 0.0022
 		l3.modulate = Color(0.16, 0.12, 0.07)
+		if lb.has("color"):
+			var lc: Array = lb["color"]
+			l3.modulate = Color(float(lc[0]), float(lc[1]), float(lc[2]))
+			l3.font_size = 96
+			l3.shaded = not bool(lb.get("emissive", false))
 		l3.outline_size = 0
 		l3.shaded = true
 		l3.double_sided = false
@@ -1180,9 +1214,7 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 	pm.position = Vector3(cx0, top + 0.02, cz0)
 	add_child(pm)
 	# Kelvin -> couleur : 5 400 K (0,97 / 0,96 / 0,93) a 6 200 K (0,94 / 0,96 / 1,0)
-	var k := clampf(float(sk.get("kelvin", 5800.0)), 5400.0, 6800.0)
-	var u := (k - 5400.0) / 1400.0
-	var col := Color(lerpf(1.0, 0.92, u), lerpf(0.965, 0.965, u), lerpf(0.925, 1.0, u))
+	var col := kelvin_color(float(sk.get("kelvin", 5800.0)))
 	var sp := SpotLight3D.new()
 	sp.position = Vector3(cx0, top - 0.1, cz0)
 	# incidence oblique : rotation autour d'un axe horizontal tire par le generateur
@@ -1190,12 +1222,23 @@ func _build_skylight(st_c: SurfaceTool, sk: Dictionary, mats: BkrMaterials, wox:
 	var yaw := float(sk.get("yaw", 0.0))
 	sp.rotation = Vector3(-PI * 0.5 + tilt, yaw, 0.0)
 	sp.light_color = col
-	sp.light_energy = 5.0 * clampf(w * d / 9.0, 0.6, 2.2)
+	sp.light_energy = 3.2 * clampf(w * d / 9.0, 0.6, 1.8)
+	if sk.has("lux"):
+		# eclairement vise au sol (rapport 2, colonne eclairage) : 350 lx = reference
+		sp.light_energy *= clampf(float(sk["lux"]) / 350.0, 0.15, 3.0)
+	if bool(sk.get("aqua", false)):
+		# bassin-verriere acrylique : la lumiere traverse une lame d'eau (caustiques transmises)
+		var aq := MeshInstance3D.new()
+		var apm := PlaneMesh.new(); apm.size = Vector2(w, d); apm.subdivide_width = 6; apm.subdivide_depth = 6
+		aq.mesh = apm
+		aq.material_override = mats.water_mat
+		aq.position = Vector3(cx0, h0 + 0.6, cz0)
+		add_child(aq)
 	sp.light_size = minf(w, d) * 0.5
 	sp.spot_range = top + 14.0
-	sp.spot_angle = 58.0
-	sp.spot_angle_attenuation = 1.2
-	sp.spot_attenuation = 0.6
+	sp.spot_angle = 68.0
+	sp.spot_angle_attenuation = 0.9
+	sp.spot_attenuation = 0.75
 	sp.shadow_enabled = false
 	sp.shadow_blur = 2.4
 	sp.light_volumetric_fog_energy = 0.0
@@ -1399,18 +1442,26 @@ func _build_basin(st_f: SurfaceTool, st_w: SurfaceTool, st_t: SurfaceTool, bz: D
 	_add_box_st(st_f, Vector3(w, 0.24, d), fc, mats.floor_uv_scale, wox, woz)
 	_add_col(Vector3(w, 0.24, d), fc)
 	var t := 0.2
+	# cotes ouverts (chenaux et conduits qui continuent dans la salle voisine) : 0 nord, 1 sud, 2 ouest, 3 est
+	var open_s: Array = bz.get("open", [])
+	var si := 0
 	for side in [[Vector3(w + 2.0 * t, dep, t), Vector3(x + w * 0.5, -dep * 0.5, z - t * 0.5)],
 			[Vector3(w + 2.0 * t, dep, t), Vector3(x + w * 0.5, -dep * 0.5, z + d + t * 0.5)],
 			[Vector3(t, dep, d), Vector3(x - t * 0.5, -dep * 0.5, z + d * 0.5)],
 			[Vector3(t, dep, d), Vector3(x + w + t * 0.5, -dep * 0.5, z + d * 0.5)]]:
-		_add_box_st(st_w, side[0], side[1], mats.wall_uv_scale, wox, woz)
-		_add_col(side[0], side[1])
+		if not (si in open_s or float(si) in open_s):
+			_add_box_st(st_w, side[0], side[1], mats.wall_uv_scale, wox, woz)
+			_add_col(side[0], side[1])
+		si += 1
 	# margelle arrondie (liseré de carreaux plus clair)
+	si = 0
 	for e in [[Vector3(w + 0.3, 0.05, 0.16), Vector3(x + w * 0.5, 0.0, z + 0.06)],
 			[Vector3(w + 0.3, 0.05, 0.16), Vector3(x + w * 0.5, 0.0, z + d - 0.06)],
 			[Vector3(0.16, 0.05, d), Vector3(x + 0.06, 0.0, z + d * 0.5)],
 			[Vector3(0.16, 0.05, d), Vector3(x + w - 0.06, 0.0, z + d * 0.5)]]:
-		_add_box_st(st_t, e[0], e[1], 0.5, wox, woz)
+		if not (si in open_s or float(si) in open_s):
+			_add_box_st(st_t, e[0], e[1], 0.5, wox, woz)
+		si += 1
 
 func _pit_material() -> Material:
 	if _pit_mat == null:
@@ -1577,3 +1628,274 @@ func _quad_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n
 	st.set_normal(n); st.set_tangent(tg); st.set_uv(ua); st.add_vertex(a)
 	st.set_normal(n); st.set_tangent(tg); st.set_uv(uc); st.add_vertex(c)
 	st.set_normal(n); st.set_tangent(tg); st.set_uv(ud); st.add_vertex(d)
+
+# ================================================================== Poolrooms, rapport Gemini n°2
+func _kind_st(kind: String) -> SurfaceTool:
+	if not st_kinds.has(kind):
+		st_kinds[kind] = _begin_st()
+	return st_kinds[kind]
+
+# temperature de couleur -> RGB (approximation de Tanner Helland, 1 000-12 000 K)
+static func kelvin_color(k: float) -> Color:
+	var t := clampf(k, 1000.0, 12000.0) / 100.0
+	var r: float; var g: float; var b: float
+	if t <= 66.0:
+		r = 255.0
+		g = 99.4708025861 * log(t) - 161.1195681661
+		b = 0.0 if t <= 19.0 else 138.5177312231 * log(t - 10.0) - 305.0447927307
+	else:
+		r = 329.698727446 * pow(t - 60.0, -0.1332047592)
+		g = 288.1221695283 * pow(t - 60.0, -0.0755148492)
+		b = 255.0
+	return Color(clampf(r, 0.0, 255.0) / 255.0, clampf(g, 0.0, 255.0) / 255.0, clampf(b, 0.0, 255.0) / 255.0)
+
+static var _emit_cache: Dictionary = {}
+static func _emit_mat(col: Color, energy: float) -> StandardMaterial3D:
+	var key := "%.2f,%.2f,%.2f,%.1f" % [col.r, col.g, col.b, energy]
+	if _emit_cache.has(key):
+		return _emit_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = energy
+	m.roughness = 0.4
+	_emit_cache[key] = m
+	return m
+
+func _emissive_box(size: Vector3, pos: Vector3, col: Color, energy: float, rot_y: float = 0.0) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = size
+	mi.mesh = bm
+	mi.material_override = _emit_mat(col, energy)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	mi.rotation.y = rot_y
+	add_child(mi)
+
+# energie Godot d'un luminaire a partir de l'eclairement vise (lux) ; reperes calibres a l'oeil
+const _FIX_BASE := {"ceil": 2.3, "slot": 1.5, "tube": 1.8, "cage": 1.3, "sconce": 0.9, "flood": 3.6,
+	"strip": 0.55, "glow": 0.9, "sign": 0.6, "sun": 7.0}
+
+func _build_fixture(f: Dictionary, mats: BkrMaterials) -> void:
+	var t := str(f["t"])
+	var p := Vector3(float(f["x"]), float(f["y"]), float(f["z"]))
+	var lux := float(f.get("lux", 150.0))
+	var col := kelvin_color(float(f.get("k", 5000.0))) if float(f.get("k", 0.0)) > 0.0 else Color(1, 1, 1)
+	if f.has("col"):
+		var cc: Array = f["col"]
+		col = Color(float(cc[0]), float(cc[1]), float(cc[2]))
+	var hl := _h_at(p.x, p.z)
+	var e := float(_FIX_BASE.get(t, 1.0)) * lux / 300.0
+	var light: Light3D = null
+	match t:
+		"ceil", "slot", "tube":
+			var w := float(f.get("w", 0.15 if t == "slot" else 0.6))
+			var d := float(f.get("d", 1.6 if t == "slot" else 0.6))
+			if t == "tube":
+				w = 0.08; d = float(f.get("len", 1.2))
+			var ax := bool(f.get("along_x", false))
+			var sz := Vector3(d, 0.03, w) if ax else Vector3(w, 0.03, d)
+			var y := minf(p.y, hl) - 0.02
+			_emissive_box(sz, Vector3(p.x, y, p.z), col, 3.2)
+			var sp := SpotLight3D.new()
+			sp.position = Vector3(p.x, y - 0.06, p.z)
+			sp.rotation.x = -PI * 0.5
+			sp.spot_angle = 72.0 if t != "slot" else 80.0
+			sp.spot_range = maxf(8.0, y * 2.2 + 4.0)
+			sp.spot_attenuation = 0.9
+			e *= clampf(y / 3.5, 1.0, 3.0)
+			light = sp
+			if t == "tube" and bool(f.get("buzz", false)):
+				var ap := AudioStreamPlayer3D.new()
+				BkrAudioEngine.configure_3d_loop(ap, BkrAudioSynth.get_buzz(), Vector3(p.x, y - 0.1, p.z), -24.0, 8.0)
+				add_child(ap)
+		"cage":
+			var y2 := minf(p.y, hl) - 0.35
+			_emissive_box(Vector3(0.12, 0.16, 0.12), Vector3(p.x, y2, p.z), col, 4.0)
+			var ol := OmniLight3D.new()
+			ol.position = Vector3(p.x, y2 - 0.1, p.z); ol.omni_range = 7.0; ol.omni_attenuation = 1.2
+			light = ol
+		"sconce", "sign", "glow":
+			if t == "sconce":
+				_emissive_box(Vector3(0.22, 0.28, 0.22), p, col, 2.6, float(f.get("yaw", 0.0)))
+			elif t == "sign":
+				_emissive_box(Vector3(0.5, 0.16, 0.05), p, col, 4.0)
+			var ol2 := OmniLight3D.new()
+			ol2.position = p
+			ol2.omni_range = float(f.get("range", 6.0 if t == "sconce" else 4.0))
+			ol2.omni_attenuation = 1.3
+			light = ol2
+		"strip":
+			var L := float(f.get("len", 2.0))
+			var ax2 := bool(f.get("along_x", true))
+			_emissive_box(Vector3(L, 0.04, 0.05) if ax2 else Vector3(0.05, 0.04, L), p, col, 3.0)
+			var ol3 := OmniLight3D.new()
+			ol3.position = p; ol3.omni_range = maxf(3.5, L * 1.2); ol3.omni_attenuation = 1.1
+			light = ol3
+		"flood", "sun":
+			if t == "flood":
+				_emissive_box(Vector3(0.36, 0.26, 0.08), p, col, 5.0, float(f.get("yaw", 0.0)))
+			var sp2 := SpotLight3D.new()
+			sp2.position = p
+			sp2.rotation = Vector3(deg_to_rad(float(f.get("pitch", -40.0))), float(f.get("yaw", 0.0)), 0.0)
+			sp2.spot_angle = float(f.get("angle", 38.0 if t == "flood" else 62.0))
+			sp2.spot_range = 40.0 if t == "sun" else 28.0
+			sp2.spot_attenuation = 0.7
+			light = sp2
+	if light == null:
+		return
+	light.light_color = col
+	light.light_energy = e
+	light.light_volumetric_fog_energy = 0.0
+	light.shadow_enabled = false
+	light.visible = false
+	add_child(light)
+	steady_lights.append({"light": light, "base_e": e})
+
+func _build_pool_extras(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool, wox: float, woz: float) -> void:
+	pool_cells = data.get("pool_cells", [])
+	climb_zones = data.get("climbs", [])
+	current_zones = data.get("currents", [])
+	for f in data.get("fixtures", []):
+		_build_fixture(f, mats)
+	# cylindres (filtres a sable, pilier central, noyau du colimacon)
+	for cy in data.get("cyls", []):
+		var r := float(cy["r"]); var h := float(cy["h"]); var y0 := float(cy.get("y0", 0.0))
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = r; cm.bottom_radius = r; cm.height = h; cm.radial_segments = 24
+		mi.mesh = cm
+		var kind := str(cy.get("kind", "wall"))
+		mi.material_override = mats.wallpaper if kind == "wall" else mats.pool_kind(kind)
+		mi.position = Vector3(float(cy["x"]), y0 + h * 0.5, float(cy["z"]))
+		add_child(mi)
+		var col := CollisionShape3D.new()
+		var cs := CylinderShape3D.new(); cs.radius = r; cs.height = h
+		col.shape = cs; col.position = mi.position
+		add_child(col)
+	# brumes locales : vapeur des saunas et grottes, absorption des salles noires (anti-fuite SDFGI)
+	for fg in data.get("fogs", []):
+		var fv := FogVolume.new()
+		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+		fv.size = Vector3(float(fg["w"]), float(fg["h"]), float(fg["d"]))
+		fv.position = Vector3(float(fg["x"]), float(fg["y"]), float(fg["z"]))
+		var fm := FogMaterial.new()
+		fm.density = float(fg.get("density", 0.3))
+		var al: Array = fg.get("albedo", [1.0, 1.0, 1.0])
+		fm.albedo = Color(float(al[0]), float(al[1]), float(al[2]))
+		fm.edge_fade = 0.3
+		fv.material = fm
+		add_child(fv)
+	# sondes de reflexion en projection de boite dans les grands halls (comblent les angles morts du SSR)
+	for pr in data.get("probes", []):
+		var rp := ReflectionProbe.new()
+		rp.size = Vector3(float(pr["w"]), float(pr["h"]) + 0.4, float(pr["d"]))
+		rp.position = Vector3(float(pr["x"]), float(pr["h"]) * 0.5, float(pr["z"]))
+		rp.box_projection = true
+		rp.interior = true
+		rp.update_mode = ReflectionProbe.UPDATE_ONCE
+		rp.max_distance = 40.0
+		add_child(rp)
+	for pt in data.get("paints", []):
+		match str(pt["t"]):
+			"sunset":
+				# faux ciel fige du Level -37 : degrade or / orange / rose / violet, autoeclaire
+				var grad := Gradient.new()
+				grad.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+				grad.colors = PackedColorArray([Color(1.0, 0.78, 0.38), Color(1.0, 0.52, 0.28), Color(0.92, 0.42, 0.55), Color(0.42, 0.30, 0.62)])
+				var gt := GradientTexture2D.new(); gt.gradient = grad; gt.width = 8; gt.height = 256
+				gt.fill_from = Vector2(0, 1); gt.fill_to = Vector2(0, 0)
+				var sm := StandardMaterial3D.new()
+				sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				sm.albedo_texture = gt
+				sm.emission_enabled = true; sm.emission_texture = gt; sm.emission_energy_multiplier = 1.6
+				var sky := MeshInstance3D.new()
+				var pm := PlaneMesh.new(); pm.size = Vector2(float(pt["w"]), float(pt["d"])); pm.flip_faces = true
+				sky.mesh = pm; sky.material_override = sm
+				sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				sky.position = Vector3(float(pt["x"]) + float(pt["w"]) * 0.5, float(pt["y"]) - 0.05, float(pt["z"]) + float(pt["d"]) * 0.5)
+				add_child(sky)
+			"waves":
+				set_meta("wave_rect", Vector4(wox + float(pt["x"]), woz + float(pt["z"]), wox + float(pt["x"]) + float(pt["w"]), woz + float(pt["z"]) + float(pt["d"])))
+				set_meta("wave_amp", float(pt["amp"]))
+	if has_meta("wave_rect"):
+		for ch in get_children():
+			if ch is MeshInstance3D and (ch as MeshInstance3D).material_override == mats.water_mat:
+				(ch as MeshInstance3D).set_instance_shader_parameter("wave_rect", get_meta("wave_rect"))
+				(ch as MeshInstance3D).set_instance_shader_parameter("wave_rect_amp", get_meta("wave_amp"))
+	# occlusion (rapport 2.5) : les murs pleins des salles masquent ce qu'il y a derriere
+	if laws.archetype == "poolrooms":
+		_build_occluders(data)
+		_apply_visibility_ranges(self, 0)
+		if with_audio:
+			_build_reverb_areas()
+
+# VisibilityRange (rapport 2, 4.3) : les petits objets (luminaires, mobilier, accessoires) ne sont plus
+# dessines au-dela de 45 m, avec un fondu ; murs, sols et eau restent toujours visibles.
+func _apply_visibility_ranges(n: Node, depth: int) -> void:
+	if depth > 6:
+		return
+	for ch in n.get_children():
+		if ch is GeometryInstance3D:
+			var gi := ch as GeometryInstance3D
+			var ab := gi.get_aabb()
+			if ab.size.length() < 3.5 and gi.visibility_range_end == 0.0:
+				gi.visibility_range_end = 45.0
+				gi.visibility_range_end_margin = 6.0
+				gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		_apply_visibility_ranges(ch, depth + 1)
+
+# OccluderInstance3D : boites des grands murs opaques (l'eau transparente n'occulte rien)
+func _build_occluders(data: Dictionary) -> void:
+	var verts := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for b in data.get("blocks", []):
+		if absf(float(b.get("rot", 0.0))) > 0.001 or bool(b.get("nocol", false)):
+			continue
+		if str(b.get("kind", "wall")) in ["glass", "void_white", "frame", "floor"]:
+			continue
+		var w := float(b["w"]); var d := float(b["d"])
+		var y0 := float(b.get("y0", 0.0))
+		var h := float(b["h"]) if b.has("h") else _h_box(float(b["x"]), float(b["z"]), w, d)
+		if h < 2.0 or maxf(w, d) < 2.0 or y0 > 0.5:
+			continue
+		var mn := Vector3(float(b["x"]) - w * 0.5, maxf(y0, 0.0), float(b["z"]) - d * 0.5)
+		var mx := Vector3(float(b["x"]) + w * 0.5, y0 + h, float(b["z"]) + d * 0.5)
+		var base := verts.size()
+		for k in 8:
+			verts.append(Vector3(mx.x if (k & 1) else mn.x, mx.y if (k & 2) else mn.y, mx.z if (k & 4) else mn.z))
+		for q in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+			idx.append_array(PackedInt32Array([base + q[0], base + q[1], base + q[2], base + q[0], base + q[2], base + q[3]]))
+	if verts.is_empty():
+		return
+	var occ := ArrayOccluder3D.new()
+	occ.set_arrays(verts, idx)
+	var oi := OccluderInstance3D.new()
+	oi.occluder = occ
+	add_child(oi)
+
+# une Area3D par salle : la reverberation des sources 3D suit l'archetype (rapport 3.4)
+func _build_reverb_areas() -> void:
+	for pc in pool_cells:
+		var bus := str(pc.get("bus", "Reverb_Pool"))
+		if AudioServer.get_bus_index(bus) < 0:
+			continue
+		var ar := Area3D.new()
+		ar.monitoring = false
+		# detectable par requete de point (couche 20) : le moteur audio y lit l'archetype courant
+		ar.monitorable = true
+		ar.reverb_bus_enabled = true
+		ar.reverb_bus_name = bus
+		ar.reverb_bus_amount = 0.85
+		ar.reverb_bus_uniformity = 0.6
+		ar.collision_layer = 1 << 19
+		ar.collision_mask = 0
+		ar.set_meta("pool_id", str(pc.get("id", "R01")))
+		ar.add_to_group("bkr_pool_reverb")
+		var sh := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(24.0, float(pc.get("h", 5.0)) + 2.0, 24.0)
+		sh.shape = bx
+		ar.position = Vector3(float(pc["x0"]) + 12.0, float(pc.get("h", 5.0)) * 0.5, float(pc["z0"]) + 12.0)
+		ar.add_child(sh)
+		add_child(ar)

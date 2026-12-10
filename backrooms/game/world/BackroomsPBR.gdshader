@@ -226,16 +226,27 @@ void fragment() {
 	if (tiling_mode == 4) {
 		// bandeau mouille : de la ligne d'eau a +0,25 m, carreaux brillants (R = 0,06) ;
 		// sous l'eau, rugosite immergee 0,10-0,18
-		if (rough_target >= 0.0) rough = clamp(rough_target + (rough - 0.5) * 0.12, 0.04, 1.0);
+		// rapport 2 (3.1) : ceramique vitrifiee R 0,08-0,18, joints epoxy/ciment mats R 0,75-0,90 ;
+		// les joints sont reperes dans la carte de rugosite d'origine (valeurs hautes)
+		float joint = smoothstep(0.35, 0.6, orm.g);
+		if (rough_target >= 0.0) rough = clamp(rough_target + (vnoise(UV * tile_count * 0.5) - 0.5) * 0.04, 0.04, 1.0);
+		rough = mix(rough, 0.82, joint);
+		ao = mix(ao, ao * 0.82, joint);
 		float wet_band = 1.0 - smoothstep(water_line, water_line + 0.25, wpos.y);
 		rough = mix(rough, 0.06, wet_band);
 		alb *= 1.0 - wet_band * 0.04;
 		// caustiques : refractees sous l'eau (+25-40 %), reflechies au-dessus (+10-20 %,
 		// attenuees exponentiellement avec la hauteur)
 		if (caustic_amount > 0.0) {
-			float c = caustics(wpos.xz + wpos.y * 0.35 * vec2(wnorm.z, -wnorm.x), TIME);
+			// projection selon l'orientation : plan xz pour sols et fonds, (axe du mur, y) pour les parois
+			// (l'ancienne projection xz etirait le motif en stries obliques sur les murs)
+			float vert = 1.0 - smoothstep(0.35, 0.75, abs(wnorm.y));
+			vec2 wall_uv = vec2(dot(wpos.xz, vec2(-wnorm.z, wnorm.x)), wpos.y * 1.3);
+			vec2 cp = mix(wpos.xz, wall_uv, vert);
+			float c = caustics(cp, TIME);
 			float under = step(wpos.y, water_line);
-			float above = exp(-max(wpos.y - water_line, 0.0) * 0.55) * (1.0 - under);
+			// au-dessus de l'eau : seulement le reflet sur les parois, sur 1 a 2 m (jamais sur un sol sec)
+			float above = exp(-max(wpos.y - water_line, 0.0) * 1.4) * (1.0 - under) * vert;
 			caust_e = c * caustic_amount * (under * 0.34 + above * 0.16);
 		}
 	} else if (is_wall > 0.5) {

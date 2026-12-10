@@ -54,7 +54,16 @@ sont sous CC-BY, sous licence commerciale ou payants.
 
 ## Sons
 
-Aucun enregistrement de piscine couverte en CC0 vérifié n'est téléchargeable sans compte :
-Freesound exige une connexion, et Artlist, Uppbeat et AudioJungle sont sous licence commerciale.
-Le son des Poolrooms est donc synthétisé en code (`BkrAudioSynth`) : gouttes, clapotis, bourdonnement
-de pompe à 50–120 Hz, et réverbération par bus selon le volume de la salle (règles 18 à 20 du rapport).
+Les aperçus Freesound (MP3 de haute qualité) se téléchargent sans compte. `setup_poolrooms.sh` les
+convertit en WAV 16 bits dans `game/assets/audio/real/`.
+
+| Fichier | Source | Licence | Usage |
+|---|---|---|---|
+| `pool_underwater_dcsfx.wav` | [Freesound 366159, DCSFX, « Underwater [Loop] AMB »](https://freesound.org/s/366159/) | CC0 | boucle tête sous l'eau |
+| `pool_underwater_fission9.wav` | [Freesound 504641, Fission9, « Underwater Ambience »](https://freesound.org/s/504641/) | CC0 | réserve |
+| `pool_hvac_sadiquecat.wav` | [Freesound 810873, Sadiquecat, « Dehumidifier (Long version) »](https://freesound.org/s/810873/) | CC0 | souffle des annexes sèches et des locaux techniques (180 premières secondes) |
+| `pool_splash_lwdickens.wav` | [Freesound 269003, lwdickens, « water-splash-2 »](https://freesound.org/s/269003/) | **CC BY 4.0** : créditer « lwdickens » | éclaboussure |
+
+Le reste du son des Poolrooms reste synthétisé en code (`BkrAudioSynth`) : gouttes, clapotis et
+bourdonnement de pompe à 50–120 Hz. La réverbération passe par les 6 bus du rapport 2 (voir
+`poolrooms_gemini2.md`).

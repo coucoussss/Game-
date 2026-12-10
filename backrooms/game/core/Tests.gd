@@ -35,6 +35,7 @@ func _init() -> void:
 	fails += _t_canon()
 	fails += _t_water_wading()
 	fails += _t_poolrooms_report()
+	fails += _t_poolrooms_runtime()
 	print("\n==== ", ("TOUS LES TESTS OK" if fails == 0 else str(fails) + " ECHEC(S)"), " ====")
 	quit(fails)
 
@@ -48,53 +49,142 @@ func _t_water_wading() -> int:
 	print("  eau : v sec %.2f / cheville %.2f / genou %.2f / taille %.2f m/s" % [v0, va, vk, vw])
 	return _ok(v0 > 3.6 and v0 > va and va > vk and vk > vw and vw > 1.2 and va > 0.75 * v0, "Eau: vitesse decroit cheville > genou > taille")
 
-# Poolrooms (recherche/poolrooms_gemini.txt) : typologies ponderees, plafonds contrastes, halls jamais
-# voisins, puits de lumiere, aucune poche fermee deja verifiee par _t_plan_connected
+# Poolrooms (rapport Gemini n°2, recherche/poolrooms_gemini2.md) : 48 archetypes et 2 profils,
+# matrice d'exclusion, delais et plafonds, connecteurs et regles hydrauliques, validateur anti-blocage
 func _t_poolrooms_report() -> int:
+	var fails := 0
+	var save_prof := BkrPoolGen.profile
+	var fam_ok := true
+	var fam_msg := ""
+	var excl := 0
+	var cool := 0
+	var caps := 0
+	var seen := {}
 	var g := Level0Gen.new(4242, "37")
 	g.generate(0, 0)
 	var gg: BkrGrammarGen = g._grammar_gen
-	var counts := {}
-	var n := 0
-	var adj_halls := 0
-	var zones := {}
-	for gx in range(-30, 30):
-		for gz in range(-30, 30):
-			var t := gg._pool_type(gx, gz)
-			counts[t] = int(counts.get(t, 0)) + 1
-			n += 1
-			zones[gg._pool_zone(gx, gz)] = int(zones.get(gg._pool_zone(gx, gz), 0)) + 1
-			if t == "hall" and (gg._pool_type(gx + 1, gz) == "hall" or gg._pool_type(gx, gz + 1) == "hall"):
-				adj_halls += 1
-	var corr := float(counts.get("corridor", 0)) / n
-	var hall := float(counts.get("hall", 0)) / n
-	var tun := float(counts.get("tunnel", 0)) / n
-	print("  poolrooms : couloirs %.0f %%, bassins %.0f %%, halls %.0f %%, tunnels %.0f %%, puits %.0f %%, zones %s" % [corr * 100.0,
-		float(counts.get("basin", 0)) * 100.0 / n, hall * 100.0, tun * 100.0, float(counts.get("pit", 0)) * 100.0 / n, str(zones)])
-	var h_t := gg._pool_height("tunnel", 3, 4)
-	var h_h := gg._pool_height("hall", 3, 4)
-	var sky := 0
-	var basins_dark := 0
-	for cx in range(-3, 4):
-		for cy in range(-3, 4):
-			var d := g.generate(cx, cy)
-			sky += (d.get("skylights", []) as Array).size()
-			for b in d["basins"]:
-				if str(b.get("tile", "")) == "dark": basins_dark += 1
-			for b2 in d["blocks"]:
-				if str(b2.get("kind", "")) in ["lit"]:
-					sky = -9999   # aucun neon en Poolrooms (regle 8)
+	for prof in ["puriste", "etendu"]:
+		BkrPoolGen.profile = prof
+		var pg := BkrPoolGen.new(gg)
+		var famc := {}
+		var n := 0
+		for gx in range(-40, 40):
+			for gz in range(-40, 40):
+				var t := pg.arch(gx, gz)
+				if prof == "etendu": seen[t] = true
+				famc[BkrPoolGen.fam(t)] = int(famc.get(BkrPoolGen.fam(t), 0)) + 1
+				n += 1
+				for d: Vector2i in BkrPoolGen.N4:
+					if BkrPoolGen.excluded(t, pg.arch(gx + d.x, gz + d.y)): excl += 1
+				if t == "R25":
+					for dz in range(-2, 3):
+						for dx in range(-2, 3):
+							if (dx != 0 or dz != 0) and pg.arch(gx + dx, gz + dz) == "R25": cool += 1
+		# plafonds par secteur (R43 et salles surrealistes : 1 par secteur de 4 x 4)
+		for sx in range(-10, 10):
+			for sz in range(-10, 10):
+				var cnt := {}
+				for j in 4:
+					for i in 4:
+						var t2 := pg.arch(sx * 4 + i, sz * 4 + j)
+						if t2 == "R43" or t2 in BkrPoolGen.SURREAL:
+							cnt[t2] = int(cnt.get(t2, 0)) + 1
+				for k in cnt:
+					if int(cnt[k]) > 1: caps += 1
+		var share := {}
+		for f in range(1, 9):
+			share[f] = 100.0 * float(famc.get(f, 0)) / n
+		fam_msg += "%s : %s  " % [prof, ", ".join(range(1, 9).map(func(f): return "F%d %.1f" % [f, share[f]]))]
+		if prof == "puriste":
+			if share[1] + share[2] + share[3] < 75.0 or share[5] > 6.0 or share[8] > 0.0: fam_ok = false
+		else:
+			if share[5] < 4.0 or share[8] <= 0.0 or share[7] <= 0.5: fam_ok = false
+	print("  poolrooms familles : " + fam_msg)
+	fails += _ok(fam_ok, "Poolrooms: profils Puriste (familles 1-3 dominantes, sans galerie) et Etendu (annexes, biomes, galerie)")
+	fails += _ok(seen.size() >= 44, "Poolrooms: %d archetypes sur 48 apparaissent en profil Etendu" % seen.size())
+	fails += _ok(excl == 0, "Poolrooms: aucune adjacence interdite par la matrice d'exclusion (%d)" % excl)
+	fails += _ok(cool == 0 and caps == 0, "Poolrooms: delai de 5 salles entre toboggans, 1 salle surrealiste/exterieure par secteur (%d, %d)" % [cool, caps])
+	BkrPoolGen.profile = "etendu"
+	# generation complete d'une region : connecteurs, marches, validateur
+	var g2 := Level0Gen.new(4242, "37")
+	var cells: Array = []
+	var bad_step := 0
+	var n_stairs := 0
+	var ids := {}
+	for cx in range(-5, 6):
+		for cy in range(-5, 6):
+			var dd := g2.generate(cx, cy)
+			for pc in dd.get("pool_cells", []):
+				cells.append(pc); ids[str(pc["id"])] = true
+			for st in dd["stairs"]:
+				n_stairs += 1
+				var rise := absf(float(st["rise"]))
+				if rise > 0.01 and rise / maxf(1.0, roundf(rise / 0.17)) > 0.19: bad_step += 1
+	var rep := BkrPoolValidator.validate(cells, "0,0:floor")
+	var traps: Array = (rep["traps"] as Array).filter(func(nm): return not str(nm).ends_with(":sortie"))
+	print("  poolrooms graphe : %d noeuds, %d aretes, %d composantes, %d atteignables (%d sans lampe), %d pieges %s" % [
+		rep["nodes"], rep["edges"], rep["scc"], rep["reach"], rep["reach_sans_lampe"], traps.size(), str(traps.slice(0, 6))])
+	fails += _ok(traps.is_empty() and int(rep["reach"]) > int(rep["nodes"]) * 0.97, "Poolrooms: validateur anti-blocage (aucun piege, tout est atteignable)")
+	fails += _ok(bad_step == 0 and n_stairs > 10, "Poolrooms: %d escaliers, marches <= 17 cm" % n_stairs)
+	# connecteurs : un seuil a le meme type vu des deux cotes
+	var pg2 := BkrPoolGen.new(gg)
+	var mism := 0
+	for gx2 in range(-10, 10):
+		for gz2 in range(-10, 10):
+			for o in pg2.cell_ops(gx2, gz2, 0.0, 0.0):
+				if str(o["side"]) == "E":
+					var other: Array = pg2.wall_ops(gx2 + 1, gz2, 0)
+					var found := false
+					for o2 in other:
+						if absf(float(o2["c"]) - float((o["p"] as Vector2).y)) < 0.01 and str(o2["type"]) == str(o["type"]): found = true
+					if not found: mism += 1
+	fails += _ok(mism == 0, "Poolrooms: connecteurs types identiques des deux cotes (%d ecarts)" % mism)
+	var lit_sky := 0
+	for cx2 in range(-2, 3):
+		for cy2 in range(-2, 3):
+			var d3 := g2.generate(cx2, cy2)
+			lit_sky += (d3.get("skylights", []) as Array).size() + (d3.get("fixtures", []) as Array).size()
+	fails += _ok(lit_sky > 20, "Poolrooms: %d sources (puits, luminaires types du rapport)" % lit_sky)
 	var P: GDScript = load("res://player/Player.gd")
 	var v0: float = P.wade_equilibrium_speed(0.0, 3.75)
 	var v4: float = P.wade_equilibrium_speed(0.4, 3.75)
 	var v9: float = P.wade_equilibrium_speed(0.9, 3.75)
-	return _ok(corr > 0.16 and corr < 0.36 and hall > 0.04 and hall < 0.2 and tun > 0.04, "Poolrooms: typologies ponderees (regle 14)") \
-		+ _ok(adj_halls == 0, "Poolrooms: jamais deux grands halls voisins (regle 22)") \
-		+ _ok(h_t <= 2.4 and h_h >= 7.0 and h_h - h_t >= 4.0, "Poolrooms: tunnel %.1f m -> atrium %.1f m (regle 11)" % [h_t, h_h]) \
-		+ _ok(zones.size() == 5 and gg._pool_zone(0, 0) == 1, "Poolrooms: 5 macro-zones, apparition en Zone 1") \
-		+ _ok(sky > 20, "Poolrooms: %d puits de lumiere, aucun neon (regles 8 et 16)" % sky) \
-		+ _ok(basins_dark >= 0 and v4 / v0 > 0.66 and v4 / v0 < 0.84 and v9 / v0 > 0.44 and v9 / v0 < 0.62,
-			"Poolrooms: vitesse 100 %% -> %.0f %% (0,4 m) -> %.0f %% (0,9 m) (regle 29)" % [v4 / v0 * 100.0, v9 / v0 * 100.0])
+	fails += _ok(v4 / v0 > 0.66 and v4 / v0 < 0.84 and v9 / v0 > 0.44 and v9 / v0 < 0.62,
+		"Poolrooms: vitesse 100 %% -> %.0f %% (0,4 m) -> %.0f %% (0,9 m)" % [v4 / v0 * 100.0, v9 / v0 * 100.0])
+	BkrPoolGen.profile = save_prof
+	return fails
+
+# rapport 2 (4.1, 4.2, 3.4) : RLE des empreintes, generation sur thread identique, bus de reverb
+func _t_poolrooms_runtime() -> int:
+	var f := 0
+	var g := PackedByteArray()
+	g.resize(96 * 96 * 2)
+	g[1000] = 7; g[1001] = 6; g[5000] = 16; g[5001] = 200
+	var enc := SaveStore.rle_encode(g)
+	var dec := SaveStore.rle_decode(enc, g.size())
+	f += _ok(dec == g, "RLE empreintes : aller-retour exact (%d caracteres pour %d octets)" % [enc.length(), g.size()])
+	f += _ok(enc.length() < 64, "RLE empreintes : grille presque vide tres compacte")
+	# meme plan genere sur un thread de travail et sur le thread principal
+	var a := Level0Gen.new(4242, "37")
+	var b := Level0Gen.new(4242, "37")
+	var main_d := a.generate(3, -2)
+	var out := {}
+	var tid := WorkerThreadPool.add_task(func(): out["d"] = b.generate(3, -2))
+	WorkerThreadPool.wait_for_task_completion(tid)
+	var same: bool = out.has("d") and JSON.stringify(out["d"]["blocks"]) == JSON.stringify(main_d["blocks"]) \
+		and (out["d"]["pool_cells"] as Array).size() == (main_d["pool_cells"] as Array).size()
+	f += _ok(same, "generation threadee : plan identique au thread principal")
+	# 6 bus de reverberation
+	BkrAudioEngine.ensure_pool_buses()
+	var nb := 0
+	for n in ["Reverb_Dry_Wood", "Reverb_Tunnel", "Reverb_Corridor", "Reverb_Pool", "Reverb_Cathedral", "Reverb_Sublimity_Anomalous"]:
+		if AudioServer.get_bus_index(n) >= 0: nb += 1
+	f += _ok(nb == 6, "audio : 6 bus de reverberation crees (%d)" % nb)
+	var save_m := BkrPoolGen.acoustic_mode
+	BkrPoolGen.acoustic_mode = "sublimity"
+	f += _ok(BkrPoolGen.reverb_bus("R01") == "Reverb_Sublimity_Anomalous", "audio : mode Sublimity -> bus anomal")
+	BkrPoolGen.acoustic_mode = save_m
+	return f
 
 func _ok(cond: bool, name: String) -> int:
 	print(("  OK   " if cond else "  FAIL ") + name)

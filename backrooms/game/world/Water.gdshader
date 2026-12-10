@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_back, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_always, cull_disabled, specular_schlick_ggx;
 
 uniform vec3 shallow_color : source_color = vec3(0.32, 0.82, 0.84);
 uniform vec3 deep_color : source_color = vec3(0.05, 0.36, 0.44);
@@ -11,6 +11,9 @@ uniform float wave_amp = 0.008;   // demi-amplitude (m) ; Poolrooms : 3-12 mm cr
 uniform vec4 fx_ripples[24];
 uniform float fx_time = 0.0;
 uniform vec4 fx_wader = vec4(0.0);
+// bassin a vagues (rapport 2, R12) : rectangle monde (x0, z0, x1, z1) et amplitude propres au chunk
+instance uniform vec4 wave_rect = vec4(0.0);
+instance uniform float wave_rect_amp = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 
@@ -20,6 +23,11 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float w = sin(world_pos.x * 2.4 + TIME * wave_speed * 1.7) * cos(world_pos.z * 2.1 - TIME * wave_speed * 1.3);
 	VERTEX.y += w * wave_amp;
+	if (wave_rect_amp > 0.0 && world_pos.x > wave_rect.x && world_pos.x < wave_rect.z && world_pos.z > wave_rect.y && world_pos.z < wave_rect.w) {
+		// houle qui court vers la plage, amortie sur les bords du bassin
+		float edge = smoothstep(0.0, 2.0, min(min(world_pos.x - wave_rect.x, wave_rect.z - world_pos.x), min(world_pos.z - wave_rect.y, wave_rect.w - world_pos.z)));
+		VERTEX.y += sin(world_pos.z * 1.1 + TIME * 1.4) * wave_rect_amp * edge;
+	}
 }
 
 float caustic_pattern(vec2 p, float t) {
@@ -89,4 +97,16 @@ void fragment() {
 	METALLIC = 0.02;
 	SPECULAR = 0.65;
 	ALPHA = 0.96;
+	if (!FRONT_FACING) {
+		// vue de dessous (plongee) : fenetre de Snell. L'air n'est visible que dans un cone de
+		// 48,61 deg (arcsin(1/1,333)) ; au-dela, reflexion interne totale : la surface devient un
+		// miroir sombre qui renvoie les parois immergees.
+		float cv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float ang = acos(cv);
+		float win = 1.0 - smoothstep(0.8484 - 0.035, 0.8484 + 0.02, ang);
+		vec3 above = texture(screen_tex, refr_uv).rgb * 1.1;
+		ALBEDO = mix(deep_color * 0.6 + caust * 0.2, above, win);
+		ROUGHNESS = 0.05;
+		ALPHA = mix(0.98, 0.88, win);
+	}
 }

@@ -14,7 +14,7 @@ mkdir -p "$ASSETS/textures/real" "$ASSETS/poolrooms/props"
 # Tiles132A : mosaique bleu clair (rare, Zone 5)        -> pool_blue
 for pair in Tiles107:pool_white Tiles135A:pool_dark Tiles132A:pool_blue; do
 	id="${pair%%:*}"; name="${pair##*:}"
-	curl -sfL -o "$TMP/$id.zip" "https://ambientcg.com/get?file=${id}_2K-JPG.zip"
+	curl -sfL --retry 5 --retry-all-errors -o "$TMP/$id.zip" "https://ambientcg.com/get?file=${id}_2K-JPG.zip"
 	mkdir -p "$TMP/$id" && unzip -oq "$TMP/$id.zip" -d "$TMP/$id"
 	python3 -I tools_pool_convert.py acg "$TMP/$id" "$id" "$ASSETS/textures/real/$name"
 done
@@ -25,11 +25,11 @@ python3 -I tools_pool_convert.py amini "$TMP/amini/img" small-tile "$ASSETS/text
 
 # --- accessoires mint.gg (CC0 1.0, GLB) ----------------------------------------------------
 for m in life-buoy-ring lifebuoy-ring weathered-red-lifebuoy foam-pool-noodle pool-lane-rope swim-kickboard swim-starting-block diving-board; do
-	curl -sfL -o "$ASSETS/poolrooms/props/$m.glb" "https://mint.gg/free-3d-models/download/$m"
+	curl -sfL --retry 5 --retry-all-errors -o "$ASSETS/poolrooms/props/$m.glb" "https://mint.gg/free-3d-models/download/$m"
 done
 
 # --- echelle de piscine OpenGameArt (CC0, plaggy) ------------------------------------------
-curl -sfL -o "$TMP/ladder.zip" "https://opengameart.org/sites/default/files/Pool%20Ladder.zip"
+curl -sfL --retry 5 --retry-all-errors -o "$TMP/ladder.zip" "https://opengameart.org/sites/default/files/Pool%20Ladder.zip"
 unzip -oq "$TMP/ladder.zip" -d "$TMP/ladder"
 cp "$TMP/ladder/Pool Ladder/PoolLadder.obj" "$ASSETS/poolrooms/props/pool_ladder.obj"
 
@@ -45,7 +45,7 @@ for pair in Tiles108:pool_black Tiles072:pool_hex Tiles032:pool_green Tiles141:p
 		Tiles036:pool_subway Tiles020:pool_mosaic Metal032:pool_inox Fence008B:pool_grate \
 		Concrete034:pool_concrete Wood051:pool_wood_dark; do
 	id="${pair%%:*}"; name="${pair##*:}"
-	curl -sfL -o "$TMP/$id.zip" "https://ambientcg.com/get?file=${id}_2K-JPG.zip"
+	curl -sfL --retry 5 --retry-all-errors -o "$TMP/$id.zip" "https://ambientcg.com/get?file=${id}_2K-JPG.zip"
 	mkdir -p "$TMP/$id" && unzip -oq "$TMP/$id.zip" -d "$TMP/$id"
 	python3 -I tools_pool_convert.py acg "$TMP/$id" "$id" "$ASSETS/textures/real/$name"
 done
@@ -55,7 +55,7 @@ for pair in rusty_metal_sheet:pool_rust wood_floor_worn:pool_sauna checkered_pav
 	id="${pair%%:*}"; name="${pair##*:}"
 	mkdir -p "$TMP/$id"
 	for m in diff:Color nor_gl:NormalGL rough:Roughness ao:AmbientOcclusion; do
-		curl -sfL -o "$TMP/$id/${id}_${m##*:}.jpg" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$id/${id}_${m%%:*}_2k.jpg" || true
+		curl -sfL --retry 5 --retry-all-errors -o "$TMP/$id/${id}_${m##*:}.jpg" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$id/${id}_${m%%:*}_2k.jpg" || true
 	done
 	[ -s "$TMP/$id/${id}_AmbientOcclusion.jpg" ] || rm -f "$TMP/$id/${id}_AmbientOcclusion.jpg"
 	python3 -I tools_pool_convert.py acg "$TMP/$id" "$id" "$ASSETS/textures/real/$name"
@@ -64,11 +64,20 @@ done
 # --- sons Freesound (apercus HQ) : boucle sous-marine, ventilation, eclaboussure ------------
 mkdir -p "$ASSETS/audio/real"
 fs() { # id url sortie duree
-	curl -sfL -o "$TMP/$1.mp3" "$2"
+	curl -sfL --retry 5 --retry-all-errors -o "$TMP/$1.mp3" "$2"
 	ffmpeg -loglevel error -y -i "$TMP/$1.mp3" ${4:+-t $4} -ac 1 -ar 44100 -sample_fmt s16 "$ASSETS/audio/real/$3"
 }
 fs 366159 https://cdn.freesound.org/previews/366/366159_6725579-hq.mp3 pool_underwater_dcsfx.wav      # CC0, DCSFX
 fs 504641 https://cdn.freesound.org/previews/504/504641_9395330-hq.mp3 pool_underwater_fission9.wav   # CC0, Fission9
 fs 810873 https://cdn.freesound.org/previews/810/810873_5287430-hq.mp3 pool_hvac_sadiquecat.wav 180  # CC0, Sadiquecat
 fs 269003 https://cdn.freesound.org/previews/269/269003_2663250-hq.mp3 pool_splash_lwdickens.wav      # CC BY, lwdickens
+# credits (le CC BY de lwdickens impose l'attribution)
+if ! grep -q "lwdickens" "$ASSETS/audio/real/CREDITS.txt" 2>/dev/null; then
+	cat >> "$ASSETS/audio/real/CREDITS.txt" <<'TXT'
+pool_underwater_dcsfx.wav :            DCSFX — "Underwater [Loop] AMB" (CC0) https://freesound.org/s/366159/
+pool_underwater_fission9.wav :         Fission9 — "Underwater Ambience" (CC0) https://freesound.org/s/504641/
+pool_hvac_sadiquecat.wav :             Sadiquecat — "Dehumidifier (Long version)" (CC0) https://freesound.org/s/810873/
+pool_splash_lwdickens.wav :            lwdickens — "water-splash-2" (CC BY 4.0) https://freesound.org/s/269003/
+TXT
+fi
 echo "Assets du rapport 2 installes"

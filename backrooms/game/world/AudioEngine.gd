@@ -22,7 +22,13 @@ var mismatch: Dictionary = {}   # {size, damp, wet} : reverb volontairement faus
 # poches etouffees, gouttes lentes, montee rare du bruit de l'eau
 var _lowpass: AudioEffectLowPassFilter
 var _ceil_h: float = 3.0
-var _pool_mode := ""            # "tunnel", "medium", "atrium", "mute"
+var _pool_mode := ""            # bus de reverberation de la salle courante (rapport 2, 3.4)
+var _pool_id := ""
+var _hvac: AudioStreamPlayer     # souffle de ventilation des annexes seches (CC0, Sadiquecat)
+var _pool_rev: Dictionary = {}   # nom de bus -> reglages (pool_archetypes.json)
+var _voices: Array = []          # voix 3D recyclees (pas d'instanciation par son ponctuel)
+var _voice_i: int = 0
+const VOICES := 12
 var _swell: AudioStreamPlayer
 var _swell_t: float = -1.0
 var _swell_len: float = 30.0
@@ -36,7 +42,50 @@ func setup(cam: Camera3D) -> void:
 	_room_player.bus = BUS_NAME
 	_room_player.volume_db = -17.0
 	add_child(_room_player)
+	ensure_pool_buses()
+	for k in VOICES:
+		var ap := AudioStreamPlayer3D.new()
+		ap.bus = BUS_NAME
+		ap.unit_size = 3.0
+		ap.panning_strength = 1.35
+		ap.attenuation_filter_cutoff_hz = 2400.0
+		ap.add_to_group("bkr_3d_audio")
+		add_child(ap)
+		_voices.append(ap)
 
+# Les 6 bus de reverberation du rapport 2 (3.4) : envoi pur (dry 0), alimentes par les Area3D de
+# chaque salle des Poolrooms. Le bus anomal du mode « Sublimity » est presque sec et coupe a 2,2 kHz.
+static func ensure_pool_buses() -> Dictionary:
+	var rb: Dictionary = BkrPoolGen.data().get("reverb_buses", {})
+	for name in rb:
+		if AudioServer.get_bus_index(name) >= 0:
+			continue
+		var cfg: Dictionary = rb[name]
+		AudioServer.add_bus()
+		var bi := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bi, name)
+		AudioServer.set_bus_send(bi, "Master")
+		var rv := AudioEffectReverb.new()
+		rv.room_size = float(cfg.get("room_size", 0.7))
+		rv.damping = float(cfg.get("damping", 0.3))
+		rv.spread = 1.0
+		rv.dry = 0.0
+		rv.wet = float(cfg.get("wet", 0.55))
+		rv.predelay_msec = clampf(float(cfg.get("rt60", 4.0)) * 9.0, 8.0, 120.0)
+		rv.hipass = 0.08
+		AudioServer.add_bus_effect(bi, rv)
+		if cfg.has("lowpass_hz"):
+			var lp := AudioEffectLowPassFilter.new()
+			lp.cutoff_hz = float(cfg["lowpass_hz"])
+			AudioServer.add_bus_effect(bi, lp)
+	return rb
+
+# Bascule live Realisme / Anomalie Sublimity : chaque zone de salle change de bus
+func apply_acoustic_mode() -> void:
+	for ar in get_tree().get_nodes_in_group("bkr_pool_reverb"):
+		if ar is Area3D and is_instance_valid(ar):
+			(ar as Area3D).reverb_bus_name = BkrPoolGen.reverb_bus(str(ar.get_meta("pool_id", "R01")))
+	_pool_id = ""
 func _ensure_bus() -> void:
 	var idx := AudioServer.get_bus_index(BUS_NAME)
 	if idx == -1:
@@ -86,6 +135,9 @@ func _process(dt: float) -> void:
 
 	_step_occlusion_batch()
 	_step_360_events(dt)
+	if _hvac != null:
+		var tgt := float(_hvac.get_meta("target", -60.0)) if laws.archetype == "poolrooms" else -80.0
+		_hvac.volume_db = move_toward(_hvac.volume_db, tgt, dt * 12.0)
 
 # Mesure par 6 rayons la taille reelle de la piece autour du joueur pour adapter la reverb !
 func _probe_room_geometry() -> void:
@@ -113,22 +165,48 @@ func _probe_room_geometry() -> void:
 	var hu := space.intersect_ray(qu)
 	_ceil_h = 30.0 if hu.is_empty() else (hu["position"] as Vector3).y
 	if laws.archetype == "poolrooms":
-		var cell := Vector2i(int(floor(origin.x / 24.0)), int(floor(origin.z / 24.0)))
-		var hm := absf(sin(float(cell.x) * 12.9898 + float(cell.y) * 78.233) * 43758.5453)
-		hm -= floor(hm)
-		if hm < 0.08:
-			_pool_mode = "mute"
-		elif _ceil_h < 2.7:
-			_pool_mode = "tunnel"
-		elif _ceil_h > 7.0 or avg_d > 14.0:
-			_pool_mode = "atrium"
-		else:
-			_pool_mode = "medium"
-		var bi := AudioServer.get_bus_index(BUS_NAME)
-		if bi >= 0 and AudioServer.get_bus_effect_count(bi) > 1:
-			AudioServer.set_bus_effect_enabled(bi, 1, _pool_mode == "mute")
-			AudioServer.set_bus_volume_db(bi, lerpf(AudioServer.get_bus_volume_db(bi), -5.0 if _pool_mode == "mute" else 0.0, 0.3))
+		_probe_pool_room(space, origin)
 	_update_reverb_preset(_measured_openness, 0.18)
+
+# archetype de la salle ou se trouve l'auditeur (Area3D de ChunkView, couche 20)
+func _probe_pool_room(space: PhysicsDirectSpaceState3D, origin: Vector3) -> void:
+	var pq := PhysicsPointQueryParameters3D.new()
+	pq.position = origin
+	pq.collide_with_areas = true
+	pq.collide_with_bodies = false
+	pq.collision_mask = 1 << 19
+	var res := space.intersect_point(pq, 4)
+	var id := _pool_id
+	for r in res:
+		var co: Object = r.get("collider")
+		if co != null and co.has_meta("pool_id"):
+			id = str(co.get_meta("pool_id"))
+			break
+	if id == "" or id == _pool_id:
+		return
+	_pool_id = id
+	_pool_mode = BkrPoolGen.reverb_bus(id)
+	if _pool_rev.is_empty():
+		_pool_rev = BkrPoolGen.data().get("reverb_buses", {})
+	var bi := AudioServer.get_bus_index(BUS_NAME)
+	if bi >= 0 and AudioServer.get_bus_effect_count(bi) > 1:
+		var anom := _pool_mode == "Reverb_Sublimity_Anomalous"
+		AudioServer.set_bus_effect_enabled(bi, 1, anom)
+		if anom and _lowpass != null:
+			_lowpass.cutoff_hz = 2200.0
+	# ventilation : annexes seches et locaux techniques seulement (rapport 2, famille 5 et 6)
+	var hum := BkrPoolGen.fam(id) in [5, 6]
+	if hum and _hvac == null:
+		var st := BkrAudioSynth.load_wav("real/pool_hvac_sadiquecat.wav", true)
+		if st != null:
+			_hvac = AudioStreamPlayer.new()
+			_hvac.bus = BUS_NAME
+			_hvac.stream = st
+			_hvac.volume_db = -60.0
+			add_child(_hvac)
+			_hvac.play()
+	if _hvac != null:
+		_hvac.set_meta("target", -24.0 if hum else -60.0)
 
 func _update_reverb_preset(openness: float, weight: float) -> void:
 	if _reverb == null or laws == null:
@@ -142,19 +220,15 @@ func _update_reverb_preset(openness: float, weight: float) -> void:
 			target_damp = 0.12
 			target_wet = 0.38
 			# Poolrooms : trois bus physiques + poche etouffee canonique (RT60 percus 2,5-9 s)
-			match _pool_mode:
-				"tunnel":
-					target_size = 0.48; target_damp = 0.24; target_wet = 0.44
-					_reverb.predelay_msec = 22.0
-				"medium":
-					target_size = 0.74; target_damp = 0.18; target_wet = 0.52
-					_reverb.predelay_msec = 45.0
-				"atrium":
-					target_size = 0.94; target_damp = 0.12; target_wet = 0.65
-					_reverb.predelay_msec = 85.0
-				"mute":
-					target_size = 0.2; target_damp = 0.9; target_wet = 0.08
-					_reverb.predelay_msec = 5.0
+			# reglages du bus de l'archetype courant (rapport 2, 3.4)
+			if _pool_mode != "":
+				if _pool_rev.is_empty():
+					_pool_rev = BkrPoolGen.data().get("reverb_buses", {})
+				var cfg: Dictionary = _pool_rev.get(_pool_mode, {})
+				target_size = float(cfg.get("room_size", 0.8))
+				target_damp = float(cfg.get("damping", 0.15))
+				target_wet = float(cfg.get("wet", 0.30 + 0.30 * target_size))
+				_reverb.predelay_msec = clampf(float(cfg.get("rt60", 4.0)) * 7.0, 5.0, 100.0)
 		"warehouse":
 			target_size = 0.76 + openness * 0.20
 			target_damp = 0.30
@@ -288,19 +362,26 @@ func _step_pool_swell(dt: float) -> void:
 func play_3d_oneshot(stream: AudioStream, world_pos: Vector3, vol_db: float = -8.0, pitch: float = 1.0, max_d: float = 28.0) -> void:
 	if stream == null:
 		return
-	var ap := AudioStreamPlayer3D.new()
+	# voix recyclee (la plus ancienne) : aucun noeud cree ni libere par son ponctuel
+	var ap: AudioStreamPlayer3D = null
+	if not _voices.is_empty():
+		ap = _voices[_voice_i]
+		_voice_i = (_voice_i + 1) % _voices.size()
+	else:
+		ap = AudioStreamPlayer3D.new()
+		ap.bus = BUS_NAME
+		ap.unit_size = 3.0
+		ap.panning_strength = 1.35
+		add_child(ap)
+		ap.finished.connect(ap.queue_free)
 	ap.stream = stream
-	ap.bus = BUS_NAME
-	ap.position = world_pos
+	ap.global_position = world_pos
 	ap.volume_db = vol_db
 	ap.pitch_scale = pitch
-	ap.unit_size = 3.0
 	ap.max_distance = max_d
-	ap.panning_strength = 1.35
 	ap.attenuation_filter_cutoff_hz = 2400.0
-	add_child(ap)
+	ap.attenuation_filter_db = -24.0
 	ap.play()
-	ap.finished.connect(ap.queue_free)
 
 static func configure_3d_loop(ap: AudioStreamPlayer3D, stream: AudioStream, pos: Vector3, db: float, max_d: float = 16.0) -> void:
 	ap.stream = stream

@@ -28,6 +28,10 @@ var pool_dark: Material
 var pool_blue: Material
 var pool_band: Material
 var skylight: StandardMaterial3D
+var _pool_kinds: Dictionary = {}
+var _pool_seed: float = 0.0
+var _pool_H: float = 3.0
+var _pool_wl: float = 0.0
 var floor_uv_scale: float = 0.52
 var wall_uv_scale: float = 0.42
 var ceil_uv_scale: float = 0.42
@@ -71,6 +75,20 @@ const REAL := {
 	"pool_dark": [4, 1.0 / 1.2, 12.0],        # ambientCG Tiles135A : carreaux de 10 cm bleu nuit
 	"pool_blue": [4, 1.0 / 0.6, 12.0],        # ambientCG Tiles132A : mosaique de 5 cm
 	"pool_band": [4, 1.0 / 0.8, 16.0],        # Amini Allight small-tile : mosaique sombre de 5 cm
+	# rapport 2 (3.2), ambientCG et Poly Haven, CC0
+	"pool_black": [4, 1.0, 8.0],              # Tiles108 : carreaux noirs de 12,5 cm (Deep End, damier)
+	"pool_hex": [4, 1.0 / 0.6, 10.0],         # Tiles072 : hexagones noirs
+	"pool_green": [4, 1.0 / 0.6, 8.0],        # Tiles032 : metro vert 7,5 x 15 cm (lueur verte)
+	"pool_stained": [3, 1.0 / 1.2, 6.0],      # Tiles141 : carreaux beiges taches de 20 cm (37.9)
+	"pool_subway": [4, 1.0 / 1.25, 10.0],     # Tiles036 : carreaux blancs de vestiaire
+	"pool_mosaic": [4, 1.0 / 0.6, 12.0],      # Tiles020 : mosaique cyan de 5 cm (fonds, Red Pools teintees)
+	"pool_inox": [0, 1.0, 1.0],               # Metal032 : inox des echelles et mains courantes
+	"pool_grate": [0, 0.8, 1.0],              # Fence008B : tole de machinerie
+	"pool_concrete": [0, 0.9, 1.0],           # Concrete034 : beton clair des locaux techniques
+	"pool_wood_dark": [0, 0.8, 1.0],          # Wood051 : boiseries de l'hotel inonde
+	"pool_rust": [0, 0.7, 1.0],               # Poly Haven rusty_metal_sheet : machinerie corrodee
+	"pool_sauna": [0, 1.0 / 1.5, 1.0],        # Poly Haven wood_floor_worn : lambris du sauna
+	"pool_checker": [0, 1.0 / 2.0, 1.0],      # Poly Haven checkered_pavement_tiles
 }
 
 static func _make_surface_mat(set_name: String, tint: Color, nrm_scale: float, mode: int, wall_flag: bool, seed_val: float, wear_val: float, wet_val: float, ceil_h: float) -> Material:
@@ -224,12 +242,15 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 		"pool_tile":
 			# rapport Poolrooms (regles 3, 4, 12) : carreaux de 12,5 cm, blanc #EAECEB (jamais #FFFFFF),
 			# murs R 0,22, plages R 0,48, plafond R 0,30 ; aucune salissure (wear 0)
+			# rapport 2 (3.1) : blanc casse legerement froid #E6ECEF-#F2F6F7 (jamais 1,0, qui ecrete le
+			# bloom), ceramique R 0,08-0,18, joints mats (shader)
 			var wl := laws.water_height
-			var white := Color(0.918, 0.926, 0.922)
-			m.carpet = _pool_mat("pool_white", white, 0.48, wl, 1.0, false, p_seed, H)
-			m.wallpaper = _pool_mat("pool_white", white, 0.22, wl, 1.0, true, p_seed, H)
-			m.ceiling = _pool_mat("pool_white", Color(0.925, 0.933, 0.929), 0.30, wl, 1.0, false, p_seed, H)
-			m.baseboard = _pool_mat("pool_white", Color(0.94, 0.95, 0.945), 0.42, wl, 1.0, true, p_seed, H)
+			var white := Color(0.922, 0.941, 0.949)
+			m._pool_seed = p_seed; m._pool_H = H; m._pool_wl = wl
+			m.carpet = _pool_mat("pool_white", white, 0.18, wl, 1.0, false, p_seed, H)
+			m.wallpaper = _pool_mat("pool_white", white, 0.10, wl, 1.0, true, p_seed, H)
+			m.ceiling = _pool_mat("pool_white", Color(0.93, 0.945, 0.952), 0.16, wl, 1.0, false, p_seed, H)
+			m.baseboard = _pool_mat("pool_white", Color(0.94, 0.955, 0.96), 0.12, wl, 1.0, true, p_seed, H)
 			m.pool_dark = _pool_mat("pool_dark", Color(1, 1, 1), 0.14, wl, 0.6, true, p_seed, H)
 			m.pool_blue = _pool_mat("pool_blue", Color(0.85, 0.95, 1.0), 0.16, wl, 1.0, true, p_seed, H)
 			m.pool_band = _pool_mat("pool_band", Color(1, 1, 1), 0.16, wl, 0.8, true, p_seed, H)
@@ -299,6 +320,59 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 	m.panel_dead = _panel_dead_mat()
 	m.damp = _damp_decal_mat()
 	return m
+
+# matieres des archetypes du rapport 2 (biomes, annexes, galerie) pour les blocs et les bassins
+func pool_kind(kind: String) -> Material:
+	if _pool_kinds.has(kind):
+		return _pool_kinds[kind]
+	var wl := _pool_wl; var sd := _pool_seed; var H := _pool_H
+	var mt: Material = null
+	match kind:
+		"pool_black", "black", "chess_b": mt = _pool_mat("pool_black", Color(1, 1, 1), 0.10, wl, 0.6, true, sd, H)
+		"pool_hex": mt = _pool_mat("pool_hex", Color(1, 1, 1), 0.14, wl, 0.6, true, sd, H)
+		"pool_green", "green": mt = _pool_mat("pool_green", Color(1, 1, 1), 0.10, wl, 0.7, true, sd, H)
+		"pool_stained", "stained": mt = _pool_mat("pool_stained", Color(0.95, 0.92, 0.85), 0.32, wl, 0.4, true, sd, H)
+		"pool_subway": mt = _pool_mat("pool_subway", Color(0.97, 0.98, 0.99), 0.12, wl, 0.8, true, sd, H)
+		"mosaic": mt = _pool_mat("pool_mosaic", Color(1, 1, 1), 0.14, wl, 1.0, true, sd, H)
+		"pool_red", "red": mt = _pool_mat("pool_mosaic", Color(1.0, 0.22, 0.18), 0.14, wl, 0.6, true, sd, H)
+		"chess_w": mt = _pool_mat("pool_white", Color(0.95, 0.96, 0.965), 0.10, wl, 0.8, false, sd, H)
+		"inox": mt = _make_surface_mat("pool_inox", Color(0.86, 0.88, 0.9), 0.6, 0, true, sd, 0.0, 0.0, H)
+		"concrete": mt = _make_surface_mat("pool_concrete", Color(0.82, 0.83, 0.84), 1.0, 0, true, sd, 0.25, 0.3, H)
+		"rust", "valve": mt = _make_surface_mat("pool_rust", Color(1, 1, 1), 1.0, 0, true, sd, 0.3, 0.2, H)
+		"tank": mt = _plain_pbr(Color(0.16, 0.36, 0.58), 0.45, 0.35)
+		"pipe": mt = _make_surface_mat("pool_inox", Color(0.7, 0.72, 0.75), 0.6, 0, true, sd, 0.0, 0.0, H)
+		"sauna": mt = _make_surface_mat("pool_sauna", Color(1.0, 0.92, 0.82), 1.0, 0, true, sd, 0.1, 0.0, H)
+		"wood_dark": mt = _make_surface_mat("pool_wood_dark", Color(1, 1, 1), 1.0, 0, true, sd, 0.15, 0.0, H)
+		"hotel_wall": mt = _make_surface_mat("wallpaper_yellow", Color(0.78, 0.55, 0.45), 1.0, 2, true, sd, 0.35, 0.4, H)
+		"red_paint": mt = _plain_pbr(Color(0.42, 0.03, 0.03), 0.55, 0.0)
+		"locker": mt = _plain_pbr(Color(0.20, 0.42, 0.62), 0.38, 0.55)
+		"statue": mt = _plain_pbr(Color(0.93, 0.93, 0.91), 0.35, 0.0)
+		"duck": mt = _plain_pbr(Color(1.0, 0.82, 0.08), 0.3, 0.0)
+		"glass":
+			var gm := StandardMaterial3D.new()
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.albedo_color = Color(0.85, 0.95, 1.0, 0.16)
+			gm.roughness = 0.03
+			gm.metallic_specular = 0.9
+			mt = gm
+		"porthole", "emit_blue":
+			var pm := StandardMaterial3D.new()
+			pm.albedo_color = Color(0.25, 0.65, 1.0)
+			pm.emission_enabled = true
+			pm.emission = Color(0.25, 0.65, 1.0)
+			pm.emission_energy_multiplier = 2.2
+			mt = pm
+		"emit_red":
+			var rm := StandardMaterial3D.new()
+			rm.albedo_color = Color(1.0, 0.08, 0.05)
+			rm.emission_enabled = true
+			rm.emission = Color(1.0, 0.08, 0.05)
+			rm.emission_energy_multiplier = 3.0
+			mt = rm
+		_:
+			mt = wallpaper
+	_pool_kinds[kind] = mt
+	return mt
 
 # carrelage de piscine clinique (mode 4 du shader) : rugosite cible, ligne d'eau, caustiques
 static func _pool_mat(set_name: String, tint: Color, rough: float, water_y: float, caust: float, wall: bool, seed_val: float, H: float) -> Material:

@@ -29,6 +29,24 @@ const SECTOR := 4          # secteur macro de 4 x 4 salles (96 m)
 static var profile: String = "etendu"          # "puriste" | "etendu"
 static var acoustic_mode: String = "realisme"  # "realisme" | "sublimity"
 
+const SETTINGS_PATH := "user://reglages_poolrooms.cfg"
+
+# reglages persistants, dans un fichier a part (jamais dans la sauvegarde de partie)
+static func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS_PATH) != OK:
+		return
+	var p := str(cf.get_value("poolrooms", "profil", profile))
+	if p in ["puriste", "etendu"]: profile = p
+	var a := str(cf.get_value("poolrooms", "acoustique", acoustic_mode))
+	if a in ["realisme", "sublimity"]: acoustic_mode = a
+
+static func save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("poolrooms", "profil", profile)
+	cf.set_value("poolrooms", "acoustique", acoustic_mode)
+	cf.save(SETTINGS_PATH)
+
 static var _data: Dictionary = {}
 static var _ids: Array = []
 

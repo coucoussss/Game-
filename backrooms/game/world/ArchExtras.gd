@@ -313,6 +313,62 @@ static func _build_swim_ring(chunk: ChunkView, pos: Vector3, yaw: float) -> void
 	mi.rotation = Vector3(0.06, yaw, 0.04)
 	chunk.add_child(mi)
 
+static var _statue_mat: StandardMaterial3D = null
+static var _duck_mat: StandardMaterial3D = null
+static var _beak_mat: StandardMaterial3D = null
+
+# statue blanche de galerie (POOLS ch. 2/5) : socle, corps et tete en marbre lisse
+static func _build_statue(chunk: ChunkView, pos: Vector3, yaw: float) -> void:
+	if _statue_mat == null:
+		_statue_mat = StandardMaterial3D.new()
+		_statue_mat.albedo_color = Color(0.93, 0.93, 0.91)
+		_statue_mat.roughness = 0.32
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	chunk.add_child(root)
+	var parts := [[BoxMesh.new(), Vector3(0.9, 0.9, 0.9), Vector3(0, 0.45, 0)],
+		[CapsuleMesh.new(), Vector3(0.32, 1.25, 0), Vector3(0, 1.55, 0)],
+		[SphereMesh.new(), Vector3(0.2, 0.4, 0), Vector3(0, 2.38, 0)]]
+	for pp in parts:
+		var mi := MeshInstance3D.new()
+		var mesh: PrimitiveMesh = pp[0]
+		var sz: Vector3 = pp[1]
+		if mesh is BoxMesh: (mesh as BoxMesh).size = sz
+		elif mesh is CapsuleMesh:
+			(mesh as CapsuleMesh).radius = sz.x; (mesh as CapsuleMesh).height = sz.y
+		elif mesh is SphereMesh:
+			(mesh as SphereMesh).radius = sz.x; (mesh as SphereMesh).height = sz.y
+		mi.mesh = mesh
+		mi.material_override = _statue_mat
+		mi.position = pp[2]
+		root.add_child(mi)
+	chunk._add_col(Vector3(0.9, 2.6, 0.9), pos + Vector3(0, 1.3, 0))
+
+# canard en caoutchouc geant (Dreamcore, POOLS) : corps, tete, bec orange
+static func _build_duck(chunk: ChunkView, pos: Vector3, yaw: float, s: float) -> void:
+	if _duck_mat == null:
+		_duck_mat = StandardMaterial3D.new(); _duck_mat.albedo_color = Color(1.0, 0.82, 0.08); _duck_mat.roughness = 0.28
+		_beak_mat = StandardMaterial3D.new(); _beak_mat.albedo_color = Color(1.0, 0.45, 0.05); _beak_mat.roughness = 0.3
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	chunk.add_child(root)
+	var body := MeshInstance3D.new()
+	var bm := SphereMesh.new(); bm.radius = 0.5 * s; bm.height = 0.7 * s
+	body.mesh = bm; body.material_override = _duck_mat; body.position = Vector3(0, 0.3 * s, 0)
+	body.scale = Vector3(1.3, 1.0, 1.0)
+	root.add_child(body)
+	var head := MeshInstance3D.new()
+	var hm := SphereMesh.new(); hm.radius = 0.28 * s; hm.height = 0.56 * s
+	head.mesh = hm; head.material_override = _duck_mat; head.position = Vector3(0.35 * s, 0.78 * s, 0)
+	root.add_child(head)
+	var beak := MeshInstance3D.new()
+	var km := BoxMesh.new(); km.size = Vector3(0.22, 0.07, 0.2) * s
+	beak.mesh = km; beak.material_override = _beak_mat; beak.position = Vector3(0.62 * s, 0.74 * s, 0)
+	root.add_child(beak)
+	chunk._add_col(Vector3(1.3, 1.0, 1.0) * s, pos + Vector3(0, 0.5 * s, 0))
+
 # ballon de plage a six quartiers
 static func _build_beach_ball(chunk: ChunkView, pos: Vector3) -> void:
 	if _ball_mat == null:
@@ -440,6 +496,16 @@ static func build_furniture(
 			_build_beach_ball(chunk, pos + Vector3(0, 0.12, 0))
 		"pool_ladder":
 			_build_pool_ladder(chunk, st_metal, pos, yaw_q)
+		# rapport 2 : plots de depart (R20), plongeoir (R26), diorama surrealiste (R47)
+		"pool_start":
+			_spawn_sized(chunk, "assets/poolrooms/props/swim-starting-block.glb", pos, yaw_rad, 0.75, deform_tf)
+			chunk._add_col(Vector3(0.5, 0.75, 0.5), pos + Vector3(0, 0.37, 0))
+		"diving_board":
+			_spawn_sized(chunk, "assets/poolrooms/props/diving-board.glb", pos, yaw_rad, 3.2, deform_tf)
+		"statue":
+			_build_statue(chunk, pos, yaw_rad)
+		"duck":
+			_build_duck(chunk, pos, yaw_rad, 1.2)
 		"fire_extinguisher":
 			var ok_ext := _spawn_gltf(
 				chunk, "assets/furniture/korean_fire_extinguisher_01/korean_fire_extinguisher_01_1k.gltf",

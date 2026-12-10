@@ -163,6 +163,9 @@ func _ready() -> void:
 		if FileAccess.file_exists(store.path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(store.path))
 	store.load_or_new(UNIVERSE_SEED)
+	# captures et playtests gardent les reglages par defaut (resultats reproductibles)
+	if store.path.find("essai_") < 0 and _sim_run_s <= 0.0:
+		BkrPoolGen.load_settings()
 	if _sim_run_s > 0.0 and _sim_start_min >= 0.0:
 		store.player["minutes"] = _sim_start_min
 	graph = WorldGraph.new()
@@ -181,6 +184,10 @@ func _ready() -> void:
 		_run_shot()
 
 func _build_level(level_id: String, use_saved_pos: bool) -> void:
+	_bg_wait()
+	_bg_key = ""
+	_bg_out = {}
+	_wet_grids = {}
 	cur_level = level_id
 	_stair_loops = 0
 	laws = Laws.for_level(level_id)
@@ -224,6 +231,17 @@ func set_vhs_mode(on: bool) -> void:
 	vhs_mode = on
 	if _post_mat != null:
 		_post_mat.set_shader_parameter("vhs_mode", 1.0 if vhs_mode else 0.0)
+	# rapport 2 (3.6) : bavement de chrominance et bruit de tete dans le tampon HDR (CompositorEffect)
+	if world_env != null:
+		if _vhs_fx == null and on:
+			_vhs_fx = BkrVhsCompositor.new()
+			var comp := Compositor.new()
+			comp.compositor_effects = [_vhs_fx]
+			world_env.compositor = comp
+		if _vhs_fx != null:
+			_vhs_fx.enabled = on
+
+var _vhs_fx: BkrVhsCompositor
 
 func _play_fx_2d(fname: String, db: float = -5.5, pitch: float = 1.0) -> void:
 	if _fx_audio == null or shot_mode:
@@ -339,6 +357,9 @@ func _apply_atmosphere(l: Laws) -> void:
 	env.volumetric_fog_density = clampf(l.fog_density * 0.85, 0.008, 0.045)
 	env.tonemap_exposure = 1.0
 	env.volumetric_fog_anisotropy = 0.2
+	env.ssr_max_steps = 32
+	env.ssr_depth_tolerance = 0.3
+	env.ssr_fade_in = 0.15
 	# un ciel de ville pose par un niveau precedent ne doit pas rester sur les autres
 	if l.palette != "urban" and _urban_sky != null and env.sky == _urban_sky:
 		env.background_mode = Environment.BG_COLOR
@@ -410,8 +431,14 @@ func _apply_atmosphere(l: Laws) -> void:
 			# (rebonds 0,80 sur la ceramique) ; brume humide tres legere #DCEAEF, anisotropie 0,65
 			env.background_color = Color(0.02, 0.025, 0.03, 1)
 			env.ambient_light_color = Color(0.80, 0.86, 0.90, 1)
-			env.ambient_light_energy = 0.05
-			env.tonemap_exposure = 0.82
+			# 0,05 laissait les murs d'un atrium eclaire presque noirs a cote de piliers satures :
+			# un fond diffus faible rend aux carreaux leur blanc, les recoins restent sombres
+			env.ambient_light_energy = 0.13
+			env.tonemap_exposure = 0.9
+			# carreaux emailles tres lisses : plus de pas SSR, sinon stries obliques sur les murs
+			env.ssr_max_steps = 64
+			env.ssr_depth_tolerance = 0.12
+			env.ssr_fade_in = 0.08
 			env.fog_density = l.fog_density * 0.12
 			env.fog_light_color = Color(0.45, 0.50, 0.53, 1)
 			env.volumetric_fog_density = 0.005
@@ -453,6 +480,16 @@ func _apply_atmosphere(l: Laws) -> void:
 	if env.sdfgi_enabled:
 		env.ambient_light_energy *= 0.72
 		env.ssao_intensity = 1.6
+		# Poolrooms (rapport 2, 3.2) : anti-fuite de lumiere a travers les murs de carrelage
+		# (occlusion SDFGI, cascades verticales a 50 %, rejet des normales du SSIL)
+		if l.archetype == "poolrooms":
+			env.sdfgi_use_occlusion = true
+			env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_50_PERCENT
+			env.sdfgi_min_cell_size = 0.12
+			env.ssil_normal_rejection = 1.0
+		else:
+			env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
+			env.sdfgi_min_cell_size = 0.15
 
 func _unhandled_input(event: InputEvent) -> void:
 	if shot_mode:
@@ -489,6 +526,8 @@ func _notify(msg: String, dur: float = 2.6) -> void:
 	_flash_t = dur
 
 func _process(dt: float) -> void:
+	if _vhs_fx != null:
+		_vhs_fx.time_s += dt
 	if shot_mode: return
 	_step_crt_transition(dt)
 	if _sim_run_s > 0.0:
@@ -524,6 +563,7 @@ func _process(dt: float) -> void:
 		_step_light_lod()
 	_update_player_damp()
 	_update_player_slide(dt)
+	_update_pool_motion(dt)
 	_update_nearest_interactable()
 	_step_phenomena(dt)
 	_step_entities(dt)
@@ -595,6 +635,33 @@ func _update_player_slide(dt: float) -> void:
 			var sdir: Vector3 = sz["dir"]
 			player.velocity = player.velocity.lerp(sdir * 7.8, clampf(6.5 * dt, 0.0, 1.0))
 			return
+
+# Poolrooms (rapport 2) : courant de la riviere lente (0,4-0,6 m/s) et echelles praticables
+func _update_pool_motion(dt: float) -> void:
+	var pc := _player_chunk()
+	var cv := loaded.get("%d,%d" % [pc.x, pc.y]) as ChunkView
+	if cv == null:
+		return
+	var lp := player.position - cv.position
+	if float(player.get("water_sub")) > 0.15:
+		for cz in cv.current_zones:
+			if Rect2(float(cz["x"]), float(cz["z"]), float(cz["w"]), float(cz["d"])).has_point(Vector2(lp.x, lp.z)):
+				var flow := Vector3(float(cz["vx"]), 0.0, float(cz["vz"]))
+				player.velocity += flow * 1.6 * dt
+				player.position += flow * dt * 0.55
+				break
+	var fwd := Input.is_action_pressed("move_forward") or Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_UP)
+	for cl in cv.climb_zones:
+		var d := Vector2(lp.x - float(cl["x"]), lp.z - float(cl["z"])).length()
+		if d < 0.75 and lp.y > float(cl["y0"]) - 1.4 and lp.y < float(cl["y1"]):
+			if fwd:
+				player.velocity.y = 2.3
+				if lp.y > float(cl["y1"]) - 1.0:
+					player.velocity.x = float(cl["nx"]) * 2.0
+					player.velocity.z = float(cl["nz"]) * 2.0
+			elif player.velocity.y < -0.5:
+				player.velocity.y = -0.5   # on reste agrippe a l'echelle
+			break
 
 func _step_phenomena(dt: float) -> void:
 	if laws == null:
@@ -1140,6 +1207,15 @@ func _check_portals() -> bool:
 		var c := Vector2(cv.position.x + float(pt["x"]), cv.position.z + float(pt["z"]))
 		if Vector2(player.position.x, player.position.z).distance_to(c) < float(pt["r"]) and player.position.y > float(pt["y"]):
 			var pk := str(pt["kind"])
+			if pk == "pool_spiral":
+				# colimacon sans fin des Poolrooms (rapport 2.4, redirection hors champ) : un tour plus
+				# bas, la cage est identique ; le joueur monte indefiniment
+				player.position.y -= float(pt.get("drop", 2.72))
+				return false
+			if pk == "exit":
+				audio_eng.play_3d_oneshot(BkrAudioSynth.load_wav("noclip_tear.wav", false), player.position, -4.0, 1.0, 20.0)
+				transition_to_level(_pick_exit(), "L'ASCENSEUR S'OUVRE SUR UN AUTRE NIVEAU.")
+				return true
 			if pk == "loop":
 				# escalier sans fin (L922 / L54, regle 12) : la cage se repete tous les 4 m ;
 				# floorIndex +1 a chaque traversee. La porte de sortie valide n'apparait qu'au
@@ -1309,6 +1385,48 @@ func _player_chunk() -> Vector2i:
 	var span: float = Level0Gen.CELLS * Level0Gen.CELL
 	return Vector2i(int(floor(player.position.x / span)), int(floor(player.position.z / span)))
 
+# Empreintes mouillees persistantes (rapport 2, 4.2) : grille de 0,5 m par chunk (96 x 96), deux
+# octets par case (orientation 1-16, hauteur x 20), compressee en RLE dans la sauvegarde.
+# Elles sechent en 30-50 minutes de jeu (3-5 min reelles) : au rechargement, seules les fraiches reviennent.
+const WET_N := 96
+const WET_LIFE_MIN := 50.0
+var _wet_grids: Dictionary = {}   # "cx,cy" -> PackedByteArray
+
+func note_wet_print(p: Vector3, yaw: float) -> void:
+	var span: float = Level0Gen.CELLS * Level0Gen.CELL
+	var cx := int(floor(p.x / span))
+	var cy := int(floor(p.z / span))
+	var k := "%d,%d" % [cx, cy]
+	if not _wet_grids.has(k):
+		var w := store.wet_for(cur_level, cx, cy)
+		var fresh := not w.is_empty() and _now_min() - float(w.get("at", -999.0)) < WET_LIFE_MIN
+		_wet_grids[k] = SaveStore.rle_decode(str(w.get("rle", "")) if fresh else "", WET_N * WET_N * 2)
+	var g: PackedByteArray = _wet_grids[k]
+	var ix := clampi(int((p.x - cx * span) / 0.5), 0, WET_N - 1)
+	var iz := clampi(int((p.z - cy * span) / 0.5), 0, WET_N - 1)
+	var i := (iz * WET_N + ix) * 2
+	g[i] = 1 + (int(round(fposmod(yaw, TAU) / TAU * 16.0)) % 16)
+	g[i + 1] = clampi(int(round(p.y * 20.0)), 0, 255)
+	_wet_grids[k] = g
+	store.set_wet(cur_level, cx, cy, _now_min(), g)
+
+func _restore_wet(cv: Node3D, cx: int, cy: int) -> void:
+	var w := store.wet_for(cur_level, cx, cy)
+	if w.is_empty() or player == null:
+		return
+	var age := _now_min() - float(w.get("at", 0.0))
+	if age >= WET_LIFE_MIN or age < 0.0:
+		return
+	var g := SaveStore.rle_decode(str(w.get("rle", "")), WET_N * WET_N * 2)
+	var life := (WET_LIFE_MIN - age) * 6.0
+	for iz in WET_N:
+		for ix in WET_N:
+			var i := (iz * WET_N + ix) * 2
+			if g[i] == 0:
+				continue
+			var pos := cv.position + Vector3(ix * 0.5 + 0.25, g[i + 1] / 20.0, iz * 0.5 + 0.25)
+			player.spawn_print_at(pos, float(g[i] - 1) / 16.0 * TAU, life * randf_range(0.8, 1.0))
+
 func _consumed_for(cx: int, cy: int) -> Dictionary:
 	var res := {}
 	for ch in store.changes_for(cur_level, cx, cy):
@@ -1333,10 +1451,21 @@ func _stream(build_all_now: bool = false) -> void:
 				if not loaded.has(key):
 					if not build_all_now and built_this_frame >= 1:
 						continue
+					var d: Dictionary = {}
+					if build_all_now or r <= 1 or shot_mode:
+						d = _bg_take(key)
+						if d.is_empty():
+							d = gen.generate(cx, cy)
+					else:
+						# anneaux lointains : plan calcule sur un thread de travail, construit ici ensuite
+						d = _bg_poll(key, cx, cy)
+						if d.is_empty():
+							continue
 					var cv := ChunkView.new()
 					cv.position = Vector3(cx * span, 0, cy * span)
 					add_child(cv)
-					cv.build(gen.generate(cx, cy), mats, laws, not shot_mode, _consumed_for(cx, cy))
+					cv.build(d, mats, laws, not shot_mode, _consumed_for(cx, cy))
+					_restore_wet(cv, cx, cy)
 					loaded[key] = cv
 					built_this_frame += 1
 	for key in loaded.keys():
@@ -1344,6 +1473,46 @@ func _stream(build_all_now: bool = false) -> void:
 			loaded[key].queue_free()
 			loaded.erase(key)
 	_refresh_nav()
+
+# Rapport 2 (4.1) : generation threadee. Un seul plan a la fois sur un WorkerThreadPool, avec son
+# propre generateur (memes graines, donc memes plans). Toute generation sur le thread principal attend
+# d'abord la fin de la tache : les caches statiques ne sont jamais ecrits par deux threads a la fois.
+var _bg_gen: Level0Gen
+var _bg_level := ""
+var _bg_task: int = -1
+var _bg_key := ""
+var _bg_out: Dictionary = {}
+
+func _bg_wait() -> void:
+	if _bg_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_bg_task)
+		_bg_task = -1
+
+# rend le plan si la tache en cours portait sur ce chunk (en l'attendant), sinon vide
+func _bg_take(key: String) -> Dictionary:
+	_bg_wait()
+	if _bg_key == key and not _bg_out.is_empty():
+		var d := _bg_out
+		_bg_out = {}
+		_bg_key = ""
+		return d
+	return {}
+
+func _bg_poll(key: String, cx: int, cy: int) -> Dictionary:
+	if _bg_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_bg_task):
+			return {}
+		_bg_wait()
+	if _bg_key == key and not _bg_out.is_empty():
+		return _bg_take(key)
+	if _bg_gen == null or _bg_level != cur_level:
+		_bg_gen = Level0Gen.new(store.universe_seed, cur_level)
+		_bg_level = cur_level
+	_bg_key = key
+	_bg_out = {}
+	var g := _bg_gen
+	_bg_task = WorkerThreadPool.add_task(func(): _bg_out = g.generate(cx, cy), false, "plan de chunk")
+	return {}
 
 # reconstruit la grille de navigation quand l'ensemble des chunks proches change
 func _refresh_nav() -> void:
@@ -1411,6 +1580,7 @@ func _run_shot() -> void:
 			for dx_s in range(-r_s, r_s + 1):
 				if found_topo: break
 				for dy_s in range(-r_s, r_s + 1):
+					_bg_wait()
 					var d_chk := gen.generate(dx_s, dy_s)
 					if str(d_chk.get("topo", "")) == _shot_topo:
 						var ox := float(dx_s) * 48.0
@@ -1458,7 +1628,7 @@ func _run_shot() -> void:
 			player._torch_pivot.position = cam.position
 			player._torch_pivot.rotation = cam.rotation
 	if _shot_vhs and _post_mat != null:
-		_post_mat.set_shader_parameter("vhs_mode", 1.0)
+		set_vhs_mode(true)
 	if _shot_crt and _trans_mat != null:
 		_trans_mat.set_shader_parameter("progress", 0.30)
 		_trans_mat.set_shader_parameter("intensity", 0.90)

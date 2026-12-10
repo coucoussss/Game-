@@ -479,21 +479,26 @@ func _update_underwater() -> void:
 	_uw_on = under
 	if _uw_player == null:
 		_uw_player = AudioStreamPlayer.new()
-		_uw_player.stream = BkrAudioSynth.load_wav("real/underwater_loop.wav", true)
-		_uw_player.volume_db = -6.0
+		# boucle sous-marine CC0 (DCSFX, Freesound 366159), repli sur l'ancienne boucle
+		var st := BkrAudioSynth.load_wav("real/pool_underwater_dcsfx.wav", true)
+		if st == null:
+			st = BkrAudioSynth.load_wav("real/underwater_loop.wav", true)
+		_uw_player.stream = st
+		_uw_player.volume_db = -4.0
 		add_child(_uw_player)
-	var bi := AudioServer.get_bus_index(BkrAudioEngine.BUS_NAME)
+	# rapport 2 (3.5) : passe-bas 350-500 Hz sur le Master tant que la tete est sous l'eau
+	var bi := 0
 	if under:
 		_uw_player.play()
-		if bi >= 0 and AudioServer.get_bus_effect_count(bi) >= 0:
-			var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 650.0
-			AudioServer.add_bus_effect(bi, lp)
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 420.0
+		lp.resonance = 0.6
+		AudioServer.add_bus_effect(bi, lp)
 	else:
 		_uw_player.stop()
-		if bi >= 0:
-			for k in range(AudioServer.get_bus_effect_count(bi) - 1, -1, -1):
-				if AudioServer.get_bus_effect(bi, k) is AudioEffectLowPassFilter:
-					AudioServer.remove_bus_effect(bi, k)
+		for k in range(AudioServer.get_bus_effect_count(bi) - 1, -1, -1):
+			if AudioServer.get_bus_effect(bi, k) is AudioEffectLowPassFilter:
+				AudioServer.remove_bus_effect(bi, k)
 
 func _play_step(heavy: bool) -> void:
 	if _step_player == null:
@@ -536,7 +541,7 @@ var _wet_steps: int = 0
 static var _print_tex: ImageTexture = null
 static var _print_orm: ImageTexture = null
 
-func _spawn_wet_print() -> void:
+func _ensure_print_tex() -> void:
 	if _print_tex == null:
 		# empreinte de pied nu : semelle ovale + talon, humidite qui assombrit a peine le carreau
 		var img := Image.create(32, 64, false, Image.FORMAT_RGBA8)
@@ -553,23 +558,35 @@ func _spawn_wet_print() -> void:
 				orm.set_pixel(x, y, Color(1.0, 0.08, 0.0))
 		_print_tex = ImageTexture.create_from_image(img)
 		_print_orm = ImageTexture.create_from_image(orm)
+
+func _spawn_wet_print() -> void:
+	var f := _feet_pos()
+	var fwd := Vector3(velocity.x, 0.0, velocity.z)
+	var yaw := atan2(fwd.x, fwd.z) if fwd.length() > 0.1 else rotation.y
+	var side := 0.09 if _step_idx % 2 == 0 else -0.09
+	var pos := f + Vector3(cos(yaw), 0.0, -sin(yaw)) * side + Vector3(0, 0.02, 0)
+	var life := randf_range(180.0, 300.0)
+	spawn_print_at(pos, yaw, life)
+	var host := get_parent()
+	if host != null and host.has_method("note_wet_print"):
+		host.note_wet_print(pos, yaw)
+
+# empreinte mouillee (aussi recreee par World depuis la sauvegarde RLE)
+func spawn_print_at(pos: Vector3, yaw: float, life: float) -> void:
+	_ensure_print_tex()
 	var dc := Decal.new()
 	dc.texture_albedo = _print_tex
 	dc.texture_orm = _print_orm
 	dc.size = Vector3(0.12, 0.3, 0.26)
 	dc.upper_fade = 0.2
 	dc.lower_fade = 0.2
-	var f := _feet_pos()
-	var fwd := Vector3(velocity.x, 0.0, velocity.z)
-	var yaw := atan2(fwd.x, fwd.z) if fwd.length() > 0.1 else rotation.y
-	var side := 0.09 if _step_idx % 2 == 0 else -0.09
-	dc.position = f + Vector3(cos(yaw), 0.0, -sin(yaw)) * side + Vector3(0, 0.02, 0)
+	dc.position = pos
 	dc.rotation.y = yaw
 	var host := get_parent()
 	if host == null:
 		return
 	host.add_child(dc)
-	get_tree().create_timer(randf_range(180.0, 300.0)).timeout.connect(dc.queue_free)
+	get_tree().create_timer(life).timeout.connect(dc.queue_free)
 
 # ---------------------------------------------------------------- eau : physique
 func _setup_water_fx() -> void:

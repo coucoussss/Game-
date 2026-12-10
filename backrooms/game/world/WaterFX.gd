@@ -115,8 +115,10 @@ func splash(pos: Vector3, strength: float) -> void:
 		pm.initial_velocity_max = 2.2 + 1.6 * s
 		_splash.restart()
 	if _snd_splash != null:
-		_snd_splash.stream = BkrAudioSynth.real("step_water_waist")
-		_snd_splash.pitch_scale = randf_range(0.66, 0.78)
+		# grosse gerbe : vrai enregistrement (Freesound 269003, lwdickens, CC BY 4.0), sinon pas dans l'eau
+		var big := BkrAudioSynth.load_wav("real/pool_splash_lwdickens.wav", false) if s > 0.7 else null
+		_snd_splash.stream = big if big != null else BkrAudioSynth.real("step_water_waist")
+		_snd_splash.pitch_scale = randf_range(0.92, 1.06) if big != null else randf_range(0.66, 0.78)
 		_snd_splash.volume_db = -9.0 + 7.0 * minf(s, 1.2)
 		_snd_splash.play()
 		_snd_drops.stream = BkrAudioSynth.real("step_water_ankle")

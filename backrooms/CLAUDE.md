@@ -26,6 +26,22 @@ tools/godot --headless --path game --script core/PlanMap.gd -- --level=0 --out=p
 - Aides : `_irregular_lines`, `_line_in_zone`, `_add`, hachages `h01`/`hr`.
 - `core/GrammarGen.gd` : plans propres à certains niveaux (hôtel, couloirs techniques…).
 
+## Poolrooms (L37), d'après les deux rapports Gemini
+
+- Les rapports sont dans `recherche/poolrooms_gemini.txt` et `poolrooms_gemini2.txt`. La synthèse
+  « point par point » est dans `recherche/poolrooms_gemini2.md`. Les assets se téléchargent avec
+  `./setup_poolrooms.sh`.
+- Données : `game/data/pool_archetypes.json` (48 archétypes R01–R48, connecteurs, exclusions, bus de réverbération).
+- Code :
+  - `core/PoolGen.gd` (`BkrPoolGen`) : choix des salles de 24 m, seuils typés, continuité hydraulique ;
+  - `core/PoolRooms.gd` : géométrie de chaque archétype ;
+  - `core/PoolValidator.gd` : graphe orienté, Tarjan, zéro piège.
+- Réglages joueur : profil Puriste / Étendu et acoustique Réalisme / Sublimity, dans
+  `user://reglages_poolrooms.cfg`. Les captures et les playtests les ignorent.
+- Test rapide : `BKR_TEST=_t_poolrooms_report` puis `BKR_TEST=_t_poolrooms_runtime`.
+- Rendu : un seul processus lavapipe à la fois. Quatre en parallèle saturent la mémoire et sont tués.
+  Compter environ 5 min par capture.
+
 ## Faits du wiki pour le L0
 
 - Salles à piliers « toujours en grille », colonnes parfaitement espacées, sur des kilomètres

@@ -13,6 +13,55 @@ var discovered: Dictionary = {}   # num -> true (niveaux visites)
 var ent_state: Dictionary = {}    # level -> { entityId -> {alert,last,px,pz,dead} }
 var level_seen: Dictionary = {}   # level -> minute de la derniere visite
 var inventory: Dictionary = {}    # type -> quantite (ce que le joueur porte, persiste)
+var wet: Dictionary = {}          # "level:cx:cy" -> {"at": minute, "rle": grille d'empreintes RLE}
+
+# Rapport 2 (4.2) : compression par plages d'une grille d'octets (presque toujours vide)
+# format texte "valeur*longueur,valeur*longueur,..." ; decode -> PackedByteArray de taille n
+static func rle_encode(b: PackedByteArray) -> String:
+	var out := PackedStringArray()
+	var i := 0
+	while i < b.size():
+		var v := b[i]
+		var j := i + 1
+		while j < b.size() and b[j] == v:
+			j += 1
+		out.append("%d*%d" % [v, j - i])
+		i = j
+	return ",".join(out)
+
+static func rle_decode(s: String, n: int) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(n)
+	var i := 0
+	if s == "":
+		return b
+	for run in s.split(","):
+		var kv := run.split("*")
+		if kv.size() != 2:
+			continue
+		var v := int(kv[0])
+		var c := int(kv[1])
+		for k in c:
+			if i >= n:
+				return b
+			b[i] = v
+			i += 1
+	return b
+
+func set_wet(level: String, cx: int, cy: int, at_min: float, grid: PackedByteArray) -> void:
+	var k := _key(level, cx, cy)
+	var any := false
+	for v in grid:
+		if v != 0:
+			any = true
+			break
+	if any:
+		wet[k] = {"at": at_min, "rle": rle_encode(grid)}
+	else:
+		wet.erase(k)
+
+func wet_for(level: String, cx: int, cy: int) -> Dictionary:
+	return wet.get(_key(level, cx, cy), {})
 
 # ce que le joueur porte le suit entre les sessions
 func add_to_inventory(type: String, n: int = 1) -> void:
@@ -77,7 +126,7 @@ func save() -> bool:
 		"version": 1, "universe_seed": universe_seed,
 		"player": player, "deltas": deltas, "discovered": discovered,
 		"ent_state": ent_state, "level_seen": level_seen,
-		"inventory": inventory,
+		"inventory": inventory, "wet": wet,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null: return false
@@ -102,4 +151,5 @@ func load_or_new(u_seed: int) -> void:
 		ent_state = d.get("ent_state", {})
 		level_seen = d.get("level_seen", {})
 		inventory = d.get("inventory", {})
+		wet = d.get("wet", {})
 	f.close()

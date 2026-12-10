@@ -424,6 +424,17 @@ func _build_settings_drawer() -> void:
 		if world != null and world.world_env != null and world.world_env.environment != null:
 			world.world_env.environment.volumetric_fog_enabled = on
 	)
+	# Poolrooms (rapport Gemini 2) : profil de generation et mode acoustique, sauvegardes a part
+	_add_toggle_row(vbox, "Poolrooms : profil Étendu (sinon Puriste, salles canon seules)", BkrPoolGen.profile == "etendu", func(on: bool):
+		BkrPoolGen.profile = "etendu" if on else "puriste"
+		BkrPoolGen.save_settings()
+	)
+	_add_toggle_row(vbox, "Poolrooms : acoustique Anomalie Sublimity (sinon Réalisme)", BkrPoolGen.acoustic_mode == "sublimity", func(on: bool):
+		BkrPoolGen.acoustic_mode = "sublimity" if on else "realisme"
+		BkrPoolGen.save_settings()
+		if world != null and world.audio_eng != null:
+			world.audio_eng.apply_acoustic_mode()
+	)
 	_add_toggle_row(vbox, "Synchronisation Verticale (VSync)", true, func(on: bool):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
 	)

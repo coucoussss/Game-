@@ -1,0 +1,801 @@
+Architecture des Poolrooms et conception d'un générateur procédural exhaustif sous Godot 4
+Concevoir un générateur procédural crédible des Poolrooms sous Godot 4 exige de réconcilier deux logiques en apparence contradictoires : la rigueur constructive des piscines couvertes réelles (gabarits FINA et EN 15288, hydraulique DIN 19643, éclairage EN 12193, acoustique réverbérante) et la grammaire liminale, défonctionnalisée et parfois non-euclidienne popularisée depuis 2020 par Jared Pike, le Niveau 37 des wikis Backrooms et les œuvres interactives majeures (POOLS, Dreamcore, Escape the Backrooms, Inside the Backrooms, Anemoiapolis). Ce rapport établit un cahier des charges complet couvrant : (1) une taxonomie d'ingénierie de 48 archétypes de pièces répartis en 8 familles avec deux profils de pondération (Puriste contre Étendu), (2) l'architecture algorithmique détaillée pour Godot 4.3+ (connecteurs hydrauliques typés, matrice d'exclusion, validation anti-softlock par graphe orienté, streaming asynchrone, portails non-euclidiens et arbitrage SDFGI/VoxelGI), et (3) un répertoire vérifié à fin 2026 des textures PBR CC0, kits 3D, shaders optiques (Beer-Lambert, fenêtre de Snell, triplanaire, VHS ⁠CompositorEffect⁠) et pipelines audio spatialisés.
+Deux constats techniques majeurs conditionnent l'ensemble de cette conception. Premièrement, aucun pack de textures « officielles » des Poolrooms n'existe dans le domaine public : les rendus fondateurs de Jared Pike reposent sur des scènes privées dans Blender et LuxCoreRender, les visuels du wiki Wikidot sont des rendus photographiques sous licence CC BY-SA 4.0, et le jeu POOLS exploite des assets propriétaires sous Unity. L'esthétique canonique doit donc être reconstruite à partir de matériaux PBR CC0 vérifiés (ambientCG, Poly Haven, dépôt GitHub ⁠amini-allight/poolrooms-textures⁠) couplés à un shader triplanaire et à un modèle optique rigoureux de l'eau. Deuxièmement, sur le plan de l'ingénierie Godot 4, deux contraintes critiques doivent être anticipées dès le prototypage : le light leaking du ⁠SDFGI⁠ à travers les cloisons et dalles fines et l'archivage en lecture seule, le 7 octobre 2026, de l'extension communautaire ⁠godot-steam-audio⁠, qui oriente un projet commercial soit vers un pipeline natif par zones ⁠Area3D⁠ et raycasts, soit vers une intégration C# couplant FMOD Studio et Steam Audio. [1][2][3][4][5][6][7][8][9][10][11]
+1. Genèse culturelle, normes de natatoriums réels et taxonomie des 48 archétypes
+1.1 Matrice des canons : de Jared Pike aux adaptations vidéoludiques (2020–2026)
+L'esthétique des Poolrooms prend racine fin 2020 lorsque le graphiste new-yorkais Jared Pike, diplômé de la Northeastern University en 2016, lance la série Dream Pools sur Instagram afin de perfectionner sa pratique de Blender. Alors que sa première image passe inaperçue, la seconde — directement inspirée par un bassin couvert réel conçu en 2015 en Italie par le cabinet Act_Romegialli, La Piscina del Roccolo — devient virale. Pike y fusionne l'esthétique des espaces liminaux, la palette vaporwave et sa propre submécanophobie, nourrie par l'inquiétude que suscitent les grilles immergées dissimulant la machinerie des bassins à vagues. D'autres références architecturales réelles alimentent l'imaginaire communautaire, notamment les Holidomes couverts des hôtels Holiday Inn des années 1970–1980, les thermes de Vals (7132 Therme) et La Muralla Roja de Ricardo Bofill. [1][2][3][4][5][6][7][8][9][10][11]
+À partir de 2022, l'écosystème se ramifie en plusieurs canons distincts que le générateur procédural doit paramétrer explicitement plutôt que mélanger indistinctement. Le 3 mars 2022, Jared Pike publie The Pool Rooms (Found Footage) sur YouTube en hommage à Kane Parsons (Kane Pixels), lequel intègre à son tour une section aquatique inspirée de ses propres rêves dans Found Footage #2 (22 août 2022, marquée par une lueur verte et une zone multi-niveaux à murs courbes) puis dans son long-métrage Backrooms de 2026. Un long-métrage distinct intitulé The Poolrooms, sans affiliation avec Jared Pike, est par ailleurs annoncé en salles pour le 25 décembre 2026. Côté wikis, l'article Level 37 — « Sublimity » est publié sur Wikidot par ⁠egglord⁠ le 4 août 2022 (dernière révision le 24 novembre 2026), en remplacement d'un ancien Level 37 supprimé (Welcome to the Jungle). Une vigilance terminologique s'impose lors de la documentation : sur Wikidot, le Level 370 (« The Pool Rooms ») désigne un niveau de salles de billard et non un complexe de piscines. [1][2][3][4][5][6][7][8][9][10][11]
+Source / Canon
+Classification & Entités
+Signature architecturale et chromatique
+Eau & Risques environnementaux
+Acoustique & Philosophie
+Jared Pike (Dream Pools, 2020–2026)
+Aucune entité (Pike désapprouve l'ajout de monstres)
+Carrelage blanc immaculé, proportions surréalistes, coins volontairement plongés dans le noir, sources lumineuses ambiguës, grilles immergées
+Eau cristalline bleu-vert, réfractions et caustiques physiques (LuxCoreRender)
+Isolement contemplatif, submécanophobie et étrangeté photographique
+Wikidot — Level 37 (« Sublimity »)
+Classe 0 : Sûr, Non sécurisé, Dépourvu d'entités
+Carreaux de céramique blancs quasi indestructibles, piliers excessifs, bassins sans rebords, tunnels noirs fermés
+Eau tiède bleu-vert à ondulation perpétuelle, sulfate de magnésium (sel d'Epsom) relaxant ; risque de noyade en fosse profonde
+Acoustique anormale : voix étouffées, absence de réverbération normale, coupures brusques, bruit d'eau fluctuant
+Fandom — Level 37 & Sous-niveaux (37.1 à 37.99)
+Classe 1 (37) à Classe 5 (37.6, 37.99) ; bactéries (Legionella, E. coli) sur la fiche EN, Peste Hydrolitis sur les versions FR/ES et sous-niveaux 37.1/37.9
+Spectres variés : carreaux sombres/bleus (37.1 Deep End), vide blanc ensoleillé (37.2 Sunlit Pools), lueur violette (37.3), hammams (37.5), tours hélicoïdales (37.6), carreaux délavés (37.73), algues (37.9), damier mouvant (37.99)
+Eau contaminée (Hydrolitis), psychoactive (Aeternol), brûlante en grottes souterraines (37.73) ou chimiquement toxique (37.9)
+Glissement progressif d'un calme thérapeutique vers une hostilité environnementale ou psychologique
+POOLS (Tensori, 2024–2026 ; Ch. 0 à 6)
+Aucun ennemi, aucun jumpscare, pas de scénario
+« Galerie d'art » sur 7 chapitres : salles circulaires, toboggans verts/jaunes, saunas bois, brique sombre, statues/gravité, blocs zébrés, damier, sol en verre, hôtel et Crimson Pools (Ch. 0)
+Profondeurs variées, nage, chutes mortelles dans des fosses (rembobinage VHS), flaques de pas servant de fil d'Ariane
+Zéro musique ; réalisme sonore poussé (pieds nus, échos longs, eau, conduits d'air)
+Dreamcore (Dreampools, Montraluz, 2025)
+Exploration sans combat ; balle Fren et statue Cognupo
+Méga-labyrinthe non linéaire, rampes, échelles en lévitation, éléments enfantins, 8+ accès vers un sous-sol noir absolu et Red Pools en mosaïque rouge
+Eau calme réfléchissante ; lampe torche requise en sous-sol et ascenseurs audibles à travers les murs
+Rendu body-cam VHS, nappes ambiantes discrètes et réverbération monumentale
+Escape the Backrooms & Inside the Backrooms
+Escape : Hydrolitis en salles sombres, Clumps en 37.2 ; Inside : zéro entité
+Escape : Middle Room, Wavy Room, Sewer-Dungeon, salle circulaire à poteau, salles à vannes/barque et champignons (-33.5) ; Inside : salles à bouées, nénuphars, toilettes et 3 toboggans
+Eau infectée mortelle, zones d'eau brûlante, niveaux d'eau dynamiques pilotés par vannes ou énigmes
+Tension orientée gameplay coopératif, survie et résolution de séquences
+Matt Studios & Anemoiapolis
+Sans monstre direct (tension spatiale)
+Matt Studios (The Mall, Don't Get Lost, Murky Waters, New Depths, Clear Skies) : photoréalisme, galeries inondées, eaux troubles ; Anemoiapolis : Lazy River infinie, petits carreaux bleus et blancs
+Eaux claires à troubles, courant unidirectionnel de rivière lente
+Esthétique VHS found footage et vallée de l'étrange architecturale américaine
+
+1.2 Gabarits normatifs des natatoriums réels : ancrer l'étrange dans le crédible
+Un générateur procédural qui néglige les cotes réelles produit des décors abstraits ressemblant à des primitives 3D plutôt qu'à des souvenirs déformés d'espaces vécus. La force psychologique des Poolrooms tient à l'application fidèle des standards constructifs des piscines couvertes — matériaux, margelles, hauteurs de marches, pentes de radier, formats de carrelage — tout en brisant la logique fonctionnelle globale par la suppression des issues, la répétition labyrinthique ou l'immersion d'escaliers. Le tableau ci-dessous rassemble les valeurs normatives vérifiées (FINA, EN 15288, DIN 19643, EN 12193, ASHRAE et réglementation française) à injecter comme constantes géométriques dans les prefabs Godot 4. [1][2][3][4][5][6][7][8][9][10][11][12][13]
+Paramètre constructif
+Valeurs normatives réelles
+Norme / Source
+Application au générateur Poolrooms
+Bassins sportifs & apprentissage
+Olympique : 50,02–50,03 × 25 m (couloirs 2,5 m), prof. ≥ 2,0 m (3,0 m rec.) ; 25 m : prof. ≥ 1,35 m sous plots (1–6 m du mur), ≥ 1,0 m ailleurs ; Apprentissage : 10–20 × 7 m, prof. 0,60–1,10 m
+FINA FR 2.1–2.2, Infrasports, Sport England
+Calibre les salles R07, R14 et R20 ; conserver la largeur modulaire de 2,5 m (ou 2,0 m) pour l'alignement des piliers et lignes de fond.
+Pataugeoire, réception toboggan & plongeon
+Pataugeoire : ≤ 0,40 m (0,20 m en bordure ; PHTA ≤ 457 mm) ; Réception toboggan : 0,90–1,20 m ; Plongeon FINA : ≥ 18,29 × 22,89 m, plateformes 5 m (prof. ≥ 3,7 m), 7,5 m (≥ 4,1 m), 10 m (3×6 m, prof. ≥ 4,5 m, tirant d'air 4,0 m au-dessus -> plafond ~14–15 m)
+FINA FR 5, Recommended Standards, Infrasports, PHTA
+Définit les archétypes R11, R25 et R26 ; le tirant d'air réglementaire de 5,0 m au-dessus des tremplins (1–3 m) justifie des plafonds vertigineux.
+Pentes, rebords & plages
+Pente radier ≤ 10 % sans rupture brusque hors escalier (EN 15288) ; ANSI ≤ 1:7 en petit bain, ≤ 1:3 en fosse plongeon ; Rebords de repos : prof. ≥ 1,0–1,2 m, largeur 10–15 cm ; Plage circulable ≥ 1,0–1,2 m ; Marches : giron ≥ 280 mm, hauteur ≤ 170 mm
+EN 15288-1, ANSI/APSP, FINA, WA CoP
+Assure une navigation fluide (CharacterBody3D) sans marches infranchissables ; la violation délibérée du rebord crée l'archétype R35 (No-Ledge).
+Pédiluve & Rivière lente
+Pédiluve obligatoire : longueur ≥ 2,20 m (nettoyage roue fauteuil PMR), pente ≤ 5 %, mains courantes doublées à 0,80 m et 1,0 m ; Lazy River : vitesse d'écoulement 0,4–0,6 m/s (Rapid River : prof. 0,20–0,40 m)
+Handinorme / ERP, Infrasports, WE Construction
+Structure R29 (sas vestiaire/plage) et R13 (vecteur de courant directionnel appliqué au joueur dans Godot).
+Carrelage, margelles & grilles de goulotte
+Mosaïque verre : 20–50 mm (standards 25 mm et 50 mm sur trames 30,5×30,5 cm) ; Céramique : 10×10, 15×15, 20×20, 30×30 cm ou FINA 250×125 mm (net 244×119 mm) ; Margelle bullnose : larg. 25–50 cm (typ. 30–35 cm), ép. 3–5 cm ; Grille goulotte : monobloc 25×65 / 30×65 cm, flex 15–30×50 cm
+Metz, Comptoir du Cérame, Ezarri, Stoneworld, PoolArch
+Contraint l'échelle exacte UV/triplanaire (10×10 cm ou 15×15 cm pour les murs puristes, 25–50 mm pour les Red Pools et mosaïques).
+Ambiance hygrothermique & Filtration
+Air 24–29 °C, eau 24–29 °C loisir (36–40 °C spa), 50–60 % HR (point de rosée ~17 °C), 4–6 vol/h, dépression 0,05–0,15" WC ; Filtration DIN 19643 : vitesse ≤ 30 m/h (600 mm sable + 600 mm hydro-anthracite), bac tampon V = Vv + Vw + Vr ; Renouvellement FR : 30 min pataugeoire, 1h30 ≤ 1,5 m, 4h > 1,5 m, 8h plongeon
+ASHRAE, IIBEC, PoolPak, DIN 19643, Code Santé Publique D.1332
+Fonde le réalisme des locaux techniques R32–R33 (filtres cylindriques de Ø 0,5 à 1,6 m, vannes 24 VDC, tuyauterie) et la densité du brouillard volumétrique.
+Sauna & Hammam
+Hammam (vapeur) : 40–50 °C, ~100 % HR, plafond obligatoirement en pente à 2,13–2,44 m (min 2,1 m) ; Sauna : 60–100 °C (2–28 % HR), lambris tremble/aulne 12×95 mm ou 15×90 mm, hauteur min 2,0–2,07 m
+Sauna Dekor, UAE Steam, Tylö
+Calibre R31 (POOLS Ch. 3 et Level 37.5 Mist Procedure) avec contraste acoustique (bois absorbant) et visuel (vapeur dense).
+Éclairage & Acoustique
+Vestiaires/douches : 200 lx (IP65–IP69K) ; Bassin loisir/club : ≥ 300 lx (EN 12193 Cl. II) ; Compétition : ≥ 600 lx (Cl. I) ; CCT 4000–6500 K ; RT60 réel non traité : 3,0–6,0 s (jusqu'à 5–10 s), cible réglementaire après traitement plafond : ≤ 1,5 s (ou 2,0 s)
+EN 12193, Sammode, NY Soundproofing, Woodcoustics, MMT Acoustix, Kinetics
+Fixe les valeurs physiques d'éclairement et révèle l'écart fondamental entre acoustique physique (RT60 extrême) et anomalie du lore.
+
+1.3 Taxonomie exhaustive et chiffrée des 48 archétypes de pièces
+Pour alimenter un générateur modulaire complet sans répétition monotone ni dérive incohérente, le corpus combiné des Poolrooms (Jared Pike, Level 37 Wikidot/Fandom, sous-niveaux 37.1–37.99 et -37, POOLS, Dreamcore, Escape/Inside the Backrooms, Anemoiapolis, Kane Pixels, Matt Studios et natatoriums réels) est formalisé ci-dessous en une spécification d'ingénierie de 48 archétypes distincts (R01 à R48) regroupés en 8 familles architecturales. Les dimensions typiques et les pondérations de tirage ne constituent pas des statistiques issues des wikis — ceux-ci ne publiant aucune distribution quantitative — mais un paramétrage de design calibré sur les gabarits réels et la fréquence qualitative observée dans le corpus.
+Deux profils statistiques normalisés à 100,0 % sont définis afin de piloter le générateur : le Profil Puriste reproduit la vision inaugurale de Jared Pike et du Level 37 Wikidot en concentrant 82,0 % des occurrences sur les trois premières familles (circulations inondées, bassins géométriques, grands halls/arches), complétées par une verticalité épurée (7,5 %), des plages sèches (3,5 %) et des zones sombres/profondes (6,5 %), tout en excluant les annexes de piscine réalistes et les salles surréalistes (0,0 %, hormis une rareté de 0,5 % pour une anomalie rouge de type 37.1). Le Profil Étendu embrasse l'ensemble de la galaxie Poolrooms (POOLS, Dreamcore, Escape/Inside the Backrooms, sous-niveaux Fandom et annexes réelles) : le cœur classique demeure majoritaire (61,0 % sur les familles 1 à 3) afin de préserver l'identité visuelle, tandis que la verticalité ludique (11,5 %), les annexes de natatorium (10,5 %), les zones abyssales/submécanophobes (8,0 %), les sous-niveaux chromatiques (5,5 %) et les salles « galerie surréaliste » / sorties (3,5 %) renouvellent l'exploration sur de longues sessions. [1][2][3][4][5][6][7][8][9][10][11][12][13]
+Sur le plan acoustique, le temps de réverbération RT60 de chaque archétype a été estimé par modélisation d'Eyring corrigée de l'absorption moléculaire de l'air humide (28 °C, 55 % HR, constante d'atténuation atmosphérique m = 0,0015 m⁻¹ à 1 kHz), plus réaliste que la loi de Sabine lorsque les volumes dépassent 1 000 m³ :
+où ￼ est le volume en m³, ￼ l'aire totale des parois en m², et \bar{\alpha} le coefficient d'absorption moyen pondéré (carrelage émaillé sur béton 0,015, surface d'eau 0,010, plafond béton peint 0,020, bois de sauna 0,080, ciel ouvert 0,900).
+Ce double résultat met en évidence un paradoxe sonore fondamental pour la direction audio : dans un natatorium entièrement carrelé dépourvu de baffles acoustiques, les réverbérations théoriques atteignent 4,02 s à 15,06 s (très au-dessus des 1,2–1,5 s visés par les réglementations européennes), alors que l'article Wikidot du Level 37 décrit au contraire un étouffement anormal des voix et des coupures nettes. Un générateur complet doit donc exposer un paramètre ⁠acoustic_mode⁠ basculant entre Réalisme physique (approche POOLS) et Anomalie Sublimity (approche Wikidot). [1][2][3][4][5]
+Les huit tableaux suivants spécifient l'ensemble des 48 archétypes. La nomenclature des connecteurs typés (détaillée en section 2.2) utilise les codes suivants : ⁠DRY⁠ (plage sèche), ⁠SHW⁠ (eau peu profonde 0,05–0,60 m), ⁠WAD⁠ (marche immergée 0,60–1,20 m), ⁠DEP⁠ (bassin profond ≥ 1,30 m), ⁠SUB⁠ (conduit subaquatique), ⁠VRT⁠ (liaison verticale escalier/échelle), ⁠SLD⁠ (toboggan/chute unidirectionnelle) et ⁠PRT⁠ (portail/sas de sortie).
+Famille 1 — Circulation, couloirs et conduits (6 archétypes | Puriste : 35,0 % | Étendu : 23,0 %)
+Cette famille forme le squelette topologique du complexe. Les largeurs comprimées (2,0–3,5 m) maintiennent une tension directionnelle qui amplifie par contraste l'effet de dilatation lors du débouché dans un grand hall. [1][2][3][4][5]
+| ID | Archétype & Références | Dim. typiques L×l×H (m) | Prof. eau (m) | Connecteurs (type × nb) | Adjacences privilégiées | Éclairage (type / lx / CCT) | RT60 Eyring (s) | Puriste / Étendu (%) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| R01 | Couloir inondé droit (Pike, Level 37, POOLS) | 18,0 × 3,0 × 3,5 | 0,25–0,55 | ⁠SHW⁠ × 2 (opposés) | R02, R03, R07, R14, R15 | Indirect / fentes plafond, 120–220 lx, 5500 K | 6,46 | 11,0 / 6,5 |
+| R02 | Couloir en L / zigzag / boucle (Level 37, Dreamcore) | 12,0 × 3,0 × 3,5 | 0,25–0,60 | ⁠SHW⁠ × 2 (90°/180°) | R01, R03, R04, R27 | Dégradé clair vers angle sombre, 40–180 lx, 5000 K | 6,24 | 8,5 / 4,5 |
+| R03 | Carrefour en T / croix (+) (Level 37, POOLS Ch. 1–2) | 6,0 × 6,0 × 3,8 | 0,30–0,60 | ⁠SHW⁠ × 3 ou 4 | R01, R02, R04, R15, R21 | Puits carré central ou spots encastrés, 180 lx, 5200 K | 7,09 | 4,0 / 3,0 |
+| R04 | Passage bas / Tunnel voûté (Pike, Level 37, Dreamcore passage accroupi) | 12,0 × 2,0 × 2,1 | 0,35–0,90 | ⁠SHW⁠/⁠WAD⁠ × 2 | R01, R03, R07, R37, R39 | Aucun interne (rétro-éclairage aux extrémités), 5–40 lx | 4,52 | 7,0 / 4,5 |
+| R05 | Conduit subaquatique / Trou immergé (Level 37, POOLS) | 8,0 × 2,0 × 2,0 | 2,00 (noyé) | ⁠SUB⁠ × 2 | R07, R12, R34, R35, R36 | Nul ou hublots subaquatiques IP68, 2–30 lx, 6500 K | 4,02 | 3,0 / 2,0 |
+| R06 | Couloir courbe / Wavy Room (Escape Level 37, Kane Pixels FF2 Sec. U-2, Level 37.73) | 20,0 × 3,5 × 3,5 | 0,20–0,50 | ⁠SHW⁠ × 2 (courbe S) | R01, R09, R15, R17 | Rubans diffus cachés en corniche, 150–250 lx, 5000 K | 6,90 | 1,5 / 2,5 | [1][2][3][4][5]
+Famille 2 — Bassins géométriques et spécialisés (7 archétypes | Puriste : 24,5 % | Étendu : 19,0 %)
+Cette famille rassemble les salles à bassin proprement dites, héritant des profils de profondeur et de circulation hydraulique des piscines publiques et parcs aquatiques. [1][2][3][4][5]
+ID
+Archétype & Références
+Dim. typiques L×l×H (m)
+Prof. eau (m)
+Connecteurs (type × nb)
+Adjacences privilégiées
+Éclairage (type / lx / CCT)
+RT60 Eyring (s)
+Puriste / Étendu (%)
+R07
+Salle à bassin rectangulaire (Pike, La Piscina del Roccolo, Level 37)
+16,0 × 12,0 × 5,5
+0,80–1,60
+DRY × 1–2, SHW × 1–2, SUB × 0–1
+R01, R04, R15, R21, R27
+Verrière latérale / spots rasants, 250–350 lx, 5500 K
+10,12
+10,0 / 5,5
+R08
+Bassin en L / géométrie asymétrique (Pike, Level 37 zones anormales)
+18,0 × 14,0 × 5,5
+0,40–1,50
+SHW × 2, WAD × 1, DRY × 1
+R02, R07, R14, R19
+Lumière rasante d'angle, zones d'ombre franches, 120–300 lx
+10,50
+5,5 / 3,5
+R09
+Salle circulaire (Circle Room) (POOLS Ch. 2 triangles/cercles, Escape)
+14,0 × 14,0 × 7,0
+0,50–1,30
+SHW × 3–4 (radial)
+R01, R06, R15, R22
+Oculus zénithal circulaire, 300–450 lx, 6000 K
+11,00
+2,5 / 2,5
+R10
+Salle circulaire à pilier central (Escape salle de sortie, POOLS)
+10,0 × 10,0 × 5,0
+0,30–0,80
+SHW × 2–3
+R04, R37, R48
+Halos indirects autour du pilier, 80–160 lx, 4500 K
+8,90
+1,0 / 1,5
+R11
+Pataugeoire / Bassin pellicule (Norme ≤ 0,40 m, Dreamcore, Inside nénuphars)
+12,0 × 10,0 × 4,0
+0,05–0,35
+DRY × 1–2, SHW × 2
+R01, R27, R28, R29
+Plafond lumineux uniforme, 250–350 lx, 5000 K
+8,21
+3,0 / 2,0
+R12
+Bassin à vagues (pente douce ≤ 10 %) (Pike submécanophobie, EN 15288)
+28,0 × 16,0 × 8,0
+0,00 → 2,20
+DRY × 2 (plage), SUB × 1 (fond grille)
+R14, R27, R36
+Projecteurs latéraux EN 12193, 300 lx, 5000 K
+12,63
+1,5 / 2,0
+R13
+Rivière lente (Lazy River) (Anemoiapolis, Escape 37.2 barque)
+40,0 × 3,5 × 4,5
+0,90–1,10
+WAD × 2 (boucle), DRY × 1 (embarquement)
+R06, R14, R25, R27
+Appliques murales périodiques + puits ponctuels, 140 lx
+7,28
+1,0 / 2,0
+
+Famille 3 — Grands halls, colonnades et architectures de lumière (7 archétypes | Puriste : 22,5 % | Étendu : 19,0 %)
+Ces pièces servent de nœuds respiratoires (landmarks visuels) qui brisent la claustrophobie des couloirs et construisent le sentiment de gigantisme propre au Niveau 37.
+| ID | Archétype & Références | Dim. typiques L×l×H (m) | Prof. eau (m) | Connecteurs (type × nb) | Adjacences privilégiées | Éclairage (type / lx / CCT) | RT60 Eyring (s) | Puriste / Étendu (%) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| R14 | Grand Hall / Atrium à piliers (Level 37 piliers excessifs, Dreamcore, Matt Studios) | 30,0 × 25,0 × 11,0 | 0,45–1,40 | ⁠SHW⁠ × 4, ⁠WAD⁠ × 2, ⁠VRT⁠ × 1–2 | R01, R07, R15, R18, R22 | Baies hautes + contre-jour piliers, 200–400 lx, 5500 K | 14,68 | 7,0 / 4,5 |
+| R15 | Galerie d'arches plein cintre (Pike, Escape arches, POOLS Ch. 6) | 24,0 × 6,0 × 5,0 | 0,30–0,70 | ⁠SHW⁠ × 2 (axe), ⁠SHW⁠ × 2–4 (latéraux) | R01, R07, R09, R14, R17 | Lumières rasantes traversant les travées, 160–280 lx | 9,29 | 5,5 / 3,5 |
+| R16 | Salle à puits de lumière zénithal (Pike, Therme Vals fentes lumineuses) | 14,0 × 14,0 × 9,0 | 0,40–1,20 | ⁠SHW⁠ × 2–3, ⁠DRY⁠ × 1 | R01, R07, R15, R19 | Faisceau directionnel unique (soleil simulé), 500–800 lx, 6000 K | 11,77 | 3,5 / 3,0 |
+| R17 | Salle à fenêtres sur Vide Blanc (Level 37.2 Sunlit Pools, Escape, Dreamcore) | 16,0 × 12,0 × 7,0 | 0,30–1,00 | ⁠SHW⁠ × 2, ⁠DRY⁠ × 1 | R06, R14, R15, R43 | Panneaux émissifs blancs aveuglants (coron/vide), 600–1000 lx, 6500 K | 10,93 | 2,5 / 2,5 |
+| R18 | Hall cathédrale multi-niveaux / Mezzanines (Kane Pixels FF2 Sec. U-1/U-4, POOLS, Dreamcore) | 26,0 × 20,0 × 16,0 | 0,80–2,50 | ⁠DRY⁠ × 2 (étage), ⁠WAD⁠ × 2 (bas), ⁠VRT⁠ × 2 | R14, R22, R23, R24, R25 | Éclairage stratifié (haut brillant 450 lx, fond 60 lx) | 15,06 | 2,5 / 2,5 |
+| R19 | Cour-bassin à îlots et plateformes (Pike, La Muralla Roja, POOLS) | 20,0 × 16,0 × 8,0 | 0,60–1,50 | ⁠DRY⁠ × 2 (ponts), ⁠WAD⁠ × 2 | R07, R08, R14, R16, R27 | Lumière diffuse zénithale douce, 280–380 lx, 5500 K | 11,99 | 1,5 / 2,0 |
+| R20 | Halle sportive avec gradins (Natatorium FINA 25/50 m, EN 12193) | 35,0 × 25,0 × 12,0 | 1,35–2,40 | ⁠DRY⁠ × 3 (plages + gradins), ⁠VRT⁠ × 1 | R26, R27, R28, R32 | Rampes longitudinales EN 12193 Cl. II/I, 300–600 lx, 4500 K | 12,82 | 0,0 / 1,0 | [1][2]
+Famille 4 — Verticalité, escaliers, toboggans et plongeon (6 archétypes | Puriste : 7,5 % | Étendu : 11,5 %)
+La verticalité relie les couches d'élévation (⁠elevation_layer⁠) et introduit des arêtes orientées unidirectionnelles (toboggans, chutes) qui rendent indispensable la validation anti-softlock. [1][2]
+ID
+Archétype & Références
+Dim. typiques L×l×H (m)
+Prof. eau (m)
+Connecteurs (type × nb)
+Adjacences privilégiées
+Éclairage (type / lx / CCT)
+RT60 Eyring (s)
+Puriste / Étendu (%)
+R21
+Escalier droit descendant dans l'eau (Level 37 escaliers immergés, Pike)
+8,0 × 3,5 × 5,0
+0,00 → 1,80
+DRY × 1 (haut), WAD/DEP × 1 (bas)
+R01, R07, R27, R34, R37
+Lumière haute déclinant vers le bas, 220 → 30 lx
+6,75
+4,0 / 3,0
+R22
+Escalier monumental / Ziggourat (La Muralla Roja, Into the Backrooms, Level 37.73)
+12,0 × 12,0 × 10,0
+0,20–0,60 (base)
+SHW × 2 (bas), DRY × 2 (haut), VRT × 1
+R14, R18, R19, R25
+Verrière sommitale dramatique, 350 lx, 5500 K
+11,05
+1,5 / 2,0
+R23
+Tour d'escalier en colimaçon (The Towers) (Level 37.6 grilles infinies, Sketchfab)
+6,0 × 6,0 × 14,0
+0,30 (pied)
+VRT × 2–4 (multi-paliers)
+R18, R24, R38, R40
+Appliques hélicoïdales espacées, 60–120 lx, 4000 K
+8,83
+0,5 / 1,5
+R24
+Cage d'escaliers carrés superposés (POOLS Ch. 3 square upstairs rooms)
+8,0 × 8,0 × 12,0
+0,00–0,20
+DRY × 2–4 (multi-étages), SLD × 0–1
+R18, R23, R25, R27
+Puits central clair-obscur, 140–240 lx, 5000 K
+10,02
+0,5 / 1,5
+R25
+Salle de toboggans + bassin de réception (POOLS tubes verts/jaunes, Escape, Inside, 37.73)
+16,0 × 10,0 × 8,0
+0,90–1,20 (bassin)
+DRY × 1 (départ haut), SLD × 1–3, SHW × 1 (sortie)
+R13, R18, R22, R24, R48
+Éclairage vif sur plastiques colorés, 300–400 lx, 5000 K
+10,96
+1,0 / 2,0
+R26
+Fosse de plongeon (plongeoirs 3–10 m) (Norme FINA FR 5, POOLS succès dods diver)
+22,0 × 18,0 × 15,0
+3,70–4,50
+DRY × 2 (plage + tour), VRT × 1, SUB × 1
+R18, R20, R27, R34
+Projecteurs anti-éblouissement (EN 12193), 400–600 lx
+14,55
+0,0 / 1,5
+
+Famille 5 — Zones sèches et locaux annexes de natatoriums réels (7 archétypes | Puriste : 3,5 % | Étendu : 10,5 %)
+Hormis la plage sèche de transition (R27), cette famille appartient exclusivement au profil Étendu : elle ancre le complexe dans la mémoire sensorielle des piscines municipales réelles (vestiaires, pédiluves, saunas, locaux techniques de filtration). [1][2]
+ID
+Archétype & Références
+Dim. typiques L×l×H (m)
+Prof. eau (m)
+Connecteurs (type × nb)
+Adjacences privilégiées
+Éclairage (type / lx / CCT)
+RT60 Eyring (s)
+Puriste / Étendu (%)
+R27
+Plage sèche carrelée / Zone de transition (PHTA wet deck ≥ 1,2 m, Level 37.73)
+9,0 × 4,5 × 3,8
+0,00 (flaques)
+DRY × 2–3, SHW × 1
+Toutes familles (sas universel)
+Plafonniers IP65 encastrés, 200–250 lx, 4500 K
+6,35
+3,5 / 2,5
+R28
+Vestiaires collectifs & Casiers (Natatorium réel, Level 37.73 empty changing rooms, rfsheffer)
+14,0 × 6,0 × 3,0
+0,00
+DRY × 2–3
+R20, R27, R29, R30
+Tubes fluorescents/LED IP65, 200 lx, 4000 K
+4,85
+0,0 / 1,5
+R29
+Galerie de douches & Pédiluve (Norme pédiluve ≥ 2,20 m, Sammode 200 lx)
+10,0 × 4,0 × 2,8
+0,00–0,12 (pédiluve)
+DRY × 2 (sas obligatoire)
+R11, R27, R28, R31
+Spots IP65 anti-ombre, 200 lx, 4000 K
+5,73
+0,0 / 1,5
+R30
+Sanitaires / Toilettes carrelées (Inside the Backrooms clé toilettes, natatorium)
+7,0 × 5,0 × 2,8
+0,00 (ou 0,05 fuite)
+DRY × 1–2
+R27, R28, R29
+Réglettes froides bourdonnantes, 180 lx, 4500 K
+5,56
+0,0 / 1,0
+R31
+Sauna bois / Hammam vapeur (POOLS Ch. 3, Level 37.5 Mist Procedure, Tylö)
+8,0 × 6,0 × 2,3
+0,00 (vapeur 100 % HR)
+DRY × 1–2 (porte vitrée)
+R27, R29, R42
+Chaleureux indirect sous bancs, 40–90 lx, 2700–3000 K
+2,05
+0,0 / 1,5
+R32
+Local technique de filtration (filtres à sable) (DIN 19643, Chemsol Plant Room, Escape vannes)
+14,0 × 8,0 × 4,0
+0,00–0,10 (égouttures)
+DRY × 2, VRT × 1
+R20, R33, R36, R38
+Tubes industriels IP69K grillagés, 150–250 lx, 4000 K
+5,63
+0,0 / 1,5
+R33
+Galerie sous-bassin & Bac tampon (DIN 19643 balance tank, hublots techniques)
+18,0 × 4,0 × 2,6
+0,05–0,25 (infiltration)
+DRY × 2, SUB × 0–1 (regard)
+R32, R34, R36, R38
+Lampes cages espacées + lueur bleue des hublots, 30–80 lx
+5,04
+0,0 / 1,0
+
+Famille 6 — Profondeurs, obscurité et submécanophobie (5 archétypes | Puriste : 6,5 % | Étendu : 8,0 %)
+Cette famille matérialise la face inquiétante des Poolrooms : risques de noyade, coins sans lumière de Jared Pike, machinerie submergée derrière des grilles et sous-sols obscurs de Dreamcore. [1][2]
+ID
+Archétype & Références
+Dim. typiques L×l×H (m)
+Prof. eau (m)
+Connecteurs (type × nb)
+Adjacences privilégiées
+Éclairage (type / lx / CCT)
+RT60 Eyring (s)
+Puriste / Étendu (%)
+R34
+Puits vertical noyé / Fosse abyssale (Level 37 Deep Pits, POOLS fosses mortelles)
+10,0 × 10,0 × 22,0
+6,00–12,00+
+DRY/WAD × 1–2 (haut), SUB × 1 (fond)
+R05, R21, R26, R33, R35
+Puits haut 250 lx s'éteignant à 0 lx sous 4 m d'eau
+12,21
+2,0 / 2,0
+R35
+Bassin sans rebord (No-Ledge) (Level 37 Wikidot piège sans prise)
+18,0 × 14,0 × 6,0
+2,50–4,00
+DEP × 2 (nage), SUB × 1 (sortie)
+R05, R07, R34, R36
+Lueur froide diffuse, 80–140 lx, 6000 K
+10,82
+1,5 / 1,5
+R36
+Chambre à grille de machinerie immergée (Jared Pike inspiration wave pool, submécanophobie)
+10,0 × 8,0 × 5,0
+1,50–3,50
+WAD/DEP × 1–2, SUB × 1 (grille)
+R05, R12, R32, R33, R35
+Contre-jour blafard derrière la grille métallique, 15–60 lx
+8,54
+1,0 / 1,5
+R37
+Tunnel sombre fermé / Recoin noir (Level 37 sortie vers Level 43, Pike dark corners)
+16,0 × 2,0 × 2,2
+0,30–0,80
+SHW/WAD × 2
+R02, R04, R38, R39, R48
+Quasi nul (0–5 lx ; nécessite lampe torche ou repère distant)
+4,68
+2,0 / 1,5
+R38
+Sous-sol obscur / Égout-Donjon (Dreamcore 8 accès Basement, Escape Sewer-Dungeon)
+22,0 × 4,0 × 3,2
+0,20–0,70
+SHW × 2–3, VRT × 1–2
+R23, R32, R33, R37, R40, R48
+Noir absolu ou veilleuses de secours rares, 0–15 lx, 3500 K
+5,88
+0,0 / 1,5
+
+Famille 7 — Sous-niveaux et biomes du lore Backrooms (5 archétypes | Puriste : 0,5 % | Étendu : 5,5 %)
+Ces archétypes permettent au générateur d'opérer des transitions de biome (palette de matériaux, ambiance volumétrique et risques spécifiques) correspondant aux sous-niveaux documentés. [1][2][3][4][5][6][7][8][9][10][11][12][13][14][15]
+ID
+Archétype & Références
+Dim. typiques L×l×H (m)
+Prof. eau (m) 
+Connecteurs (type × nb)
+Adjacences privilégiées
+Éclairage (type / lx / CCT)
+RT60 Eyring (s)
+Puriste / Étendu (%)
+R39
+Salle à carreaux sombres / bleus (Deep End) (Level 37.1 Fandom, Escape Hydrolitis)
+14,0 × 10,0 × 4,5
+0,40–1,40
+SHW × 2, WAD × 1
+R04, R37, R38, R42
+Très faible, teinte bleu-vert maladif, 10–35 lx, 7000 K
+8,99
+0,0 / 1,5
+R40
+Réservoir Sanguin / Red Pools (Level 37.1 Wikidot, Dreamcore mosaïque rouge, POOLS Ch. 0 Crimson)
+16,0 × 12,0 × 6,0
+0,40–1,60
+SHW × 2–3, VRT × 1
+R23, R37, R38, R48
+Obscurité percée de pousses/lumières cramoisies, 15–50 lx
+10,42
+0,5 / 1,5
+R41
+Atrium Ultraviolet / Lueur verte FF2 (Level 37.3 Ultraviolet Atrium, Kane Pixels FF2)
+18,0 × 14,0 × 7,0
+0,50–1,20
+SHW × 2, VRT × 1 (échelles infinies)
+R14, R17, R37, R44
+Lueur UV violette ou verte anormale, 90–160 lx
+11,37
+0,0 / 1,0
+R42
+Grotte thermale / Bassins pollués (Level 37.73 Underground vapeur brûlante, Level 37.9 Polluted Pools)
+14,0 × 10,0 × 5,0
+0,60–1,80
+WAD × 2, VRT × 1 (trappe/échelle)
+R31, R38, R39
+Brume épaisse, halo verdâtre/ocre tamisé, 30–80 lx, 3800 K
+8,05
+0,0 / 0,5
+R43
+Piscine coucher de soleil / Faux ciel (Level -37 Outdoors Pool, Escape 37.2 / ES -33.5)
+24,0 × 20,0 × 18,0
+0,40–1,30
+DRY × 1–2, SHW × 1–2
+R17, R19, R27, R48
+Ciel crépusculaire figé orange/rose/or (27 °C), 450 lx, 3200 K
+2,48
+0,0 / 1,0
+
+Famille 8 — Salles surréalistes « galerie d'art » et nœuds de sortie (5 archétypes | Puriste : 0,0 % | Étendu : 3,5 %)
+Inspirée par la direction artistique « musée/galerie » de POOLS, par Dreamcore et par les anomalies de fin de parcours, cette famille sert de ponctuation rare (1 à 2 occurrences par session) et de nœuds d'extraction. [1][2][3]
+ID
+Archétype & Références
+Dim. typiques L×l×H (m)
+Prof. eau (m)
+Connecteurs (type × nb)
+Adjacences privilégiées
+Éclairage (type / lx / CCT)
+RT60 Eyring (s)
+Puriste / Étendu (%)
+R44
+Salle échiquier / Damier mouvant (POOLS Ch. 6 chessboard, Level 37.99 Twisting Tiles)
+16,0 × 16,0 × 7,0
+0,00–0,15
+DRY × 2, SHW × 1
+R14, R18, R41, R47
+Éclairage zénithal contrasté haute netteté, 350 lx, 5500 K
+10,86
+0,0 / 1,0
+R45
+Hôtel inondé / Couloir boisé (POOLS Ch. 0 portes bois & canapé rouge, Level 233)
+14,0 × 8,0 × 3,5
+0,00–0,35
+DRY × 2, SHW × 1
+R27, R28, R46, R48
+Appliques murales chaudes sur papier peint, 80–120 lx, 2800 K
+3,18
+0,0 / 0,5
+R46
+Salle plancher de verre / Escalator / Solace (POOLS Ch. 2 glass floors, escalator, Ch. 0 Solace, Glass Pools)
+16,0 × 12,0 × 6,0
+1,20 (au-dessus/dessous)
+DRY × 2, VRT × 1
+R16, R18, R45, R47
+Caustiques transmises par bassin-verrière acrylique, 300 lx
+8,27
+0,0 / 0,5
+R47
+Diorama surréaliste (Gravité / Canards / Statues) (POOLS Ch. 2/5/0, Dreamcore Cognupo / Fren, Kane Pixels)
+18,0 × 14,0 × 9,0
+0,20–0,80
+DRY × 1–2, SHW × 1–2
+R09, R14, R44, R46
+Éclairage scénographique muséal focalisé, 250–500 lx
+11,99
+0,0 / 0,5
+R48
+Salle de sortie (Couloir rouge / Hub / Ascenseur) (Escape porte rouge Level ! & Hub, Dreamcore ascenseurs sous-sol, POOLS Ch. 0)
+14,0 × 4,0 × 3,5
+0,00–0,20
+DRY/SHW × 1 (entrée), PRT × 1 (sortie)
+R10, R25, R37, R38, R40, R43
+Signalétique chromatique forte (rouge/blanc/cadran 7 segments), 120–300 lx
+5,54
+0,0 / 1,0
+
+2. Conception détaillée de l'algorithme de génération procédurale pour Godot 4
+2.1 Architecture multi-couches et structures de ressources GDScript
+Une génération purement locale (de type Wave Function Collapse 3D sans guidage global) dégénère rapidement dans les Poolrooms en couloirs claustrophobes sans respiration spatiale ni cohérence hydraulique. L'architecture recommandée pour Godot 4 découple le problème en quatre couches exécutées de façon déterministe à partir d'une graine globale (⁠master_seed⁠) :
+Pour limiter les pics de latence lors du chargement de grands volumes de données procédurales, les guides communautaires d'ingénierie Godot 4 recommandent de stocker les définitions de pièces et les caches de chunks au format binaire ⁠.res⁠ plutôt qu'en texte ⁠.tscn⁠ ou ⁠.tres⁠, le parsing binaire étant nettement plus rapide (un guide technique communautaire cite un gain d'un ordre de grandeur, environ ×10, bien qu'aucun benchmark officiel indépendant de Godot ne chiffre ce ratio pour des salles modulaires). Les deux ressources GDScript suivantes forment le socle typé de la bibliothèque des 48 archétypes : [1][2][3][4][5][6][7][8][9][10][11][12][13][14][15][16][17][18][19][20][21]
+2.2 Connecteurs typés, continuité hydraulique et matrice d'exclusion
+Dans un environnement aquatique, la rupture d'illusion la plus immédiate survient lorsqu'un plan d'eau s'interrompt arbitrairement au seuil d'une porte ou saute de 40 cm sans déversoir ni cloison. Lors de chaque tentative de jonction entre un connecteur sortant A et un connecteur entrant B (de normales opposées et de largeur compatible), le solveur impose donc quatre règles de continuité hydraulique :
+Afin d'éviter des ruptures tonales ou fonctionnelles incohérentes — comme passer directement d'un sauna sec en bois à une fosse abyssale de 12 m —, le solveur consulte une matrice d'exclusion avant chaque tirage pondéré. Celle-ci combine des interdictions dures (rejet immédiat du candidat), des sas obligatoires et des pénalités multiplicatives sur le poids de sélection :
+Groupe / Archétype source
+Exclusions strictes (interdites en adjacence directe)
+Sas ou condition de transition obligatoire
+Pénalité douce (multiplicateur de poids)
+R28–R31 (Vestiaires, Douches, Sanitaires, Sauna)
+R05 (Conduit noyé), R26 (Fosse plongeon), R34–R36 (Abysses), R39–R43 (Biomes hostiles/extérieurs)
+Doit transiter par R27 (Plage sèche) ou R29 (Pédiluve/Douches)
+× 0,25 vers R01/R02 sans sas plage
+R32–R33 (Local technique, Galerie sous-bassin)
+R09 (Circle Room), R16–R17 (Puits de lumière/Vide blanc), R43 (Coucher de soleil), R47 (Diorama)
+Porte de service sèche (DRY_DECK) depuis R20, R27, R36 ou R38
+× 0,30 en zone lumineuse Puriste
+R39–R40 (Deep End, Red Pools)
+R16–R17 (Lumière vive), R43 (Piscine extérieure), R28–R31 (Annexes)
+Passage obligatoire par zone sombre R04, R37 (Tunnel noir) ou R38 (Sous-sol)
+× 0,15 si la distance au spawn < 6 pièces
+R43 (Piscine extérieure / Faux ciel)
+R32–R33 (Local technique), R34 (Puits noyé), R37–R38 (Tunnels noirs/Sous-sols), R42 (Grotte)
+Transition lumineuse via R17 (Fenêtres Vide Blanc) ou porte vitrée R27
+Max 1 cluster extérieur par région macro
+R25 (Toboggans) & R35 (Bassin sans rebord)
+R25 → R25 consécutif sans salle de respiration ; R35 → R35 consécutif
+Toute arête ONEWAY_SLIDE ou DEP sans rebord doit déboucher sur un sous-graphe relié à une sortie ou une remontée
+Cooldown minimal de 5 pièces entre deux R25
+R44–R47 (Salles galerie surréalistes)
+Adjacence directe entre deux salles surréalistes distinctes (évite l'effet « parc à thème »)
+Encadrées par au moins 2 pièces des familles 1–3
+Plafond de 1 occurrence par archétype et par chunk macro
+
+2.3 Validation anti-softlock par graphe orienté
+Contrairement aux donjons symétriques, les Poolrooms intègrent des asymétries de traversabilité documentées dans les jeux de référence : toboggans à sens unique (POOLS, Escape, Inside), chutes sans échelle de retour (Key Room du Chapitre 2 de POOLS), bassins profonds sans rebord (Level 37 Wikidot) et sous-sols totalement noirs imposant la possession préalable d'une lampe torche (Dreamcore). [1][2]
+Chaque secteur est donc modélisé comme un graphe orienté étiqueté où chaque sommet représente une pièce placée et chaque arête dirigée encode la traversabilité réelle du joueur (une porte standard crée deux arêtes inverses ; un toboggan une seule arête sortante ; un accès sous-sol porte le prérequis ⁠flashlight⁠). Avant toute instanciation 3D, un validateur en complexité linéaire O(|V| + |E|) exécute trois étapes :
+2.4 Streaming asynchrone par chunks, Floating Origin et géométrie non-euclidienne
+Dans un complexe potentiellement infini à l'image du Niveau 37, le chargement synchrone via ⁠load()⁠ sur le thread principal provoque des gels d'image incompatibles avec une exploration contemplative. Le pipeline de streaming recommandé pour Godot 4 combine quatre mécanismes complémentaires. [1][2][3][4]
+Premièrement, un streaming multi-thread étalé (lazy multi-thread) déporte la résolution du graphe et de la matrice de voxels dans ⁠WorkerThreadPool.add_task()⁠, tandis que les scènes de pièces des chunks adjacents sont préchargées en arrière-plan via ⁠ResourceLoader.load_threaded_request(path)⁠ puis récupérées par ⁠load_threaded_get(path)⁠. Parce que ⁠add_child()⁠ doit toujours s'exécuter sur le thread principal et peut créer un micro-stutter sur des scènes denses, l'insertion des pièces dans le ⁠SceneTree⁠ est lissée à un budget strict d'une à deux pièces par frame. Deuxièmement, si le joueur modifie l'état des salles visitées (flaques de pas persistantes comme dans POOLS ou vannes activées comme dans Escape), les grilles des chunks déchargés sont sérialisées par compression par plages (Run-Length Encoding) dans des ressources binaires ⁠.res⁠. Troisièmement, afin d'éviter la perte de précision des flottants 32 bits dans les mondes très étendus (un guide communautaire Godot situe le seuil critique au-delà de 32 768 unités, les artefacts de z-fighting sur les joints de carrelage et d'ombres survenant toutefois beaucoup plus tôt), un gestionnaire de décalage d'origine flottante (Floating-Origin Shifting) recentre ⁠WorldRoot⁠ et le joueur dès que la distance à l'origine dépasse 1 024 m, tout en incrémentant un uniforme global ⁠world_origin_offset⁠ pour préserver l'ancrage des textures triplanaires. [1][2][3][4]
+Quatrièmement, pour reproduire les boucles impossibles de Dreamcore ou les profondeurs anormales de 15 m documentées dans le lore, Godot 4 autorise des portails non-euclidiens sans couture via un ⁠SubViewport⁠ et une ⁠Camera3D⁠ dont la matrice de vue est transformée du portail d'entrée vers le portail de sortie. Afin d'empêcher la géométrie située derrière le portail de sortie d'occulter la caméra miroir, il faut appliquer un plan de découpe par projection oblique (oblique near-plane projection) ou un plan de discard dans le shader. Chaque portail visible imposant une passe de rendu supplémentaire (ce qui limite pratiquement le budget à 1–2 portails visibles simultanément à 60 ips) et compliquant la réfraction ⁠SCREEN_TEXTURE⁠ de l'eau à travers le portail, il est judicieux de réserver les portails ⁠SubViewport⁠ aux couloirs secs ou aux points focaux narratifs, et d'utiliser pour les boucles aquatiques une redirection topologique invisible hors champ : dès que le joueur franchit un virage en L (R02) ou un colimaçon (R23) coupant la ligne de vue arrière, le chunk derrière lui est silencieusement permuté à coût GPU nul. [1][2][3][4]
+2.5 Optimisation du rendu, occlusion et illumination globale sous Godot 4
+L'éclairage indirect rebondissant sur la céramique blanche constitue une composante déterminante de l'identité visuelle des Poolrooms. Les systèmes d'illumination globale de Godot 4 présentent toutefois des compromis marqués dans un niveau assemblé au runtime :
+Technique GI / Optimisation Godot 4
+Compatibilité procédurale
+Qualité visuelle Poolrooms
+Risques & Contraintes techniques
+Verdict recommandé
+LightmapGI
+Inadaptée (baking éditeur uniquement, impossible au runtime dans un export)
+Excellente (rebonds multiples propres, zéro fuite)
+Ne convient qu'à des scènes fixes pré-calculées.
+À écarter pour le générateur infini (réserver aux scènes narratives fixes).
+VoxelGI
+Excellente (baking possible au runtime dans un jeu exporté)
+Très élevée : lumières et occludeurs dynamiques, réflexions visibles sur les surfaces transparentes (eau)
+Volume borné par sonde ; un rebake en temps réel consomme plusieurs millisecondes (à lisser lors du streaming d'un chunk).
+Choix principal pour les grands halls (R14–R20) et salles clés.
+SDFGI (Forward+)
+Native (cascades centrées sur la caméra, zéro baking par pièce)
+Bonne pour l'ambiance diffuse ; réflexions uniquement rugueuses sur le transparent
+Sujet au light leaking sur parois fines et sols/plafonds ; ne supporte pas les occludeurs dynamiques.
+Choix global de fond sous réserve des 4 règles anti-fuite ci-dessous.
+SSIL + SSAO + Refle[span_191](start_span)[span_191](end_span)[span_195](start_span)[span_195](end_span)ctionProbe
+Native (temps réel, zéro dépendance géométrique)
+Indispensable : SSIL restitue les rebonds des néons/fenêtres émissives, ReflectionProbe comble les angles morts du SSR sur l'eau
+SSIL et SSR dépendent de l'espace écran ; placer 1 ReflectionProbe en Box Projection par grande salle.
+Obligatoire en complément de SDFGI ou VoxelGI.
+OccluderInstance3D
+Excellente via primitives (BoxOccluder3D, QuadOccluder3D) embarquées dans chaque prefab
+N/A (accélération pure)
+Requiert use_occlusion_culling = true ; ignore les matériaux transparents (eau) ; non activé par défaut en export Web.
+Obligatoire sur tous les murs opaques des couloirs et salles fermées.
+MultiMeshInstance3D & VisibilityRange (HLOD)
+Excellente (batching par chunk)
+Réduction drastique des draw calls
+multimesh.instance_count doit être alloué avant remplissage (non redimensionnable dynamiquement) ; privilégier VISIBILITY_RANGE_FADE_DISABLED ou Object Dither.
+Obligatoire pour piliers, grilles, luminaires, échelles et accessoires répétés.
+
+Pour maîtriser le light leaking lorsque ⁠SDFGI⁠ est utilisé dans des intérieurs carrelés juxtaposant une salle sur-éclairée (R17, 1000 lx) et un tunnel noir (R37, 0 lx), quatre garde-fous issus de la documentation Godot 4 s'imposent : concevoir toutes les cloisons, dalles et plafonds modulaires avec une épaisseur géométrique minimale de 0,40 à 0,50 m (double coque opaque), activer la détection d'occlusion (⁠sdfgi_use_occlusion = true⁠) et le rejet par normales (⁠normal_rejection⁠) dans ⁠WorldEnvironment⁠, régler ⁠sdfgi_y_scale⁠ sur 50 % afin que les cellules de cascade soient deux fois moins hautes que larges pour bloquer les fuites entre étages, et encadrer les pièces sombres d'un volume ⁠FogVolume⁠ local absorbant les résidus lumineux aux jonctions. [1][2][3]
+3. Enquête sur les textures officielles, répertoire PBR CC0, shaders Godot 4 et audio spatialisé
+3.1 Enquête sur les textures « officielles » : état des faits
+Une recherche fréquente chez les créateurs consiste à vouloir télécharger « la » texture officielle des Poolrooms. L'examen des sources primaires montre clairement qu'aucun pack de textures PBR officielles librement redistribuable n'a été publié par les créateurs fondateurs :
+Dans le cas de Jared Pike (Dream Pools), l'artiste modélise et compose ses scènes sous Blender avec le moteur LuxCoreRender. Dans un échange public sur ⁠r/liminalpools⁠, il indique que son processus n'a guère changé depuis 2020 et précise avoir remplacé sa texture de carrelage bien avant Dream Pool 33, sans avoir diffusé publiquement ses fichiers ⁠.blend⁠ ni ses cartes PBR. Du côté des wikis Backrooms, l'article Level 37 de Wikidot repose sur quatre rendus finaux (⁠Poolrooms-1.jpg⁠ à ⁠Poolrooms-4.jpg⁠) réalisés par ⁠u/AnarkyMusic⁠ sous licence CC BY-SA 4.0, tandis que des pages Fandom utilisent des images de Jared Pike avec sa permission et que Level 37.1 Wikidot s'appuie sur des photographies Wikimedia Commons et Flickr ; aucune de ces images n'est une texture PBR tileable. Enfin, le jeu POOLS (Tensori), développé sous Unity (migré vers URP et SSGI lors de sa refonte VR/performance, avec éclairage précalculé, light probes et reflection probes), utilise des matériaux propriétaires non distribués, même si ses journaux de mise à jour confirment l'emploi d'une palette variée (carrelage blanc, brique, bois de sauna, sol en verre, flaques). [1][2][3]
+Reproduire l'esthétique canonique ne dépend donc pas d'une texture secrète, mais de trois choix PBR précis : un carrelage carré blanc cassé légèrement froid (albédo linéaire proche de ⁠#E6ECEF⁠ à ⁠#F2F6F7⁠, évitant le blanc pur 1,0 qui écrête le bloom), une rugosité vitrifiée faible sur la céramique (0,08–0,18) contrastant avec des joints époxy ou ciment plus mats (0,75–0,90) en léger creux, et une subtile variation de normale par carreau évitant l'effet plastique uniforme. [1][2][3]
+3.2 Répertoire sourcé et vérifié des textures PBR CC0 et kits modulaires 3D
+Les ressources recensées ci-dessous ont été vérifiées par identifiant exact et licence. Pour un jeu commercial sous Godot 4, les actifs CC0 (domaine public) et MIT sont exploitables sans restriction ; les modèles Sketchfab sous licences CC BY-NC (non commercial) ou CC BY-ND (sans modification) sont signalés explicitement afin d'éviter tout risque juridique.
+Textures PBR CC0 vérifiées (carrelages, béton, métal, bois, grilles)
+Plateforme & Identifiant
+Licence
+Résolutions & Format
+Caractéristiques & Échelle physique
+Archétypes Poolrooms cibles
+ambientCG — Tiles107
+CC0 1.0
+1K–8K JPG/PNG PBR
+Carrelage carré blanc propre procédural (~1 × 1 m)
+Matériau maître Puriste (R01–R19, R21–R27)
+ambientCG — Tiles036
+CC0 1.0
+1K–8K JPG/PNG PBR
+Carrelage métro blanc lumineux et lisse
+R28–R30 (Vestiaires, douches, toilettes), R06 
+ambientCG — Tiles132A
+CC0 1.0
+1K–8K JPG/PNG PBR
+Carrelage bleu propre de piscine (juillet 2024)
+R07, R11, R13 (Anemoiapolis / bassins bleus)
+ambientCG — Tiles020
+CC0 1.0
+1K–8K JPG/PNG PBR
+Mosaïque bleu/cyan clair de piscine
+Fonds de bassins R07, R12, R20, R26
+ambientCG — Tiles108
+CC0 1.0
+1K–8K JPG/PNG PBR
+Carrelage carré noir propre (~1 × 1 m)
+R39 (Deep End), R44 (damier noir/blanc)
+ambientCG — Tiles072
+CC0 1.0
+1K–8K JPG/PNG PBR
+Mosaïque hexagonale noire (~45 × 45 cm)
+R39, R38, variations de sol sombre
+ambientCG — Tiles032
+CC0 1.0
+1K–8K JPG/PNG PBR
+Carrelage métro vert foncé brillant
+R39 (zone Hydrolitis), R41 (lueur verte)
+ambientCG — Tiles141
+CC0 1.0
+1K–8K JPG/PNG PBR
+Carrelage beige/blanc sali et taché (~2 × 2 m, juin 2026)
+R42 (Level 37.9 Polluted Pools), R38
+ambientCG — Tiles002 / Tiles068 / Tiles069
+CC0 1.0
+1K–4K (Tiles002) / PBR
+Dalles pierre blanche sol et variantes géométriques
+R19, R27 (plages antidérapantes), R43
+ambientCG — Metal032 & Fence008B
+CC0 1.0
+1K–8K PBR
+Métal gris lisse (inox échelles) ; grille métallique (~1,9 × 1,9 m)
+Échelles de bassin, R36 (grilles immergées)
+ambientCG — Concrete034 & Wood051
+CC0 1.0
+1K–16K / 8K PBR
+Béton/plâtre gris clair lisse (~1,1 m × 55 cm) ; bois lisse foncé
+Plafonds R14/R20, R32–R33, R45 (boiseries)
+Poly Haven — concrete_tile_facade & brushed_concrete_2
+CC0
+Jusqu'à 8K (EXR/PNG/JPG)
+Dalles béton architecturales ; béton brossé mat patiné
+R20, R32–R33 (locaux techniques), R38
+Poly Haven — worn_plaster_wall & grey_plaster_03
+CC0
+Jusqu'à 8K PBR
+Enduits et plâtres bruts pour zones hybrides/dégradées
+Plafonds humides, R38, R42
+Poly Haven — rusty_metal_sheet
+CC0
+Jusqu'à 16K PBR
+Tôle métallique corrodée bleu-gris
+R32, R33, R36 (machinerie corrodée), R42
+Poly Haven — wood_floor_worn & lacquered_cherry_wood
+CC0
+Jusqu'à 8K PBR
+Planches de pin usées et bois de cerisier verni
+R31 (Sauna), R45 (Hôtel inondé Ch. 0)
+Poly Haven — checkered_pavement_tiles & floor_tiles_09
+CC0
+Jusqu'à 16K / 8K PBR
+Pavés damier béton ; dalles carrées à joints marqués
+R44, plages extérieures R43
+GitHub — amini-allight/poolrooms-textures
+CC0 1.0
+PBR dédiées Poolrooms
+Créées from scratch par Amini Allight (compagnon de backrooms-textures, rendu sous Godot Forward+)
+Kit de démarrage immédiat pour R01–R19
+itch.io — GibbonGL & Luna Tile Works / lesed (Samplers)
+CC0 (GibbonGL) / Gratuit (Samplers)
+64–256 px (+ normal maps)
+Textures rétro PSX Poolrooms (dont 4 états : propre, humide, usé, détérioré chez Luna Tile Works)
+Mode rétro / PSX optionnel et masques de dégradation
+
+Kits modulaires 3D et accessoires vérifiés (GitHub, itch.io, Sketchfab)
+Source & Nom du kit / modèle
+Licence
+Contenu & Format
+Usage et précautions Godot 4
+itch.io — HUMROOMS (Kerem Albayrak)
+CC0
+74 pièces modulaires low-poly (couloirs jaunes, Poolrooms, mall vide), plafonds lumineux, compatible Godot 4/GLB
+Prototypage rapide gratuit ; l'auteur déclare ouvertement une assistance IA lors de la conception.
+itch.io — LULLARCH (Kerem Albayrak)
+CC0
+86 pièces modulaires surréalistes (arches, portes lumineuses, tunnels annulaires), Godot 4/GLB
+Adapté aux archétypes R15, R17 et Famille 8 (assistance IA déclarée).
+GitHub — rfsheffer/PoolRooms
+MIT (code)
+Mod Lethal Company : 13+ variantes de salles, échelles utilisables, vannes vapeur, casiers, portes
+Projet Unity/DunGen, utile comme référence de découpage modulaire et d'accessoires interactifs.
+itch.io — Packs commerciaux PSX (Lowbit Lab, Cenji, CozyRic)
+Licence commerciale payante ($1,50–$6,99)
+PSX Liminal Mall & Pools (89 modèles, grille stricte 4 m, GLB/FBX/.blend), Backrooms Level 37-Poolrooms Kit
+Pertinent pour un rendu stylisé PS1/low-poly ; grille de 4 m directement divisible par le pas de 2 m.
+Sketchfab — Pool ladder (a040fbd9...) & SweetHome3D (18d61580...)
+CC BY 4.0 / CC BY-SA
+Échelles de piscine en inox prêtes à l'import glTF
+Usage commercial autorisé avec attribution (CC BY-SA impose le partage à l'identique sur les dérivés du modèle).
+Sketchfab — Tower By Mohammad Rajabloo (tag POOLROOMS)
+CC BY-ND
+Tour Poolrooms (7,1k triangles, août 2026)
+Usage commercial autorisé sans modification ni redistribution du modèle (clause NoDerivs).
+Sketchfab — Drain (mprog), Iced swimming pool
+CC BY-NC-SA
+Bonde de fond, bassin
+Usage non commercial uniquement : à exclure d'un jeu commercial et à modéliser en primitives simples sous Blender.
+
+3.3 Suite de shaders Godot 4 : optique de l'eau, triplanaire et post-traitement VHS
+Le réalisme visuel des Poolrooms repose davantage sur la physique optique de l'eau et la continuité géométrique des joints de carrelage que sur la densité polygonale des pièces. Trois relations physiques calibrent le shader aquatique Godot 4. Premièrement, la loi de Beer-Lambert décrit l'absorption exponentielle de la lumière en fonction de la profondeur ￼ (en mètres) et du vecteur d'extinction spectrale ￼ : [1][2][3][4][5]
+Avec un vecteur d'extinction calibré pour une eau de piscine claire (0,45 m⁻¹ dans le rouge, 0,14 m⁻¹ dans le vert, 0,10 m⁻¹ dans le bleu), le rouge chute à 50,9 % dès 1,50 m et à 2,7 % à 8,00 m, faisant basculer organiquement le carrelage blanc immergé du turquoise lumineux (⁠#A2DDE6⁠ à 1 m) vers le bleu soutenu (⁠#2A91AA⁠ à 4 m) puis l'abysse quasi noir (⁠#012F4C⁠ à 12 m). Deuxièmement, la réflectance de Fresnel (approximation de Schlick) pour l'interface air/eau (indice de réfraction 1,333, soit une réflectance normale ￼ ou 2,04 %) régit la balance transparence/miroir selon l'angle d'incidence ￼ :
+L'eau reste ainsi très transparente à la verticale (2,04 % à 0°, 2,25 % à 45°) puis devient hautement réfléchissante aux angles rasants (23,95 % à 75°, 64,13 % à 85°), signature optique des longs couloirs inondés R01. Troisièmement, lorsque la caméra plonge sous la surface (R05, R26, R34) et regarde vers le haut, la fenêtre de Snell (Snell's Window) confine la vision de l'air hors de l'eau à un cône d'angle critique :
+Au-delà de 48,61° par rapport à la verticale, la réflexion interne totale transforme le dessous de la surface d'eau en un miroir sombre réfléchissant les parois immergées. [1][2][3][4][5]
+Plusieurs shaders communautaires vérifiés sur ⁠godotshaders.com⁠ fournissent des bases éprouvées pour Godot 4 : Absorption Based Stylized Water par ⁠Malido⁠ (octobre 2024 : absorption par profondeur, interaction joueur et caustiques en coordonnées monde), Realistic Water with Traced and Simple Reflection and Refraction (V2) par ⁠smallcableboi⁠ (mars 2026 : SSR, réfraction et fenêtre de Snell reprise de ⁠tentabrobpy⁠), et Realistic Water Shader with Foam, Droplets, Caustics, Waves par ⁠lonely_studios⁠ (novembre 2025, licence CC0, testé Godot 4.4–4.5). Les deux squelettes GLSL ci-dessous constituent des modèles de référence prêts à être adaptés dans Godot 4.3+ pour le carrelage triplanaire avec ligne humide capillaire et l'eau Beer-Lambert + caustiques + fenêtre de Snell : [1][2][3]
+Côté coût GPU, l'échantillonnage stochastique (Stochastic Hex-Tiling, comme dans le shader Triplanar Stochastic Terrain Shader de ⁠DevUndead⁠ sur ⁠godotshaders.com⁠) élimine la répétition de motif au prix d'une perte de performances rapportée par un utilisateur autour de 30 à 35 % par rapport à un triplanaire classique. Dans les Poolrooms, où la géométrie orthogonale des joints est justement l'effet visé, un triplanaire standard (inspiré de ⁠Caaz⁠) enrichi d'une simple modulation basse fréquence de rugosité offre un bien meilleur compromis. [1]
+Pour les ondes dynamiques générées par le joueur, deux architectures coexistent sous Godot 4. La première utilise une caméra orthographique dans un ⁠SubViewport⁠ filtré sur un calque dédié pour capturer les sillages ; pour résoudre l'équation d'onde 2D par double-buffering, le dépôt ⁠Namey5/godot-interactive-water⁠ (Godot 4.3) emploie deux ⁠SubViewport⁠ imbriqués se référençant mutuellement, car une ⁠ViewportTexture⁠ ne peut échantillonner son propre viewport. L'auteur souligne néanmoins des limites importantes : la simulation reste dépendante du framerate et de la résolution, et fragile au paramétrage. La seconde approche, nettement préférable sous Godot 4.3+ (Forward+), consiste à exécuter l'équation d'onde 2D dans un Compute Shader (⁠RenderingDevice⁠) sur des textures flottantes en ping-pong cadencées à pas fixe (30 ou 60 Hz), ce qui stabilise la physique indépendamment du framerate et permet de réfléchir les ondes contre les murs de chaque pièce. [1][2]
+Concernant le post-traitement VHS / Camcorder (Found Footage), les shaders ⁠CanvasLayer⁠ + ⁠ColorRect⁠ de ⁠godotshaders.com⁠ (CRT + VHS Effects CC0 par ⁠doffu⁠, août 2025 ; VHS with wiggle et Interlaced Video par ⁠cyanone⁠) convertissent l'image en espace YIQ pour simuler la perte chroma, le tremblement horizontal (wiggle) et le peignage entrelacé. Des retours d'utilisateurs signalent toutefois sur VHS with wiggle une dépendance à la résolution du paramètre smear ainsi qu'une rupture de transparence (⁠final.a = 1.0⁠) dans les ⁠SubViewport⁠ sous Godot 4.4.1. Sous Godot 4.3+ (Forward+/Mobile), il est donc recommandé d'implémenter le filtre VHS/aberration chromatique/grain dans un ⁠CompositorEffect⁠ attaché au ⁠WorldEnvironment⁠ ou à la ⁠Camera3D⁠ : exécuté par compute shader sur le ⁠RenderingDevice⁠ (thread de rendu), il évite les conflits de ⁠SceneTree⁠, laisse les menus d'interface intacts et réduit le surcoût de passe. [1][2]
+3.4 Architecture audio spatialisée et banques sonores vérifiées pour Godot 4
+Comme le souligne Antti Järvinen (Tensori), l'expérience des Poolrooms repose autant sur l'écoute des échos et des matériaux que sur l'image. Le système audio Godot 4 doit concilier des réverbérations adaptées au volume de chaque pièce (2,05 s en sauna jusqu'à 15,06 s en hall cathédrale), une occlusion crédible derrière les angles et piliers, et une polyphonie légère pour les gouttes, pas et clapotis.
+Arbitrage moteur audio : Natif Godot 4 contre Steam Audio / FMOD (état fin 2026)
+Option d'architecture
+Mécanisme technique
+Avantages
+Limites & État à décembre 2026
+1. Pipeline natif Godot 4 (Recommandé pour GDScript pur)
+Un nœud Area3D par pièce avec reverb_bus_enabled = true et reverb_bus_uniformity routant vers 5–6 bus pré-calibrés (AudioEffectReverb) ; AudioStreamPolyphonic pour gouttes/pas/éclaboussures ; occlusion par 1–3 raycasts (RayCast3D ou intersect_ray) par source active pilotant un AudioEffectLowPassFilter et l'atténuation.
+100 % natif, multiplateforme (Windows, Linux, macOS, consoles), coût CPU faible, compatible avec le basculement Réalisme ↔ Anomalie Sublimity.
+Pas de diffraction physique exacte autour des virages en L ni de HRTF binaural natif.
+2. stechyo/godot-steam-audio (GDExtension)
+Encapsule le SDK open-source Valve Steam Audio (Apache-2.0) : HRTF binaural, occlusion géométrique, transmission et réflexions dynamiques.
+Simulation acoustique physique très convaincante dans les couloirs carrelés.
+Risque critique : dépôt archivé en lecture seule le 7 octobre 2026 (état alpha, instabilités signalées, Linux/Windows uniquement, coût CPU élevé sans baking des sondes). Déconseillé en production sans fork maintenu en interne.
+3. Godot 4 (C#) + FMOD Studio + Steam Audio
+Intégration FMOD (module FMOD GD4 ou C# P/Invoke) couplée au plugin officiel Steam Audio pour FMOD (accélération Embree / Radeon Rays).
+Qualité AAA, HRTF, pathing autour des angles en L, mixage adaptatif et stabilité commerciale éprouvée.
+Exige un projet Godot C# (ou compilation moteur C++) et le respect des conditions de licence FMOD.
+
+Dans le pipeline natif Godot 4, six bus de réverbération configurés dans ⁠AudioServer⁠ suffisent à couvrir le spectre acoustique des 48 archétypes : ⁠Reverb_Dry_Wood⁠ (⁠room_size = 0.35⁠, ⁠damping = 0.65⁠, ~2,1 s pour R31/R45), ⁠Reverb_Tunnel⁠ (⁠room_size = 0.60⁠, ⁠damping = 0.25⁠, ~4,5 s pour R04/R05/R37), ⁠Reverb_Corridor⁠ (⁠room_size = 0.72⁠, ⁠damping = 0.20⁠, ~6,5 s pour R01–R03/R21), ⁠Reverb_Pool⁠ (⁠room_size = 0.85⁠, ⁠damping = 0.15⁠, ~10,5 s pour R07–R12), ⁠Reverb_Cathedral⁠ (⁠room_size = 0.98⁠, ⁠damping = 0.10⁠, ~14,5 s pour R14/R18/R26) et ⁠Reverb_Sublimity_Anomalous⁠ (⁠wet = 0.08⁠, passe-bas à 2,2 kHz) pour l'étouffement anormal décrit par Wikidot. Lorsque la caméra passe sous ⁠water_level_y⁠, un filtre passe-bas global sur le bus Master (coupure à 350–500 Hz) se superpose à une boucle subaquatique dédiée. [1][2][3][4][5]
+Répertoire vérifié des banques et fichiers audio (licences contrôlées à fin 2026)
+Source & Ressource
+Licence & Conditions juridiques
+Contenu exploitable pour les Poolrooms
+Sonniss — GameAudioGDC 2026 & Archives (2015–2024)
+Royalty-Free commercial sans attribution (Licence v2.0 en vigueur au 27 août 2026) ; redistribution brute et entraînement IA/ML strictement interdits
+Bundle 2026 : 7,47 Go+ (347+ fichiers pro ; aucun bundle en 2025) ; archives 2024 (23,5 Go), 2021–2023 (38,7 Go), 2020 (48,2 Go). Idéal pour foley d'eau, pas, vannes, portes et machinerie (consigner date et archive source dans un AUDIO_CREDITS.txt interne).
+Freesound — DCSFX #366159 (Underwater [Loop] AMB.wav)
+CC0 (Domaine public)
+Boucle subaquatique profonde (notée 4,9/5), prête pour la plongée (R05, R34–R36).
+Freesound — Sadiquecat #810873 (ventilation, 68 min)
+CC0 (Domaine public)
+Enregistrement continu de 68 min (Ogg Vorbis 239,9 Mo) de ventilation/HVAC 220 V à découper en nappes sans répétition pour R32–R33 et les couloirs.
+Freesound — lwdickens #269003 (water-splash-2.wav)
+CC0 (Domaine public)
+Éclaboussure d'eau utilisable en couche polyphonique pour les déplacements en bassin et réceptions de toboggans.
+Freesound — Fission9 #504641 (Underwater Ambience) & magnus589 (Footsteps on concrete floor)
+Vérifier la licence CC0/CC-BY sur la fiche au téléchargement (Freesound mêle CC0, CC-BY et CC-BY-NC)
+Nappe subaquatique grave filtrée passe-bas ; pas secs sur sol dur à passer dans les bus Reverb_Dry et Reverb_Corridor.
+Freesound / 97PercentFire (Swimming Pool Reverb IR)
+Vérifier la licence sur le site de l'auteur
+Réponse impulsionnelle (IR) de piscine couverte réelle, exploitable dans un moteur de convolution (FMOD ou pré-traitement) pour restituer les modes résonants métalliques d'un vrai natatorium.
+itch.io — PSX Liminal SFX - Free Mini Pack (psxyard)
+Gratuit (vérifier conditions sur la page itch.io)
+10 sons synthétisés liminaux : bourdonnement fluorescent, conduits HVAC, grondements, grincements de portes (adapté à R28–R30, R37–R38, R48).
+
+En feuille de route de production sous Godot 4.3+, la mise en œuvre la plus robuste consiste à démarrer par un noyau de 12 à 16 prefabs couvrant les familles 1 à 4 et 6 sur une grille stricte de 2,0 m avec des parois de 0,50 m et des ⁠BoxOccluder3D⁠ intégrés, habillés par le duo ⁠Tiles107⁠ / ⁠Tiles132A⁠ (ambientCG CC0) via les shaders triplanaire et Beer-Lambert/Snell, puis à verrouiller la topologie par ⁠SoftlockValidator⁠ et le pipeline audio natif par ⁠Area3D⁠ avant de déployer progressivement les annexes réelles, sous-niveaux et salles surréalistes jusqu'aux 48 archétypes du profil Étendu.
+
+1, https://news.northeastern.edu/2025/06/17/dream-pools-viral-jared-pike/ (Dream Pools Creator Jared Pike Finds Viral Fame With Surreal Art)
+2, https://www.reddit.com/r/liminalpools/comments/1qia7qf/dream_pool_45/ (Dream Pool 45 : r/liminalpools - Reddit)
+3, https://backrooms-wiki.wikidot.com/level-37 (Level 37 - "Sublimity" - The Backrooms Wiki - Wikidot)
+4, https://tensori.itch.io/pools/comments (Comments 64 to 25 of 64 - POOLS by tensori - itch.io)
+5, https://steamcommunity.com/app/2663530/announcements/ (POOLS - Steam Community)
+6, https://docs.godotengine.org/fr/4.5/classes/class_environment.html (Environment — Documentation de Godot Engine (4.5) en français)
+7, https://docs.godotengine.org/es/4.x/classes/class_renderingserver.html (RenderingServer - Godot Docs)
+8, https://github.com/stechyo/godot-steam-audio (stechyo/godot-steam-audio: Immersive spatial audio extension for)
+9, https://docs.godotengine.org/fr/4.x/classes/class_area3d.html (Area3D — Documentation de Godot Engine (4.x) en français)
+10, https://www.reddit.com/r/godot/comments/1ptjexo/godot_steam_audio_fmod_c_integration/ (Godot + Steam Audio + FMOD C# Integration - Reddit)
+11, https://gamedevdb.com/tools/steam-audio (Steam Audio – GameDevDB)
+12, https://www.seaart.ai/it/search/model/liminal%20space%20airport (liminal space airport - Modelli gratuiti per la generazione di)
+13, https://www.reddit.com/r/LiminalSpace/comments/u04ky7/alicante_spain_la_muralla_roja/ (Alicante, Spain (La Muralla Roja) : r/LiminalSpace - Reddit)
+14, https://backrooms.fandom.com/wiki/Level_37.73 (Level 37.73: "Faded Pools" - Backrooms Wiki - Fandom)
+15, https://escapethebackrooms.fandom.com/wiki/Level_37_Guide (Level 37 Guide - Escape The Backrooms Wiki - Fandom)
+16, https://www.youtube.com/watch?v=Rll9kYJJRlo (Dreamcore Dreampools: ALL Achievements + Red Pools ... - YouTube)
+17, https://news.northeastern.edu/2025/06/17/dream-pools-viral-jared-pike/ (Dream Pools Creator Jared Pike Finds Viral Fame With Surreal Art)
+18, https://www.craiyon.com/pt/image/bIYDWwrNQf-DiXoYOXvRlA (Jared Pike's dream pools no Craiyon)
+19, https://resources.fina.org/fina/document/2022/02/08/77c3058d-b549-4543-8524-ad51a857864e/210805-Facilities-Rules_clean.pdf (FINA FACILITIES RULES)
+20, https://poolpak.com/wp-content/uploads/2021/07/PoolPak-Natatorium-Design-Guide.pdf (Natatorium Design Guide | PoolPak)
+21, https://speqtris.sport/en/sports-2/swimming-pool-lighting/ (Swimming Pool Lighting - Speqtris Sport)
