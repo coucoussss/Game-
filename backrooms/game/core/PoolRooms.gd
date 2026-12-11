@@ -857,58 +857,111 @@ static func _r27(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 		_ceil_grid(pg, c, c.rect().grow(-2.0), 5.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.6, "d": 0.6})
 	g.free_pts.append(_cc(c))
 
+# annexe seche a l'echelle du rapport : la piece (dims de l'archetype) est creusee dans la masse au
+# centre de la salle, reliee aux seuils par des couloirs de 2,4 m (les vestiaires, douches et WC
+# occupaient toute la cellule de 24 m : un hall vide avec une rangee de casiers, capture m19)
+static func _annex_room(pg: BkrPoolGen, c: BkrPoolGen.Cell, size: Vector2) -> Rect2:
+	var ctr := _cc(c)
+	_carve(pg, c, 2.4, ctr)
+	var r := _rect_c(ctr, size)
+	pg.g._r_rect(r.position.x, r.position.y, r.end.x, r.end.y, 1)
+	pg.g.free_pts.append(ctr)
+	return r
+
+# rangee de mobilier le long de x, decoupee hors des bandes de passage : les couloirs de _carve
+# entrent a l'abscisse de chaque seuil nord/sud et a l'ordonnee de chaque seuil est/ouest ;
+# aucune rangee adossee a un mur ne doit les boucher
+static func _row_x(pg: BkrPoolGen, c: BkrPoolGen.Cell, x0: float, x1: float, z0: float, z1: float, extra: Dictionary, wall: bool = true) -> void:
+	if not wall:
+		# rangee interieure, ouverte a ses deux bouts : on la contourne toujours
+		pg.g._blk(x0, z0, x1, z1, extra)
+		return
+	var bx: Array = []
+	var bz: Array = []
+	for o in c.ops:
+		var p: Vector2 = o["p"]; var n: Vector2 = o["n"]
+		var hw := maxf(float(o["w"]), 2.4) * 0.5 + 0.2
+		if absf(n.x) > 0.5:
+			bz.append([p.y - hw, p.y + hw])
+		else:
+			bx.append([p.x - hw, p.x + hw])
+	for iv in bz:
+		if z1 > float(iv[0]) and z0 < float(iv[1]):
+			return
+	var parts: Array = [[x0, x1]]
+	for iv in bx:
+		var nxt: Array = []
+		for q in parts:
+			var a := float(q[0]); var b := float(q[1])
+			if b <= float(iv[0]) or a >= float(iv[1]):
+				nxt.append(q)
+				continue
+			if float(iv[0]) - a > 0.3: nxt.append([a, float(iv[0])])
+			if b - float(iv[1]) > 0.3: nxt.append([float(iv[1]), b])
+		parts = nxt
+	for q in parts:
+		pg.g._blk(float(q[0]), z0, float(q[1]), z1, extra)
+
 static func _r28(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
-	# vestiaires collectifs : rangees de casiers metalliques et bancs, tubes 4 000 K
+	# vestiaires collectifs (14 x 6 m au rapport) : casiers adosses aux deux longs murs et deux
+	# rangees de part et d'autre de l'allee centrale, tubes 4 000 K
 	var g := pg.g
 	_dry_base(pg, c)
-	var rows := 3
-	for r in rows:
-		var z := c.z0 + 6.0 + r * 5.0
-		for k in 2:
-			var x0 := c.x0 + 3.0 + k * 10.0
-			g._blk(x0, z - 0.25, x0 + 8.0, z + 0.25, {"y0": DRY_Y, "h": 1.9, "kind": "locker"})
-			# bancs de vestiaire (Poly Haven, CC0)
-			for b in 3:
-				_prop(pg, x0 + 1.6 + b * 2.4, z + 1.4, "bench", 0)
+	var r := _annex_room(pg, c, Vector2(14.0, 8.0))
+	var lx0 := r.position.x + 0.6; var lx1 := r.end.x - 0.6
+	var lk := {"y0": DRY_Y, "h": 1.9, "kind": "locker"}
+	# casiers adosses aux deux longs murs et une rangee de part et d'autre de l'axe, hors passages
+	for z: float in [r.position.y + 0.3, r.end.y - 0.3]:
+		_row_x(pg, c, lx0, lx1, z - 0.25, z + 0.25, lk)
+	var cz := r.get_center().y
+	for side: float in [-1.0, 1.0]:
+		_row_x(pg, c, lx0 + 1.2, lx1 - 1.2, cz + side * 1.6 - 0.25, cz + side * 1.6 + 0.25, lk, false)
 	if c.lit:
-		_ceil_grid(pg, c, c.rect().grow(-2.0), 5.0, "tube", pg.lux_of(c), pg.kelvin_of(c), {"len": 1.5})
-	g.free_pts.append(Vector2(c.x0 + 12.0, c.z0 + 4.0))
+		_ceil_grid(pg, c, r.grow(-1.0), 3.0, "tube", pg.lux_of(c), pg.kelvin_of(c), {"len": 1.5})
+	g.free_pts.append(Vector2(r.get_center().x, r.position.y + 1.6))
 
 static func _r29(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
-	# galerie de douches et pediluve (longueur >= 2,20 m, mains courantes a 0,80 et 1,00 m)
+	# galerie de douches (10 x 4 m au rapport) et pediluve (longueur >= 2,20 m, mains courantes a
+	# 0,80 et 1,00 m)
 	var g := pg.g
 	_dry_base(pg, c)
-	var z0 := c.z0 + 9.0; var z1 := z0 + 4.0
-	g._blk(c.x0 + 3.0, z0 - 0.1, c.x0 + C - 3.0, z0 + 0.1, {"y0": DRY_Y, "h": 2.0, "kind": "pool_subway"})
-	for k in 14:
-		var x := c.x0 + 4.0 + k * 1.2
+	var r := _annex_room(pg, c, Vector2(12.0, 7.0))
+	var z0 := r.position.y + 0.15
+	_row_x(pg, c, r.position.x + 0.8, r.end.x - 0.8, z0 - 0.1, z0 + 0.1, {"y0": DRY_Y, "h": 2.0, "kind": "pool_subway"})
+	var n := int((r.size.x - 2.0) / 1.2)
+	for k in n:
+		var x := r.position.x + 1.4 + k * 1.2
 		g._blk(x - 0.04, z0 + 0.1, x + 0.04, z0 + 0.4, {"y0": DRY_Y + 2.05, "h": 0.06, "kind": "frame", "nocol": true})
 		g._blk(x - 0.015, z0 + 0.1, x + 0.015, z0 + 0.14, {"y0": DRY_Y + 0.9, "h": 1.15, "kind": "frame", "nocol": true})
-	# pediluve : le fond descend a 0,16 m, sous le plan d'eau (6 cm d'eau)
-	var pd := Rect2(c.x0 + 10.0, z1 + 1.0, 4.0, 2.6)
+	# pediluve au bout de la galerie : le fond descend a 0,16 m, sous le plan d'eau (6 cm d'eau)
+	var pd := Rect2(r.get_center().x - 2.0, r.end.y - 2.8, 4.0, 2.6)
 	pg.slab_hole(c, pd)
 	g._blk(pd.position.x, pd.position.y, pd.end.x, pd.end.y, {"h": DRY_Y - 0.12, "kind": "floor"})
 	for hy: float in [0.8, 1.0]:
 		for sx: float in [0.0, 4.0]:
 			g._blk(pd.position.x + sx - 0.025, pd.position.y, pd.position.x + sx + 0.025, pd.end.y, {"y0": DRY_Y + hy, "h": 0.04, "kind": "inox", "nocol": true})
 	if c.lit:
-		_ceil_grid(pg, c, Rect2(c.x0 + 3.0, z0, C - 6.0, 4.0), 3.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.3, "d": 0.3})
-		_ceil_grid(pg, c, Rect2(c.x0 + 3.0, z1 + 1.0, C - 6.0, 8.0), 6.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.3, "d": 0.3})
+		_ceil_grid(pg, c, Rect2(r.position.x + 1.0, z0, r.size.x - 2.0, 1.5), 2.4, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.3, "d": 0.3})
+		_ceil_grid(pg, c, Rect2(r.position.x + 1.0, z0 + 2.5, r.size.x - 2.0, 3.5), 3.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.3, "d": 0.3})
 
 static func _r30(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
-	# sanitaires carreles : 5 cabines, lavabos, miroir sombre, reglettes froides bourdonnantes
+	# sanitaires carreles (7 x 5 m au rapport) : 5 cabines au fond, lavabos et miroir sombre en face,
+	# reglettes froides bourdonnantes
 	var g := pg.g
 	_dry_base(pg, c)
-	var x0 := c.x0 + 6.0; var z0 := c.z0 + 4.0
+	var r := _annex_room(pg, c, Vector2(8.0, 6.0))
+	var x0 := r.position.x + 0.9; var z0 := r.position.y + 0.1
+	# cabines : cloisons et portes fermees (sans collision : elles ne bouchent jamais un passage)
 	for k in 6:
-		g._blk(x0 + k * 1.2 - 0.025, z0, x0 + k * 1.2 + 0.025, z0 + 1.6, {"y0": DRY_Y + 0.15, "h": 1.85, "kind": "locker"})
-	g._blk(x0 - 0.02, z0 - 0.02, x0 + 6.0, z0 + 0.03, {"y0": DRY_Y, "h": 2.0, "kind": "pool_subway"})
+		g._blk(x0 + k * 1.2 - 0.025, z0, x0 + k * 1.2 + 0.025, z0 + 1.6, {"y0": DRY_Y + 0.15, "h": 1.85, "kind": "locker", "nocol": true})
+	_row_x(pg, c, x0 - 0.02, x0 + 6.0, z0 + 1.6, z0 + 1.65, {"y0": DRY_Y + 0.15, "h": 1.85, "kind": "locker"})
+	var zs := r.end.y - 0.1
 	for k2 in 4:
-		g._blk(x0 + k2 * 1.5, c.z0 + 12.0, x0 + k2 * 1.5 + 0.6, c.z0 + 12.45, {"y0": DRY_Y + 0.75, "h": 0.12, "kind": "trim"})
-	g._blk(x0 - 0.2, c.z0 + 12.45, x0 + 6.0, c.z0 + 12.5, {"y0": DRY_Y + 1.1, "h": 0.9, "kind": "dark", "nocol": true})
-	g.damp.append([x0 + 2.0, c.z0 + 10.0, 0.6])
+		_row_x(pg, c, x0 + 0.3 + k2 * 1.5, x0 + 0.9 + k2 * 1.5, zs - 0.45, zs, {"y0": DRY_Y + 0.75, "h": 0.12, "kind": "trim"})
+	g._blk(x0, zs - 0.05, x0 + 6.2, zs, {"y0": DRY_Y + 1.1, "h": 0.9, "kind": "dark", "nocol": true})
+	g.damp.append([r.get_center().x, r.get_center().y + 0.8, 0.6])
 	if c.lit:
-		_ceil_grid(pg, c, c.rect().grow(-3.0), 6.0, "tube", pg.lux_of(c), pg.kelvin_of(c), {"len": 1.2, "buzz": true})
+		_ceil_grid(pg, c, r.grow(-1.0), 2.5, "tube", pg.lux_of(c), pg.kelvin_of(c), {"len": 1.2, "buzz": true})
 
 static func _r31(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	# sauna bois (lambris 15 x 90 mm, 2,0-2,3 m sous plafond) et vapeur ; porte vitree

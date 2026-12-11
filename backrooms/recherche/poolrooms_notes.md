@@ -263,3 +263,22 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   - bouée d'environ 75 cm, corde pendante ;
   - coffrets électriques (le modèle Poly Haven est un coffret mural de 40 cm) ;
   - chaises, canard et statues de R47 (gravité renversée, voulue).
+
+## Passes 33 et 34 : annexes sèches à l'échelle du rapport
+
+- Défaut : les vestiaires (R28, 14 × 6 m au rapport), les douches (R29, 10 × 4 m) et les sanitaires
+  (R30, 7 × 5 m) occupaient chacun toute la cellule de 24 m. On voyait un immense hall vide avec une
+  rangée de casiers ou une cloison.
+- Correctif (`_annex_room`) : la pièce est creusée dans la masse, au centre, aux dimensions du rapport
+  légèrement élargies (14 × 8, 12 × 7 et 8 × 6 m). Elle est reliée aux seuils par des couloirs de
+  2,4 m (`_carve`).
+- `_row_x` découpe les rangées adossées aux murs hors des entrées de couloir, pour qu'aucun casier ne
+  bouche un passage ; les rangées intérieures sont ouvertes à leurs deux bouts. Les cloisons des
+  cabines de WC n'ont pas de collision.
+- Résultat (`poolrooms_avant_apres_annexes.jpg`) :
+  - R28 : une allée de vestiaire entre deux rangées de casiers ;
+  - R29 : une galerie de douches avec pédiluve ;
+  - R30 : des cabines face aux lavabos.
+- Le validateur anti-piège passe. Notes : R28 6,5 → 7,5, R29 7 → 7,5, R30 6,5 → 7,5.
+- Plan 7 → 7,5. Restent le sauna R31 (cabine posée dans un hall de 24 m) et la plage R27.
+- Les vues de R28, R29 et R30 de la liste de mesure sont maintenant prises au centre de la pièce.
