@@ -967,6 +967,9 @@ static func _r31(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	# sauna bois (lambris 15 x 90 mm, 2,0-2,3 m sous plafond) et vapeur ; porte vitree
 	var g := pg.g
 	_dry_base(pg, c)
+	# antichambre de 14 x 12 m creusee dans la masse autour de la cabine (elle tronait seule dans
+	# un hall de 24 m) ; 2 a 4 m de degagement autour de la cabine, porte au nord
+	var ante := _annex_room(pg, c, Vector2(14.0, 12.0))
 	var r := Rect2(c.x0 + 8.0, c.z0 + 8.0, 8.0, 6.0)
 	var hh := 2.3
 	var door_c := r.position.x + 4.0
@@ -982,7 +985,7 @@ static func _r31(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	pg.fogs.append({"x": r.get_center().x, "z": r.get_center().y, "w": r.size.x, "d": r.size.y, "y": DRY_Y + hh * 0.5, "h": hh, "density": 0.35, "albedo": [0.95, 0.93, 0.9]})
 	c.edge("floor", "sauna", true)
 	if c.lit:
-		_ceil_grid(pg, c, c.rect().grow(-2.0), 7.0, "ceil", 200.0, 4500.0, {"w": 0.6, "d": 0.6})
+		_ceil_grid(pg, c, ante.grow(-1.0), 4.0, "ceil", 200.0, 4500.0, {"w": 0.6, "d": 0.6})
 
 static func _r32(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	# local technique de filtration (DIN 19643) : filtres a sable cylindriques, tuyauteries, vannes

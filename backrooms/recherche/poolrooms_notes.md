@@ -282,3 +282,14 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
 - Le validateur anti-piège passe. Notes : R28 6,5 → 7,5, R29 7 → 7,5, R30 6,5 → 7,5.
 - Plan 7 → 7,5. Restent le sauna R31 (cabine posée dans un hall de 24 m) et la plage R27.
 - Les vues de R28, R29 et R30 de la liste de mesure sont maintenant prises au centre de la pièce.
+
+## Passes 35 et 36 : la grille creusée appliquée à toutes les annexes
+
+- R31 (sauna) restait inchangé : la grille creusée n'est émise que pour les salles de la liste
+  `CARVED`. R28 avait marché par hasard, une salle creusée voisine se trouvant dans le même morceau.
+- R28, R29, R30 et R31 rejoignent `CARVED`. En conséquence, le budget de lumière ne pose plus de puits
+  dans leur masse pleine.
+- Le sauna a maintenant une antichambre de 14 × 12 m, avec 2 à 4 m de dégagement autour de la cabine
+  et la porte au nord.
+- Les quatre annexes sont des pièces fermées sur toutes les captures (`poolrooms_avant_apres_annexes.jpg`).
+  R31 6,5 → 7,5.

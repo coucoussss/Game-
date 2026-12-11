@@ -93,7 +93,7 @@ static func has_conn(id: String, t: String) -> bool:
 # salles a sol sec (plage surelevee a DRY_Y) : annexes, damier, plancher de verre, gradins...
 const DRY_ROOMS := ["R12", "R20", "R24", "R26", "R27", "R28", "R29", "R30", "R31", "R32", "R44", "R46"]
 # salles creusees dans la masse (couloirs, tunnels, sous-sols) ; les autres occupent toute la salle
-const CARVED := ["R01", "R02", "R03", "R04", "R05", "R06", "R09", "R10", "R23", "R24", "R33", "R37", "R38", "R42", "R45", "R48"]
+const CARVED := ["R01", "R02", "R03", "R04", "R05", "R06", "R09", "R10", "R23", "R24", "R28", "R29", "R30", "R31", "R33", "R37", "R38", "R42", "R45", "R48"]
 const BIG := ["R14", "R18", "R20"]
 const DARK := ["R04", "R37", "R38"]
 const ANNEX := ["R28", "R29", "R30", "R31"]
