@@ -249,7 +249,9 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 			m._pool_seed = p_seed; m._pool_H = H; m._pool_wl = wl
 			m.carpet = _pool_mat("pool_white", white, 0.18, wl, 1.0, false, p_seed, H)
 			m.wallpaper = _pool_mat("pool_white", white, 0.10, wl, 1.0, true, p_seed, H)
-			m.ceiling = _pool_mat("pool_white", Color(0.93, 0.945, 0.952), 0.16, wl, 1.0, false, p_seed, H)
+			# plafond R 0,30 comme le dit le rapport (0,16 en faisait un miroir : canard et bouee
+			# s'y refletaient a l'envers par le SSR, capture m27)
+			m.ceiling = _pool_mat("pool_white", Color(0.93, 0.945, 0.952), 0.30, wl, 1.0, false, p_seed, H)
 			m.baseboard = _pool_mat("pool_white", Color(0.94, 0.955, 0.96), 0.12, wl, 1.0, true, p_seed, H)
 			m.pool_dark = _pool_mat("pool_dark", Color(1, 1, 1), 0.14, wl, 0.6, true, p_seed, H)
 			m.pool_blue = _pool_mat("pool_blue", Color(0.85, 0.95, 1.0), 0.16, wl, 1.0, true, p_seed, H)

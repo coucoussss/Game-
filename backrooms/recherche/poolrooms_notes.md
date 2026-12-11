@@ -234,3 +234,16 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
 - Après : pic de −38 dBFS, aucun saut (image `poolrooms_son_clic_boucle.png`).
 - Son : 7 → 7,5. La réverbération propre à chaque salle et les gouttes restent à mesurer de la même
   façon, avant d'aller plus haut.
+
+## Passes 27 à 29 : objets et plafond
+
+- Les vues d'objets de la passe 4 ont été refaites (applique, armoires, bouée, plage, statue et canard).
+- Le canard et la bouée « au plafond » de R47 sont voulus : le rapport décrit un diorama à gravité
+  renversée. Ce n'est pas un défaut.
+- Le plafond avait une rugosité de 0,16, alors que le commentaire et le rapport donnent 0,30.
+  Passé à 0,30 : les piliers de R14a, qui sortaient presque noirs (reflet sombre), redeviennent clairs
+  (`poolrooms_avant_apres_plafond_r030.jpg`). R14a : 7,5 → 8.
+- Échelle reste à 7 :
+  - les armoires électriques sont de petits boîtiers gris d'environ 40 cm ;
+  - la porte rouge des armoires plonge dans l'eau ;
+  - l'applique est minuscule à 10 m.
