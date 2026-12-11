@@ -293,3 +293,16 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   et la porte au nord.
 - Les quatre annexes sont des pièces fermées sur toutes les captures (`poolrooms_avant_apres_annexes.jpg`).
   R31 6,5 → 7,5.
+
+## Passe 37 : le clapotis du canon (règle 13)
+
+- Mesure : vitesse de phase de l'onde principale des normales = 1,9 × wave_speed / (4,2 × wave_scale).
+  Avec wave_speed à 0,4, elle valait **0,11 m/s** (onde diagonale : 0,06 m/s), sous la fourchette du
+  canon (0,15 à 0,35 m/s) : l'eau paraissait figée. L'amplitude, 10 mm crête à crête, était juste.
+- Correctif : wave_speed 0,65, soit 0,18 m/s pour l'onde principale.
+- Test ajouté : `vie : clapotis du canon (0.18 m/s, 10 mm)`.
+- Preuve en mouvement : `poolrooms_vie_eau_R36.gif` (caméra fixe, 2,5 s, enregistré par
+  `--write-movie`). Entre deux images à 2 s d'écart, l'eau change en moyenne de 6,1 niveaux de gris,
+  contre 0,9 pour le haut de l'image.
+- Vie 7 → 7,5 (l'eau ondule au rythme du canon, les reflets courent au plafond, les flotteurs tanguent,
+  les poussières dansent dans les puits).

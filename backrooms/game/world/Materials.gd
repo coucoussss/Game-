@@ -259,9 +259,11 @@ static func for_laws(laws: Laws) -> BkrMaterials:
 			m.surface_kind = "water_tile"
 			# eau : turquoise #38B6C4 vers 1-2 m, bleu-vert profond #0B3B49 au-dela de 4 m
 			m.water_mat = _make_water_mat(Color(0.22, 0.71, 0.77), Color(0.043, 0.231, 0.286), 1.4)
-			# clapotis permanent (regle 13) : 10 mm crete-a-crete, ~0,25 m/s, sans ecume
+			# clapotis permanent (regle 13) : 10 mm crete-a-crete, 0,15-0,35 m/s, sans ecume. Vitesse de
+			# phase des normales = 1,9 x wave_speed / (4,2 x wave_scale) : 0,4 donnait 0,11 m/s (eau
+			# figee) ; 0,65 donne 0,18 m/s pour l'onde principale
 			m.water_mat.set_shader_parameter("wave_amp", 0.005)
-			m.water_mat.set_shader_parameter("wave_speed", 0.4)
+			m.water_mat.set_shader_parameter("wave_speed", 0.65)
 			# eau de bassin calme : les lignes de nage du fond ondulent a peine (0,35 les tordait en gribouillis)
 			m.water_mat.set_shader_parameter("refr_strength", 0.12)
 			m.water_mat.set_shader_parameter("refr_depth", 1.0)

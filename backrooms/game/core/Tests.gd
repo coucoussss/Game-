@@ -202,6 +202,15 @@ func _t_poolrooms_runtime() -> int:
 			nrip += 1
 	f += _ok(nrip >= 1, "vie : reflets de l'eau au plafond (%d)" % nrip)
 	cvr.queue_free()
+	# regle 13 : ondulation permanente, 3-12 mm crete-a-crete, defilement 0,15-0,35 m/s (onde principale
+	# des normales : 1,9 x wave_speed / (4,2 x wave_scale))
+	var wm := BkrMaterials.for_laws(lw37).water_mat as ShaderMaterial
+	var wsp := float(wm.get_shader_parameter("wave_speed"))
+	var wsc: Variant = wm.get_shader_parameter("wave_scale")
+	var wscf := 1.6 if wsc == null else float(wsc)
+	var vph := 1.9 * wsp / (4.2 * wscf)
+	var amp := float(wm.get_shader_parameter("wave_amp")) * 2.0
+	f += _ok(vph >= 0.15 and vph <= 0.35 and amp >= 0.003 and amp <= 0.012, "vie : clapotis du canon (%.2f m/s, %.0f mm)" % [vph, amp * 1000.0])
 	return f
 
 func _ok(cond: bool, name: String) -> int:
