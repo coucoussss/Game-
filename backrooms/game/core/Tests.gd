@@ -36,6 +36,7 @@ func _init() -> void:
 	fails += _t_water_wading()
 	fails += _t_poolrooms_report()
 	fails += _t_poolrooms_runtime()
+	fails += _t_net_protocol()
 	print("\n==== ", ("TOUS LES TESTS OK" if fails == 0 else str(fails) + " ECHEC(S)"), " ====")
 	quit(fails)
 
@@ -155,6 +156,26 @@ func _t_poolrooms_report() -> int:
 	return fails
 
 # rapport 2 (4.1, 4.2, 3.4) : RLE des empreintes, generation sur thread identique, bus de reverb
+# protocole multijoueur : zones, codage, validation, économie de messages
+func _t_net_protocol() -> int:
+	print("-- protocole multijoueur")
+	var f := 0
+	f += _ok(BkrNetProtocol.zone_of("37", Vector3(10, 1, 10)) == "37:0:0", "zone d'origine")
+	f += _ok(BkrNetProtocol.zone_of("37", Vector3(-1, 1, 191)) == "37:-1:0", "zone aux coordonnées négatives")
+	f += _ok(BkrNetProtocol.zone_of("37", Vector3(192, 1, -0.1)) == "37:1:-1", "frontière de zone")
+	var d := BkrNetProtocol.decode(BkrNetProtocol.encode_pos(Vector3(1.234, 1.7, -5.678), 0.5).replace('"t":"p"', '"t":"p","id":"ab"'))
+	f += _ok(not d.is_empty() and absf(float(d["x"]) - 1.23) < 0.001 and absf(float(d["z"]) + 5.68) < 0.001, "aller-retour d'une position")
+	f += _ok(BkrNetProtocol.decode("pas du json").is_empty(), "refuse un texte invalide")
+	f += _ok(BkrNetProtocol.decode('{"t":"p","id":"a","x":"1","y":0,"z":0,"r":0}').is_empty(), "refuse une coordonnée non numérique")
+	f += _ok(BkrNetProtocol.decode('{"t":"inconnu"}').is_empty(), "refuse un type inconnu")
+	f += _ok(not BkrNetProtocol.decode('{"t":"leave","id":"a"}').is_empty(), "accepte un départ")
+	var o := Vector3(5, 1.7, 5)
+	f += _ok(not BkrNetProtocol.should_send(o, 0.0, 0.0, o + Vector3(2, 0, 0), 0.0, 0.1), "limite la fréquence d'envoi")
+	f += _ok(BkrNetProtocol.should_send(o, 0.0, 0.0, o + Vector3(2, 0, 0), 0.0, 0.3), "envoie après un déplacement")
+	f += _ok(not BkrNetProtocol.should_send(o, 0.0, 0.0, o, 0.0, 5.0), "un joueur immobile n'envoie rien")
+	f += _ok(BkrNetProtocol.should_send(o, 0.0, 0.0, o, 1.0, 5.0), "envoie après une rotation")
+	return f
+
 func _t_poolrooms_runtime() -> int:
 	var f := 0
 	var g := PackedByteArray()

@@ -91,12 +91,25 @@ var _door_alt_toggle: bool = false
 @onready var player: CharacterBody3D = $Player
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 
+# multijoueur (prototype) : actif seulement avec --net=ws://hôte:port ou la variable BKR_NET
+var _net_url := ""
+
+func _start_net() -> void:
+	if _net_url == "":
+		_net_url = OS.get_environment("BKR_NET")
+	if _net_url == "" or get_node_or_null("NetClient") != null or shot_mode:
+		return
+	var nc := BkrNetClient.new()
+	nc.setup(_net_url, player, self)
+	add_child(nc)
+
 func _ready() -> void:
 	var force_level := ""
 	for a in OS.get_cmdline_user_args():
 		if a == "--shot": shot_mode = true
 		elif a.begins_with("--shot-path="): shot_path = a.substr(12)
 		elif a.begins_with("--level="): force_level = a.substr(8)
+		elif a.begins_with("--net="): _net_url = a.substr(6)
 		elif a == "--torch": _shot_torch = true
 		elif a == "--vhs": _shot_vhs = true
 		elif a == "--menu-shot": _shot_menu = true
@@ -205,6 +218,7 @@ func _build_level(level_id: String, use_saved_pos: bool) -> void:
 	player.surface_kind = mats.surface_kind
 	player.shot_mode = shot_mode
 	player.apply_laws(laws)
+	_start_net()
 	player.velocity = Vector3.ZERO
 	player.set_wall_brace(0.0)
 	_apply_atmosphere(laws)
