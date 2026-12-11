@@ -328,3 +328,16 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   L'ordre voulu (cathédrale > couloir > bois sec) est là. Les durées restent plus courtes que celles
   du rapport (14,5, 6,5 et 2,1 s), car room_size plafonne à 1.
 - Son 7,5 → 8. Restent : le son sous l'eau et le niveau des gouttes, à vérifier par mesure.
+
+## Passe 40 : la plage sèche R27 à l'échelle du rapport
+
+- Défaut : R27 (« plage sèche carrelée, zone de transition », 9 × 4,5 × 3,8 m au rapport) occupait
+  toute la cellule de 24 m. Sur la capture m19, c'est un hall vide et nu.
+- Correctif : R27 rejoint `CARVED`. Une pièce de 12 × 8 m est creusée au centre, avec un bord de
+  bassin peu profond le long du mur sud (6 fois sur 10), des flaques et des plafonniers IP65 tous les 3 m.
+  Le mobilier mural (bouée, chaises, poubelle) prend le premier emplacement libre hors des bandes
+  d'entrée (`_clear_of_ops`).
+- R27 est relié à tout (« adj * »), souvent par 5 ou 6 seuils : la pièce est percée de passages, ce qui
+  correspond à son rôle de transition.
+- Captures : `poolrooms_avant_apres_plage_R27.jpg` (en haut à gauche, avant ; les trois autres, après).
+  R27 6,5 → 7,5. Plan inchangé à 7,5 : les grands halls restent cubiques.

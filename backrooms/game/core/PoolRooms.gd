@@ -845,17 +845,59 @@ static func _dry_base(pg: BkrPoolGen, c: BkrPoolGen.Cell, kind: String = "floor"
 	pg.slab(c, c.rect(), DRY_Y, kind)
 
 static func _r27(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
+	# plage seche carrelee (9 x 4,5 x 3,8 m au rapport) : une piece de transition creusee dans la
+	# masse, un bord de bassin peu profond (SHW x 1) le long du mur sud, des flaques, plafonniers IP65
+	# (c'etait un hall vide de 24 m, capture m19)
 	var g := pg.g
 	_dry_base(pg, c)
-	# un bord de bassin (SHW x 1) et des flaques
-	if _h(pg, c, 44) < 0.6:
-		_basin(pg, c, Rect2(c.x0 + 3.0, c.z0 + C - 7.0, C - 6.0, 4.0), lerpf(0.3, 0.9, _h(pg, c, 45)), "")
+	var r := _annex_room(pg, c, Vector2(12.0, 8.0))
+	var wet := _h(pg, c, 44) < 0.6
+	if wet:
+		_basin(pg, c, Rect2(r.position.x + 1.5, r.end.y - 3.0, r.size.x - 3.0, 2.5), lerpf(0.3, 0.9, _h(pg, c, 45)), "")
 	for k in 3:
-		g.damp.append([c.x0 + 4.0 + 6.0 * k, c.z0 + 6.0 + 4.0 * pg.hf(c.gx + k, c.gz, 2190), 0.8 + pg.hf(c.gx, c.gz + k, 2191)])
-	_deck_props(pg, c, 320)
+		g.damp.append([r.position.x + 2.0 + 3.5 * k, r.position.y + 1.5 + 2.0 * pg.hf(c.gx + k, c.gz, 2190), 0.5 + 0.5 * pg.hf(c.gx, c.gz + k, 2191)])
+	# mobilier adosse aux murs de la piece, hors des bandes de passage : premier emplacement libre
+	var x0 := r.position.x; var x1 := r.end.x; var z0 := r.position.y; var z1 := r.end.y
+	var sets := [
+		["lifebuoy", [[Vector2(x0 + 2.0, z0 + 0.32), 0], [Vector2(x1 - 2.0, z0 + 0.32), 0], [Vector2(x0 + 0.32, z0 + 2.5), 1], [Vector2(x1 - 0.32, z0 + 2.5), 3]]],
+		["pool_chair", [[Vector2(x1 - 0.6, z0 + 1.6), 3], [Vector2(x0 + 0.6, z0 + 1.6), 1], [Vector2(x1 - 0.6, z1 - 3.6), 3]]],
+		["pool_chair", [[Vector2(x1 - 0.6, z0 + 2.7), 3], [Vector2(x0 + 0.6, z0 + 2.7), 1], [Vector2(x0 + 0.6, z1 - 3.6), 1]]],
+		["trash_can", [[Vector2(x0 + 0.6, z0 + 0.6), 0], [Vector2(x1 - 0.6, z0 + 0.6), 0], [Vector2(x0 + 0.6, z1 - 3.4), 0]]],
+	]
+	for st in sets:
+		for cand in st[1]:
+			var q: Vector2 = cand[0]
+			if _clear_of_ops(c, r, q) and not _taken(pg, q):
+				_prop(pg, q.x, q.y, st[0], cand[1])
+				break
+	_prop(pg, x0 + 2.5 + 7.0 * _h(pg, c, 322), z0 + 2.6, "wet_sign", int(_h(pg, c, 323) * 4.0))
 	if c.lit:
-		_ceil_grid(pg, c, c.rect().grow(-2.0), 5.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.6, "d": 0.6})
-	g.free_pts.append(_cc(c))
+		_ceil_grid(pg, c, r.grow(-1.5), 3.0, "ceil", pg.lux_of(c), pg.kelvin_of(c), {"w": 0.6, "d": 0.6})
+	g.free_pts.append(Vector2(r.get_center().x, r.position.y + 2.0))
+
+static func _taken(pg: BkrPoolGen, q: Vector2) -> bool:
+	for f in pg.g.furniture:
+		if Vector2(float(f["x"]), float(f["z"])).distance_to(q) < 0.9:
+			return true
+	return false
+
+# vrai si p (contre un mur de la piece r) n'est dans aucune bande d'entree des couloirs de _carve :
+# abscisse des seuils nord/sud et du centre sur les murs nord/sud, ordonnee des seuils est/ouest
+static func _clear_of_ops(c: BkrPoolGen.Cell, r: Rect2, p: Vector2) -> bool:
+	var ctr := r.get_center()
+	var near_ns := minf(absf(p.y - r.position.y), absf(p.y - r.end.y)) < 1.2
+	var near_ew := minf(absf(p.x - r.position.x), absf(p.x - r.end.x)) < 1.2
+	if near_ns and absf(p.x - ctr.x) < 1.9:
+		return false
+	for o in c.ops:
+		var q: Vector2 = o["p"]; var n: Vector2 = o["n"]
+		var hw := maxf(float(o["w"]), 2.4) * 0.5 + 0.7
+		if absf(n.x) > 0.5:
+			if near_ew and absf(p.y - q.y) < hw:
+				return false
+		elif near_ns and absf(p.x - q.x) < hw:
+			return false
+	return true
 
 # annexe seche a l'echelle du rapport : la piece (dims de l'archetype) est creusee dans la masse au
 # centre de la salle, reliee aux seuils par des couloirs de 2,4 m (les vestiaires, douches et WC
