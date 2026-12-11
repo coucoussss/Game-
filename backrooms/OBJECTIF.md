@@ -56,6 +56,6 @@ le reste des 49 niveaux canon.
 | L2 | 6.5 | ? | ? | ? | ? | ? | ? | 8 | — |
 | L4 | 6.5 | ? | ? | ? | ? | ? | ? | 8 | — |
 | L5 | 7.5 | ? | ? | ? | ? | ? | ? | 8 | — |
-| L37 | 7.5 | 7.5 | 8 | 8 | 8 | 7.5 | 7.5 | 7.5 | **7.5** |
+| L37 | 7.5 | 7.5 | 8 | 8.5 | 8 | 7.5 | 7.5 | 7.5 | **7.5** |
 
 « ? » veut dire pas encore mesuré sur capture. Ça ne compte pas comme une note.

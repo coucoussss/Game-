@@ -341,3 +341,23 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   correspond à son rôle de transition.
 - Captures : `poolrooms_avant_apres_plage_R27.jpg` (en haut à gauche, avant ; les trois autres, après).
   R27 6,5 → 7,5. Plan inchangé à 7,5 : les grands halls restent cubiques.
+
+## Passe 41 : le rebond du carrelage blanc dans les halls (VoxelGI)
+
+- Défaut : dans le grand hall R14, piliers et murs à contre-jour restaient gris, loin du « tout blanc »
+  des Dream Pools.
+- Mesure de luminance moyenne sur la vue R14a, selon l'énergie du VoxelGI des halls :
+
+  | Énergie | Luminance moyenne |
+  |---|---|
+  | GI coupée | 88 |
+  | 1,1 | 108 |
+  | 2,6 | 124 |
+  | 8 | 150 (délavé) |
+
+  Le VoxelGI est donc bien calculé, mais à 1,1 il est trop timide pour un carrelage d'albédo d'environ 0,85.
+- Correctif : énergie 2,4. Vérifié sur R11, R16, R17 et R44 : pas de surexposition, les murs à
+  contre-jour s'éclaircissent.
+- Captures : `poolrooms_avant_apres_gi_halls.jpg`. La vue R14 du haut est rendue à 2,6, la valeur
+  testée sur R14 ; les autres sont à 2,4.
+- Lumière 8 → 8,5.

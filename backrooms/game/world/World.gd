@@ -690,7 +690,10 @@ func _update_hall_gi(dt: float) -> void:
 		vg.position = Vector3(x0 + 12.0, (h + 1.0) * 0.5 - 0.6, z0 + 12.0)
 		vg.data = VoxelGIData.new()
 		cv.add_child(vg)
-		vg.data.energy = 1.1
+		# 2,4 : rebond du carrelage blanc (albedo ~0,85) ; mesure R14 (luminance moyenne) :
+		# sans GI 88, 1,1 -> 108, 2,6 -> 124, 8 -> 150 (delave). A 1,1, piliers et murs a contre-jour
+		# restaient gris, loin du « tout blanc » des Dream Pools
+		vg.data.energy = 2.4
 		vg.data.propagation = 0.7
 		vg.data.normal_bias = 0.6
 		vg.bake(cv)
