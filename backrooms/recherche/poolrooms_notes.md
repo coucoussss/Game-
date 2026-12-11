@@ -306,3 +306,25 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   contre 0,9 pour le haut de l'image.
 - Vie 7 → 7,5 (l'eau ondule au rythme du canon, les reflets courent au plafond, les flotteurs tanguent,
   les poussières dansent dans les puits).
+
+## Passes 38 et 39 : la réverbération de chaque salle devient audible (règles 18 et 27)
+
+- Mesure : un clic 3D à 0,6 m de l'auditeur, enregistré par `--write-movie` dans R14 (cathédrale),
+  R01 (couloir) et R31 (bois sec), avec la nappe, les gouttes et la ventilation coupées.
+- **Défaut 1** : le CanonDirector imposait aux Poolrooms un son étouffé (« mismatch » : taille 0,12,
+  amortissement 0,9). Il écrasait les 6 bus du rapport 2. Ce forçage est retiré ; l'étouffement ne vaut
+  plus que pour le bus anomal et le réglage joueur « Sublimity ».
+- **Défaut 2** : même ensuite, les trois salles décroissaient pareil. La traîne était 35 dB sous le son
+  direct et à peine plus longue dans la cathédrale. Les sources 3D gardaient le masque de zone par
+  défaut (couche 1), et les Area3D de salle sont sur la couche 20 : l'envoi vers le bus de l'archétype
+  n'avait jamais lieu. Un banc isolé confirme que la réverbération de Godot tient bien
+  (taille 0,98 : environ 8 dB/s).
+- Correctif : `AREA_MASK_3D` (couches 1 et 20) sur les voix 3D et les boucles 3D. Les autres niveaux
+  n'ont aucune zone sur la couche 20, ils ne changent pas.
+- Résultat (`poolrooms_son_reverb_bus.png`), en pente de traîne :
+  - R14 environ −10 dB/s (RT60 ≈ 6 s) ;
+  - R01 environ −20 dB/s (≈ 3 s) ;
+  - R31 environ −45 dB/s (≈ 1,3 s).
+  L'ordre voulu (cathédrale > couloir > bois sec) est là. Les durées restent plus courtes que celles
+  du rapport (14,5, 6,5 et 2,1 s), car room_size plafonne à 1.
+- Son 7,5 → 8. Restent : le son sous l'eau et le niveau des gouttes, à vérifier par mesure.

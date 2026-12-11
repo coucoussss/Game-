@@ -6,6 +6,10 @@ class_name BkrAudioEngine
 extends Node3D
 
 const BUS_NAME := "Room3D"
+# couche 1 + couche 20 : les Area3D de salle des Poolrooms (couche 20) envoient les sources 3D vers
+# le bus de reverberation de leur archetype ; sans ce masque l'envoi n'avait jamais lieu (traine mesuree
+# a -35 dB sous le son direct, alors que le banc donne RT60 ~6 s pour room_size 0,98)
+const AREA_MASK_3D := 1 | (1 << 19)
 
 var laws: Laws
 var listener_cam: Camera3D
@@ -49,6 +53,7 @@ func setup(cam: Camera3D) -> void:
 		ap.unit_size = 3.0
 		ap.panning_strength = 1.35
 		ap.attenuation_filter_cutoff_hz = 2400.0
+		ap.area_mask = AREA_MASK_3D
 		ap.add_to_group("bkr_3d_audio")
 		add_child(ap)
 		_voices.append(ap)
@@ -378,6 +383,7 @@ func play_3d_oneshot(stream: AudioStream, world_pos: Vector3, vol_db: float = -8
 		ap.bus = BUS_NAME
 		ap.unit_size = 3.0
 		ap.panning_strength = 1.35
+		ap.area_mask = AREA_MASK_3D
 		add_child(ap)
 		ap.finished.connect(ap.queue_free)
 	ap.stream = stream
@@ -392,6 +398,7 @@ func play_3d_oneshot(stream: AudioStream, world_pos: Vector3, vol_db: float = -8
 static func configure_3d_loop(ap: AudioStreamPlayer3D, stream: AudioStream, pos: Vector3, db: float, max_d: float = 16.0) -> void:
 	ap.stream = stream
 	ap.bus = BUS_NAME
+	ap.area_mask = AREA_MASK_3D
 	ap.position = pos
 	ap.volume_db = db
 	ap.unit_size = 2.4

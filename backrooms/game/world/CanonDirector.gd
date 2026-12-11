@@ -1422,8 +1422,11 @@ func _apply_acoustic_mismatch() -> void:
 	rv.predelay_feedback = 0.4
 	match _lvl:
 		"37":
-			# Poolrooms : salle carrelee immense mais son sec (RT60 ~0,25 s)
-			ae.mismatch = {"size": 0.12, "damp": 0.9, "wet": 0.06}
+			# Poolrooms : la reverb suit le bus de l'archetype (rapports Poolrooms, 6 bus, « silence
+			# reverberant ») ; l'etouffement anormal ne vaut que pour le bus Sublimity_Anomalous et le
+			# reglage joueur « Sublimity ». Le son sec force partout (RT60 ~0,25 s) ecrasait les 6 bus :
+			# couloir R01 mesure a 1,3 s au lieu de ~6 s (reponse impulsionnelle, --write-movie)
+			ae.mismatch = {}
 		"6":
 			# Lights Out : ITDG > 45 ms + echo metallique
 			rv.predelay_msec = 62.0
