@@ -184,3 +184,35 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
 - R36 : 7,5 → 8. Vie : 6,5 → 7 (la preuve est une image fixe ; l'animation reste à juger en jeu).
 - R38 (égout-donjon, veilleuses 0-15 lx), R39 (Deep End sombre, lumière maladive) et R42 (grotte thermale,
   brume ocre) sont conformes au rapport : R39 5,5 → 7, R42 6 → 7.
+
+## Passes 19 à 25 : les 48 archétypes revus, caustiques éclairées
+
+- **Passe 19** : 50 vues, une par archétype, plus R14a, DETAIL et une vue sous l'eau (planche
+  `poolrooms_passe19_planche.jpg`). Zéro SCRIPT ERROR. Défaut le plus visible :
+  - embrasures d'un noir pur dans R03, R23 et R33 ;
+  - toile de caustiques très contrastée sur tous les sols inondés.
+- **Embrasures noires** : ce n'était pas un défaut du niveau. Les points de vue écrits à la main
+  (liste 10) étaient *dans* des blocs de mur. La caméra voit à travers les faces arrière, et
+  l'occulteur qui l'englobe masque tout le reste (vérifié ainsi : la vue s'ouvre sans occlusion
+  culling, et un tampon d'occlusion 8 fois plus fin ne change rien).
+  Les points ont été replacés par `place.gd` (passe 20) : plus de noir dans R03, R08, R22, R23,
+  R25, R29, R30, R32 et R33.
+  Restent noires : les portes de R35 et de R40, voulues (R40 est rouge et noire, en pénombre), et une
+  baie haute dans R15, à examiner.
+- **Caustiques** (passes 21 à 25) :
+  - la toile du carrelage était une émission : elle brillait dans le noir de R39 et pesait autant sous
+    5 cm d'eau qu'au fond d'un bassin ;
+  - elle module maintenant l'albedo, donc elle est éclairée par les vraies lampes ; elle reste
+    discrète sous une lame mince et se dessine franchement au-delà de 50 à 80 cm ;
+  - le fond des grands bains, éclairé surtout par l'ambiance, garde une part d'émission (60 %) ;
+  - la surface de l'eau suit la même règle de profondeur, avec une atténuation plus douce
+    (on lit la toile à 2-4 m) ;
+  - image : `poolrooms_avant_apres_caustiques_lumiere.jpg`.
+- Notes : DETAIL 7 → 8, R17 7,5 → 8, R39 7 → 7,5, R48 7 → 7,5 ; R03, R23 et R33 7 → 7,5
+  (vues propres, sans trou).
+  Matières 7,5 → 8 et Lumière 7,5 → 8 : plus de lumière qui vient de nulle part sur les sols.
+- Ce qui reste :
+  - Plan et Échelle à 7 (géométrie très en boîtes, armoires électriques et appliques à revoir) ;
+  - Son à 7 (aucune mesure enregistrée : prévoir un `--write-movie` avec piste audio) ;
+  - Vie à 7 ;
+  - la baie noire de R15.

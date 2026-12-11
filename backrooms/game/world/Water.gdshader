@@ -102,7 +102,10 @@ void fragment() {
 	float absorb = clamp(1.0 - (trans.r + trans.g + trans.b) / 3.0, 0.0, 1.0);
 	vec3 water_tint = mix(shallow_color, deep_color, clamp(water_d * 0.25, 0.0, 1.0));
 	float caust_raw = caust_web > 0.5 ? caustic_web(world_pos.xz, t) * 1.3 : caustic_pattern(world_pos.xz, t);
-	float caust = caust_raw * exp(-water_d * 1.1) * 0.28;
+	// lame d'eau de quelques centimetres : la toile reste discrete (elle couvrait tous les sols inondes)
+	// grand bain : la toile reste lisible a 2-4 m (attenuation douce), eclairee par les lampes
+	float caust_kd = caust_web > 0.5 ? mix(0.35, 1.7, smoothstep(0.1, 1.2, water_d)) : 1.0;
+	float caust = caust_raw * exp(-water_d * (caust_web > 0.5 ? 0.45 : 1.1)) * 0.28 * caust_kd;
 
 	// Fresnel physique de l'eau (F0 = 0,02, Schlick exposant 5)
 	float cosv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);

@@ -240,7 +240,17 @@ void fragment() {
 			float under = step(wpos.y, water_line);
 			// au-dessus de l'eau : seulement le reflet sur les parois, sur 1 a 2 m (jamais sur un sol sec)
 			float above = exp(-max(wpos.y - water_line, 0.0) * 1.4) * (1.0 - under) * vert;
-			caust_e = c * caustic_amount * (under * 0.34 + above * 0.05);
+			// sous une lame d'eau de quelques centimetres, la toile reste faible ; elle se dessine
+			// franchement a partir de 50-80 cm (fond de bassin)
+			float kd = mix(0.35, 2.3, smoothstep(0.1, 1.2, water_line - wpos.y));
+			caust_e = c * caustic_amount * (under * 0.34 * kd + above * 0.05);
+			// la lumiere des caustiques est de la lumiere recue concentree, pas une source : elle
+			// module l'albedo (eclairee par les lampes) au lieu d'emettre ; une salle sombre garde
+			// des caustiques sombres (la toile brillait dans le noir de R39, capture m19)
+			alb *= 1.0 + caust_e * 1.7;
+			// fond de grand bain (au-dela de ~50 cm) : surtout eclaire par l'ambiance, la modulation
+			// seule y effacait la toile (R36, capture m24) ; on lui rend une part d'emission
+			caust_e = c * caustic_amount * under * 0.34 * 0.6 * smoothstep(0.4, 1.4, water_line - wpos.y);
 		}
 	} else if (is_wall > 0.5) {
 		// Remontee capillaire & trace de colle/serpilliere au ras des plinthes (sans bande sombre a mi-hauteur des grands halls !)
