@@ -656,7 +656,8 @@ static func _r18(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	if c.lit:
 		# eclairage stratifie : haut brillant (450 lx), fond sombre (60 lx)
 		pg.sky(c, c.x0 + 12.0, c.z0 + 10.0, 5.0, 5.0, 450.0, pg.kelvin_of(c), 15.0)
-		_ceil_grid(pg, c, Rect2(c.x0 + 8.0, c.z0 + 8.0, 14.0, 12.0), 7.0, "sconce", 60.0, 4500.0, {}, 2.6)
+		# (plus de grille d'appliques a 2,6 m : sous une nef de 10 m elles flottaient en plein vide ;
+		# le budget de lumiere complete par des puits zenithaux doux)
 	pg.probes.append({"x": c.x0 + C * 0.5, "z": c.z0 + C * 0.5, "w": C - 0.4, "d": C - 0.4, "h": c.h})
 
 static func _r19(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
@@ -764,7 +765,8 @@ static func _r23(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	if c.lit or true:
 		for k in int(c.h / 3.5):
 			var ak := float(k) * 1.9
-			pg.fix("sconce", ctr.x + cos(ak) * 2.85, 1.8 + k * 3.5, ctr.y + sin(ak) * 2.85, pg.lux_of(c, k), pg.kelvin_of(c), {"yaw": ak})
+			# le modele sort du mur vers +z : tourne vers l'axe du colimacon
+			pg.fix("sconce", ctr.x + cos(ak) * 2.85, 1.8 + k * 3.5, ctr.y + sin(ak) * 2.85, pg.lux_of(c, k), pg.kelvin_of(c), {"yaw": atan2(-cos(ak), -sin(ak))})
 
 static func _r24(pg: BkrPoolGen, c: BkrPoolGen.Cell) -> void:
 	# cage d'escaliers carres superposes autour d'un vide central (POOLS ch. 3) ; toboggan dans le vide

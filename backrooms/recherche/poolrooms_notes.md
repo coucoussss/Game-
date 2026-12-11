@@ -247,3 +247,19 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   - les armoires électriques sont de petits boîtiers gris d'environ 40 cm ;
   - la porte rouge des armoires plonge dans l'eau ;
   - l'applique est minuscule à 10 m.
+
+## Passes 30 à 32 : appliques posées sur les murs
+
+- De près (passe 30), l'applique industrielle se voyait de profil : sa tête partait le long du mur.
+  Cause : la plupart des appliques étaient créées sans lacet, alors que le modèle Poly Haven sort du
+  mur vers +z (platine en z = 0).
+- Correctif (`ChunkView._sconce_wall`) : une applique sans lacet se pose sur le mur droit le plus
+  proche, à moins de 1,5 m et à sa hauteur. Elle est tournée vers la pièce, platine collée à la face.
+  Celles du colimaçon (R23) reçoivent un lacet vers l'axe.
+- Dans R18, la grille d'appliques à 2,6 m flottait en plein vide sous une nef de 10 m. Elle est
+  retirée ; le budget de lumière complète par des puits zénithaux, et la luminosité reste la même.
+- Image : `poolrooms_avant_apres_appliques.jpg`.
+- Échelle 7 → 7,5. Les objets vérifiés de près sont justes :
+  - bouée d'environ 75 cm, corde pendante ;
+  - coffrets électriques (le modèle Poly Haven est un coffret mural de 40 cm) ;
+  - chaises, canard et statues de R47 (gravité renversée, voulue).

@@ -1777,6 +1777,40 @@ func _emissive_box(size: Vector3, pos: Vector3, col: Color, energy: float, rot_y
 const _FIX_BASE := {"ceil": 2.3, "slot": 1.5, "tube": 1.8, "cage": 1.3, "sconce": 0.9, "flood": 3.6,
 	"strip": 0.55, "glow": 0.9, "sign": 0.6, "sun": 7.0}
 
+var _fix_blocks: Array = []
+# mur le plus proche d'une applique (blocs droits a sa hauteur, a moins de 1,5 m) : lacet tourne vers
+# la piece et position de sa platine sur la face du mur ; {} si aucun mur
+func _sconce_wall(p: Vector3) -> Dictionary:
+	var best := 1.5
+	var out := {}
+	for b in _fix_blocks:
+		if absf(float(b.get("rot", 0.0))) > 0.001 or bool(b.get("nocol", false)):
+			continue
+		var w := float(b["w"]); var d := float(b["d"])
+		var y0 := float(b.get("y0", 0.0))
+		var h := float(b["h"]) if b.has("h") else _h_box(float(b["x"]), float(b["z"]), w, d)
+		if p.y < y0 or p.y > y0 + h or h < 1.5:
+			continue
+		var x0 := float(b["x"]) - w * 0.5; var x1 := x0 + w
+		var z0 := float(b["z"]) - d * 0.5; var z1 := z0 + d
+		if p.x > x0 and p.x < x1 and p.z > z0 and p.z < z1:
+			continue
+		# distance a chaque face, la projection du point devant tomber sur la face (marge 0,15 m)
+		var cand := []
+		if p.z > z0 + 0.15 and p.z < z1 - 0.15:
+			cand.append([p.x - x1, Vector3(1, 0, 0), Vector3(x1, p.y, p.z)])
+			cand.append([x0 - p.x, Vector3(-1, 0, 0), Vector3(x0, p.y, p.z)])
+		if p.x > x0 + 0.15 and p.x < x1 - 0.15:
+			cand.append([p.z - z1, Vector3(0, 0, 1), Vector3(p.x, p.y, z1)])
+			cand.append([z0 - p.z, Vector3(0, 0, -1), Vector3(p.x, p.y, z0)])
+		for cd in cand:
+			var dist := float(cd[0])
+			if dist >= -0.05 and dist < best:
+				best = dist
+				var n: Vector3 = cd[1]
+				out = {"yaw": atan2(n.x, n.z), "pos": (cd[2] as Vector3) + n * 0.13}
+	return out
+
 func _build_fixture(f: Dictionary, mats: BkrMaterials) -> void:
 	var t := str(f["t"])
 	var p := Vector3(float(f["x"]), float(f["y"]), float(f["z"]))
@@ -1835,8 +1869,17 @@ func _build_fixture(f: Dictionary, mats: BkrMaterials) -> void:
 			light = ol
 		"sconce", "sign", "glow":
 			if t == "sconce":
-				# applique industrielle en cage (Poly Haven, CC0) ; repli : boite emissive
-				if not BkrArchExtras.spawn_native(self, BkrArchExtras.ph("industrial_wall_sconce"), p - Vector3(0, 0.17, 0), float(f.get("yaw", 0.0)), 0, 0.0, Transform3D.IDENTITY, false):
+				# applique industrielle en cage (Poly Haven, CC0) ; repli : boite emissive.
+				# Le modele sort du mur vers +z (platine en z = 0) : sans lacet donne, on le pose sur
+				# le mur le plus proche, tourne vers la piece (les appliques sortaient de cote, le long
+				# du mur, capture m30)
+				var syaw := float(f.get("yaw", 0.0))
+				if not f.has("yaw"):
+					var sn := _sconce_wall(p)
+					if not sn.is_empty():
+						syaw = float(sn["yaw"])
+						p = sn["pos"]
+				if not BkrArchExtras.spawn_native(self, BkrArchExtras.ph("industrial_wall_sconce"), p - Vector3(0, 0.17, 0), syaw, 0, 0.0, Transform3D.IDENTITY, false):
 					_emissive_box(Vector3(0.22, 0.28, 0.22), p, col, 2.6, float(f.get("yaw", 0.0)))
 				else:
 					_emissive_box(Vector3(0.08, 0.1, 0.08), p, col, 3.0)
@@ -1882,6 +1925,7 @@ func _build_pool_extras(data: Dictionary, mats: BkrMaterials, laws: Laws, with_a
 	pool_cells = data.get("pool_cells", [])
 	climb_zones = data.get("climbs", [])
 	current_zones = data.get("currents", [])
+	_fix_blocks = data.get("blocks", [])
 	for f in data.get("fixtures", []):
 		_build_fixture(f, mats)
 	# cylindres (filtres a sable, pilier central, noyau du colimacon)
