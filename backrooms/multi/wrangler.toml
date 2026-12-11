@@ -1,0 +1,12 @@
+name = "backrooms-multi"
+main = "src/index.js"
+compatibility_date = "2025-04-07"
+
+# Une salle (Durable Object) par zone du monde. SQLite obligatoire sur l'offre gratuite.
+[[durable_objects.bindings]]
+name = "ZONE"
+class_name = "ZoneRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ZoneRoom"]
