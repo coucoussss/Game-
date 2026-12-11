@@ -216,3 +216,21 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
   - Son à 7 (aucune mesure enregistrée : prévoir un `--write-movie` avec piste audio) ;
   - Vie à 7 ;
   - la baie noire de R15.
+
+## Passe 26 : le son mesuré (enregistrement `--write-movie`)
+
+- Méthode : `core/TrailerShot.gd` avec `--write-movie`. On enregistre 8 s de déplacement dans le
+  hall de départ (image MJPEG et son PCM à 48 kHz), puis on analyse la piste avec numpy : RMS par
+  seconde, pics, sauts entre deux échantillons, bandes de fréquence.
+- Mesure : fond de **−56 dBFS RMS**, voulu (« silence réverbérant » : nappe à −39 dBFS, jouée à
+  −17 dB). Mais **un clic à −22 dBFS revenait toutes les 4,86 s** : la durée de `room_tone_pool.wav`.
+- Cause : le raccord du fichier est propre (saut de 0,001). Pourtant `loop_end` valait le nombre
+  total d'images, si bien que le mixeur interpolait hors du tampon à chaque tour.
+  Reproduit sur un banc audio seul : avec `loop_end − 1`, plus aucun saut.
+- Correctif (`AudioSynth`) :
+  - les boucles chargées excluent leur dernière image ;
+  - le bourdonnement synthétisé reçoit une image de garde égale à la première (signal périodique).
+  Ce correctif partagé ne fait que supprimer un clic dans les autres niveaux.
+- Après : pic de −38 dBFS, aucun saut (image `poolrooms_son_clic_boucle.png`).
+- Son : 7 → 7,5. La réverbération propre à chaque salle et les gouttes restent à mesurer de la même
+  façon, avant d'aller plus haut.

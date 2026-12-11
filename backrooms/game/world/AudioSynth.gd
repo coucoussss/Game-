@@ -45,7 +45,10 @@ static func _parse_pcm16_wav(bytes: PackedByteArray, looped: bool) -> AudioStrea
 	if looped:
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = pcm.size() / (4 if w.stereo else 2)
+		# derniere image exclue : le mixeur interpole au-dela de loop_end et lisait hors du tampon,
+		# d'ou un clic a chaque tour de boucle (nappe des Poolrooms : pic de -22 dBFS toutes les
+		# 4,86 s, mesure par --write-movie)
+		w.loop_end = maxi(pcm.size() / (4 if w.stereo else 2) - 1, 1)
 	return w
 
 # Bourdonnement fluorescent (regle 30) : synthese additive 60 Hz + harmoniques 120 / 180 / 240 Hz
@@ -57,8 +60,10 @@ static func synth_hum() -> AudioStreamWAV:
 		return _cache["synth_hum"]
 	var rate := 44100
 	var n := rate * 2
-	var pcm := PackedByteArray(); pcm.resize(n * 2)
-	for i in n:
+	# une image de garde (egale a la premiere, le signal est periodique) : le mixeur interpole
+	# au-dela de loop_end et ne doit pas lire hors du tampon
+	var pcm := PackedByteArray(); pcm.resize((n + 1) * 2)
+	for i in n + 1:
 		var t := float(i) / rate
 		var s := 0.0
 		for p in HUM_PARTIALS:
