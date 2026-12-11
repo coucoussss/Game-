@@ -75,4 +75,8 @@ Leçons du 10 déc. 2026 (plantages en boucle sur iPad, puis « Échec du charge
   que les fichiers d'origine. Modèles .glb : importés (le décodage brut coûte trop de mémoire).
 - Chargeur : le paquet est rempli morceau par morceau dans un seul tampon et confié au système de
   fichiers sans recopie (`window.bkrLoadPck` dans l'index, `canOwn:true` dans index.js).
+- Leçon du 11 déc. 2026 (son haché et jeu qui rame sur iPad) : la version web n'a qu'un fil, l'image et le
+  mixage audio se le partagent. Sur le web, `BkrAudioEngine.web_light()` coupe les 6 bus de réverbération
+  des Poolrooms (seul Room3D réverbère) et limite les voix 3D à 8. `project.godot` porte des réglages
+  `.web` : tampon audio de 200 ms, pas de MSAA, ombres réduites, rendu 3D à 70 %.
 - Toujours publier d'abord dans un artefact de test, et ne remplacer le vrai qu'après confirmation sur iPad.

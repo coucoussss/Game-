@@ -148,6 +148,10 @@ func _add_grime(data: Dictionary, span: float, laws: Laws, arch: String, cxi: in
 			var dh := r.range_f(0.9, minf(2.4, wh - 0.3))
 			_decal("stain_drip_%d" % r.range_i(0, 2), Vector3(r.range_f(0.6, 1.8), 0.14, dh), fc + Vector3(0, wh - dh * 0.5, 0), basis, r.range_f(0.55, 1.0))
 
+# rendu Compatibility (version web, OpenGL) : ni FogVolume, ni sondes capturees au chargement
+static func compat_renderer() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
 func build(data: Dictionary, mats: BkrMaterials, laws: Laws, with_audio: bool = true, consumed_ids: Dictionary = {}) -> void:
 	var mezz: Dictionary = data.get("mezzanine", {})
 	H = float(mezz.get("ceil_h", laws.ceiling_height)) if not mezz.is_empty() else laws.ceiling_height
@@ -1944,7 +1948,7 @@ func _build_pool_extras(data: Dictionary, mats: BkrMaterials, laws: Laws, with_a
 		add_child(col)
 	_ceiling_ripples(data)
 	# brumes locales : vapeur des saunas et grottes, absorption des salles noires (anti-fuite SDFGI)
-	for fg in data.get("fogs", []):
+	for fg in ([] if compat_renderer() else data.get("fogs", [])):
 		var fv := FogVolume.new()
 		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 		fv.size = Vector3(float(fg["w"]), float(fg["h"]), float(fg["d"]))
@@ -1956,8 +1960,10 @@ func _build_pool_extras(data: Dictionary, mats: BkrMaterials, laws: Laws, with_a
 		fm.edge_fade = 0.3
 		fv.material = fm
 		add_child(fv)
-	# sondes de reflexion en projection de boite dans les grands halls (comblent les angles morts du SSR)
-	for pr in data.get("probes", []):
+	# sondes de reflexion en projection de boite dans les grands halls (comblent les angles morts du SSR).
+	# Pas en rendu Compatibility (version web) : capturees une fois, salle encore noire, elles faisaient
+	# refleter du noir au carrelage brillant (piliers noirs, murs pointilles de R14, capture c1)
+	for pr in ([] if compat_renderer() else data.get("probes", [])):
 		var rp := ReflectionProbe.new()
 		rp.size = Vector3(float(pr["w"]), float(pr["h"]) + 0.4, float(pr["d"]))
 		rp.position = Vector3(float(pr["x"]), float(pr["h"]) * 0.5, float(pr["z"]))
@@ -2095,13 +2101,15 @@ func _ceiling_ripples(data: Dictionary) -> void:
 func _build_reverb_areas() -> void:
 	for pc in pool_cells:
 		var bus := str(pc.get("bus", "Reverb_Pool"))
-		if AudioServer.get_bus_index(bus) < 0:
+		var has_bus := AudioServer.get_bus_index(bus) >= 0
+		if not has_bus and not BkrAudioEngine.web_light():
 			continue
 		var ar := Area3D.new()
 		ar.monitoring = false
 		# detectable par requete de point (couche 20) : le moteur audio y lit l'archetype courant
+		# (version web : sans bus de salle, la zone ne sert plus qu'a regler Room3D)
 		ar.monitorable = true
-		ar.reverb_bus_enabled = true
+		ar.reverb_bus_enabled = has_bus
 		ar.reverb_bus_name = bus
 		ar.reverb_bus_amount = 0.85
 		ar.reverb_bus_uniformity = 0.6

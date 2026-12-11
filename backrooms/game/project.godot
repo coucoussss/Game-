@@ -31,6 +31,18 @@ environment/ssil/quality=3
 environment/glow/upscale_mode=1
 textures/default_filters/anisotropic_filtering_level=16
 occlusion_culling/use_occlusion_culling=true
+; version web (iPad, un seul fil) : ombres, MSAA et resolution 3D allegees
+anti_aliasing/quality/msaa_3d.web=0
+lights_and_shadows/directional_shadow/size.web=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.web=0
+lights_and_shadows/positional_shadow/atlas_size.web=1024
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality.web=0
+scaling_3d/scale.web=0.7
 
 [physics]
 3d/default_gravity=9.8
+
+[audio]
+
+general/default_playback_type.web=0
+driver/output_latency.web=200

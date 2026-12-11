@@ -10,6 +10,11 @@ const BUS_NAME := "Room3D"
 # le bus de reverberation de leur archetype ; sans ce masque l'envoi n'avait jamais lieu (traine mesuree
 # a -35 dB sous le son direct, alors que le banc donne RT60 ~6 s pour room_size 0,98)
 const AREA_MASK_3D := 1 | (1 << 19)
+# version web : un seul fil pour l'image et le mixage. Six reverberations de plus et 12 voix
+# faisaient grésiller le son sur iPad (tampon vide quand l'image rame) : un seul bus reverbere
+# (Room3D, regle par salle) et 8 voix
+static func web_light() -> bool:
+	return OS.has_feature("web")
 
 var laws: Laws
 var listener_cam: Camera3D
@@ -46,8 +51,9 @@ func setup(cam: Camera3D) -> void:
 	_room_player.bus = BUS_NAME
 	_room_player.volume_db = -17.0
 	add_child(_room_player)
-	ensure_pool_buses()
-	for k in VOICES:
+	if not web_light():
+		ensure_pool_buses()
+	for k in (8 if web_light() else VOICES):
 		var ap := AudioStreamPlayer3D.new()
 		ap.bus = BUS_NAME
 		ap.unit_size = 3.0

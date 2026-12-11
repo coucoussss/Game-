@@ -361,3 +361,20 @@ salles (exposition ou ambiance trop basse) ; la céramique devrait être d'un bl
 - Captures : `poolrooms_avant_apres_gi_halls.jpg`. La vue R14 du haut est rendue à 2,6, la valeur
   testée sur R14 ; les autres sont à 2,4.
 - Lumière 8 → 8,5.
+
+## Passe 42 : la version web (iPad)
+
+- Retour de Léo sur l'artefact de test : son haché, jeu qui rame, beaucoup de défauts dans les
+  Poolrooms (trous, murs).
+- Contrôle automatique sur PC (rayons verticaux tous les 0,5 m dans les salles chargées : 176 697
+  points) : aucun trou de sol, aucun mur visible sans collision.
+- Photographiée dans Chromium, la version web (moteur Compatibility) montre les halls presque noirs,
+  avec des murs piquetés de bruit. Le même rendu se reproduit sur PC avec
+  `--rendering-method gl_compatibility`.
+- **Cause** : les sondes de réflexion des grands halls, capturées une seule fois au chargement, alors
+  que la salle est encore noire. Le carrelage brillant reflétait ce noir. Correctif : ni sondes ni
+  FogVolume en rendu Compatibility (`ChunkView.compat_renderer()`). Résultat :
+  `poolrooms_web_sondes_R14.jpg`.
+- **Son web** : un seul fil partagé entre l'image et le mixage. Six réverbérations et 12 voix
+  vidaient le tampon. Sur le web, il ne reste que Room3D, avec 8 voix et un tampon de 200 ms.
+- **Image web** : réglages `.web` dans `project.godot` (pas de MSAA, ombres réduites, rendu 3D à 70 %).
