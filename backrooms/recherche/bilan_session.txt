@@ -1,0 +1,136 @@
+BILAN DE LA SESSION — Univers Backrooms (Godot 4.7.2)
+Branche : claude/kind-clarke-hw2qp6        Période : 10-12 décembre 2026
+
+======================================================================
+1. POOLROOMS (Level 37 « Sublimity ») — boucle d'amélioration
+======================================================================
+Objectif : 9/10 minimum sur chacun des 8 critères d'OBJECTIF.md
+(Plan, Échelle, Matières, Lumière, Son, Détails, Vie, Technique).
+Note du niveau = le plus bas des critères.
+
+Notes actuelles (sévères, une note ne monte que si une capture le prouve) :
+  Plan 7,5 | Échelle 7,5 | Matières 8 | Lumière 8,5 | Son 8
+  Détails 7,5 | Vie 7,5 | Technique 7,5   -> niveau : 7,5 / 10
+  L'objectif de 9/10 n'est PAS atteint.
+
+Ce qui a été fait (commits poussés) :
+- 5049de7  Réverbération audible. Deux causes trouvées : le CanonDirector forçait
+           une réverbération sèche dans les Poolrooms, et les voix 3D n'avaient pas
+           le bon masque de zone (area_mask) pour recevoir les bus de salle.
+           Résultat mesuré : environ 6 s dans le grand hall R14, 3 s dans le couloir
+           inondé R01, un peu plus d'1 s dans les petites salles (R31).
+- 1763558  Salle R27 (la plage) refaite : petit bassin, flaques, mobilier contre les
+           murs sans bloquer les ouvertures.
+- 20539d1  Halls plus lumineux grâce au rebond du carrelage (VoxelGI, énergie 2,4),
+           sans surexposition (testé sur R11, R16, R17, R44).
+- 8b696cc  Version web réparée : plus de Poolrooms presque noirs (sondes de reflet et
+           brouillard volumétrique coupés en rendu Compatibility), son allégé
+           (8 voix 3D, un seul bus de réverbération), réglages .web (tampon audio
+           200 ms, pas de MSAA, ombres réduites, rendu 3D à 70 %).
+- 51 vues de mesure refaites (48 archétypes + 3 vues de référence) :
+  0 erreur de script ni de shader.
+
+Faux défauts éliminés : les « plafonds gris » de R02, R03, R10, R33 venaient de mes
+points de vue de mesure placés dans des murs, pas du jeu.
+
+Ce qui reste (défauts connus) :
+- Embrasures noires de R03 et R23 : à vérifier (vrai défaut ou mauvais point de vue).
+- Eau profonde bleu marine dans la version web.
+- Gouttes et son sous l'eau : pas encore mesurés.
+- 60 images/s non atteintes.
+- Halls trop rectangulaires (Plan).
+
+======================================================================
+2. VERSION WEB (artefact jouable sur iPad)
+======================================================================
+- Plaintes de l'utilisateur : son haché/grésillant, jeu qui rame, murs/trous/bugs et
+  performances dans les Poolrooms.
+- Cause principale : la version web n'a qu'un seul fil ; l'image et le mixage audio
+  se le partagent, donc le son sature quand les images sont lentes.
+- Corrections dans le commit 8b696cc (voir plus haut).
+- Artefact de TEST : « TEST son — Univers Backrooms » contient la dernière version.
+  Vérifié dans Chromium en local : démarre, 8 nœuds audio, Poolrooms blancs.
+- L'artefact RÉEL n'est pas remplacé : il attend la confirmation de l'utilisateur
+  après un test sur iPad. Il n'a toujours pas de son.
+- Règle : toujours publier d'abord dans l'artefact de test.
+
+======================================================================
+3. RECHERCHE SUR LES ORIGINES DES BACKROOMS ET UNE FIN POSSIBLE
+======================================================================
+Sources lues : origine 4chan 2019 (no-clip), canon décentralisé (Wikidot = référence,
+Fandom purgé en 2023), version Kane Parsons / film A24 (Async, distorsion magnétique,
+séisme de Loma Prieta). Aucune source canonique sur la destruction des Backrooms.
+
+Théorie proposée (ma réflexion, pas du canon) : les Backrooms sont une « plaie » dans
+la réalité, percée par une machine et cicatrisée de travers, qui se nourrit des lieux
+abandonnés. Les Poolrooms, calmes et sans entité, seraient la zone la plus proche de
+la guérison.
+
+La Tour (escalier en hélice, saut dans le vide) existe bien dans les écrits de fans :
+- « Level 9223372036854775807 / An Endless Ending » (escalier infini, note glitchée :
+  il faut sauter) ;
+- Level 14 d'« Escape the Backrooms » (monter jusqu'à l'étage « 94 », sauter au centre) ;
+- niveau à numéro très long (sortie après 5 000 marches) ;
+- Level 922 (la « vraie fin », présentée comme un leurre) ; Level 54 (« Stairwell Of Spirals »).
+L'orbe n'apparaît, dans les sources trouvées, que dans le niveau « The End » d'Escape the
+Backrooms (invoquée sur un ordinateur), pas au sommet d'un escalier.
+Conclusion retenue : dans un univers public et partagé, la tour est un NIVEAU, pas un
+objectif : pas de progression imposée, le saut est une rumeur dont l'issue n'est pas
+garantie, et les Backrooms ne sont jamais détruites.
+
+======================================================================
+4. UNIVERS PUBLIC MULTIJOUEUR — idées et limites gratuites
+======================================================================
+Principe : le monde est généré à partir d'une graine chez chaque joueur ; le serveur ne
+simule rien, il relaie les positions. Découpage par zones pour que chacun ne reçoive que
+ses voisins.
+
+Offres gratuites vérifiées (chiffres à revérifier avant de s'engager) :
+- Cloudflare Durable Objects (offre gratuite depuis avril 2025) : 100 000 requêtes par
+  jour ; messages WebSocket sortants gratuits ; messages entrants comptés 20 pour 1.
+- Cloudflare Pages : 25 MiB maximum par fichier ; R2 : aucun frais de sortie.
+- Supabase Realtime : 200 connexions simultanées ; Firebase : 100 ; LiveKit : 100
+  participants ; PartyKit : chiffres contradictoires.
+Estimation (mon calcul) : à 4 messages/s, environ 720 requêtes par heure-joueur, soit
+environ 139 heures de jeu par jour gratuitement (à peu près 6 joueurs connectés en
+permanence). Pour des milliers de joueurs : pair à pair pour les voisins proches, ou un
+petit forfait payant.
+
+======================================================================
+5. PROTOTYPE MULTIJOUEUR (commits 54f4bb9, b265bd7, 6bbcec7)
+======================================================================
+Dossier backrooms/multi/ : Worker Cloudflare + une salle (Durable Object) par zone,
+hibernation WebSocket, 64 joueurs max par salle, relais à 10 Hz maximum. Banc de charge
+loadtest.mjs.
+Côté Godot : core/NetProtocol.gd (zones de 192 m, codage, validation, règle d'envoi :
+un joueur immobile n'envoie rien), world/NetClient.gd (connexion, fantômes interpolés,
+changement de zone, reconnexion), core/NetTest.gd (test d'intégration à deux joueurs).
+Désactivé par défaut ; actif avec --net=ws://hôte:port ou la variable BKR_NET, jamais
+pendant une capture.
+
+Tests passés :
+- suite complète : 142 tests OK, 0 échec, 0 erreur de script (130 d'avant + 12 nouveaux) ;
+- test à deux joueurs avec le relais local : 10 contrôles OK ;
+- deux vrais processus du jeu sur le niveau 37 : 2 connexions, 111 messages en 40 s ;
+- banc de charge à 40 joueurs : aucune connexion refusée, aucun message perdu.
+
+Pas fait : déploiement sur Cloudflare (demande le compte de Léo), comptes et pseudos,
+format binaire, test sur iPad, mesure de latence réelle. Limite : deux joueurs de part et
+d'autre d'une frontière de zone ne se voient pas.
+
+======================================================================
+6. RÈGLES SUIVIES
+======================================================================
+Ne jamais toucher la vraie sauvegarde de Léo ; assets CC0 ou crédités uniquement ; ne pas
+affaiblir l'UAC ; UTF-8 sans BOM ; max_clustered_elements=4096 conservé ; un seul rendu
+lavapipe à la fois ; rien envoyé sur le Drive ; autres niveaux non modifiés ; anciens
+fichiers racine (index.html, game.js, audio.js) non modifiés.
+
+======================================================================
+7. PROCHAINES ÉTAPES POSSIBLES
+======================================================================
+1. Tester l'artefact de test sur iPad, puis remplacer l'artefact réel si c'est bon.
+2. Continuer les Poolrooms jusqu'à 9/10 (défauts de la section 1).
+3. Déployer le relais sur Cloudflare (accès à fournir par Léo) et mesurer la latence.
+4. Ajouter comptes, pseudos, zones voisines et format binaire.
+5. Rédiger la fiche du niveau « Tour » dans le style des fiches de fans.
