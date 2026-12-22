@@ -1,0 +1,2 @@
+psutil>=5.9,<8
+zstandard>=0.22; sys_platform == 'linux'

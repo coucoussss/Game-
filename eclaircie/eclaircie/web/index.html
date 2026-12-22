@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éclaircie</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f2b632'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <p class="brand"><span class="sun" aria-hidden="true"></span>Éclaircie</p>
+  <button id="ai-button" class="quiet" type="button"><span id="ai-dot"></span><span id="ai-status">Assistant</span></button>
+</header>
+
+<main>
+  <section class="hero">
+    <h1 id="headline">Je regarde ce qui tourne…</h1>
+    <div id="strip" role="img" aria-label="Mémoire utilisée"></div>
+    <p id="legend"></p>
+  </section>
+
+  <section>
+    <form id="goal-form">
+      <label for="goal">Qu'est-ce que tu vas faire ?</label>
+      <div class="field">
+        <input id="goal" maxlength="200" autocomplete="off" placeholder="Jouer, réviser, regarder un film…">
+        <button id="ask" type="submit">Demander conseil</button>
+      </div>
+      <p id="ai-message" role="status"></p>
+    </form>
+  </section>
+
+  <div id="groups">
+    <section class="group" data-verdict="stop">
+      <h2>Peut s'arrêter <button id="select-all" class="link" type="button">Tout cocher</button></h2>
+      <ul></ul>
+      <p class="empty">Rien d'inutile en vue.</p>
+    </section>
+    <section class="group" data-verdict="choice">
+      <h2>À toi de voir</h2>
+      <ul></ul>
+      <p class="empty">Aucune autre application ouverte.</p>
+    </section>
+    <section class="group" data-verdict="keep">
+      <h2>À garder</h2>
+      <ul></ul>
+      <p class="empty">L'étoile d'une appli la range ici et empêche de l'arrêter.</p>
+    </section>
+  </div>
+  <p id="protected"></p>
+</main>
+
+<div id="bar" hidden>
+  <p id="bar-text" role="status"></p>
+  <button id="clear" class="quiet" type="button">Décocher</button>
+  <button id="stop" class="primary" type="button">Arrêter</button>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <ul id="confirm-list"></ul>
+  <div class="actions">
+    <button id="confirm-no" class="quiet" type="button">Annuler</button>
+    <button id="confirm-yes" class="primary" type="button"></button>
+  </div>
+</dialog>
+
+<dialog id="ai-dialog" aria-labelledby="ai-title">
+  <h2 id="ai-title">Assistant local</h2>
+  <p>Un modèle installé sur ton ordinateur lit la liste des applis et te conseille. Rien n'est envoyé sur Internet, et il ne peut rien arrêter lui-même.</p>
+  <div id="ai-setup">
+    <p id="pull-text"></p>
+    <progress id="pull-progress" max="100" aria-label="Installation"></progress>
+    <button id="pull" class="primary" type="button">Activer l'assistant</button>
+  </div>
+  <div id="ai-ready">
+    <label for="model">Modèle utilisé</label>
+    <select id="model"></select>
+    <p class="hint">Petit modèle : réponse rapide. Grand modèle : conseils plus justes, mais plus lents.</p>
+  </div>
+  <div class="actions"><button id="ai-close" class="quiet" type="button">Fermer</button></div>
+</dialog>
+
+<template id="row">
+  <li>
+    <label>
+      <input type="checkbox">
+      <span class="text"><span class="name"></span><span class="meta"></span><span class="reason"></span></span>
+      <span class="mem"></span>
+      <span class="cpu"></span>
+    </label>
+    <button class="pin" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></button>
+  </li>
+</template>
+</body>
+</html>
