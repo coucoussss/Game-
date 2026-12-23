@@ -59,7 +59,7 @@ export class Post {
         float ca = uShock * 0.012 * r2 * 4.0;
         if (ca > 0.0001) c = vec3(texture2D(tMain, vUv - d * ca).r, texture2D(tMain, vUv).g, texture2D(tMain, vUv + d * ca).b);
         else c = texture2D(tMain, vUv).rgb;
-        c += (texture2D(tA, vUv).rgb * 0.34 + texture2D(tB, vUv).rgb * 0.42) * uBloom;
+        c += (texture2D(tA, vUv).rgb * 0.3 + texture2D(tB, vUv).rgb * 0.26) * uBloom;
         c = aces(c * 0.92);
         float g = dot(c, vec3(0.3, 0.55, 0.15));
         // Concentration : le monde perd ses couleurs et s'assombrit, le tracé reste vif (il est dessiné après).

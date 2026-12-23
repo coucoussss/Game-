@@ -150,14 +150,14 @@ export class DecalBatch extends Batch {
           vec2 q = vW * 0.17;
           float n = texture2D(uNoise, q + vec2(uTime * 0.09, uTime * 0.13)).r + texture2D(uNoise, q * 1.9 - vec2(uTime * 0.15, -uTime * 0.21)).r;
           float edge = smoothstep(1.0, 0.72, r + (n - 1.0) * 0.32);
-          float f = smoothstep(0.72, 1.3, n + (1.0 - r) * 0.42) * edge * vCol.a;
+          float f = smoothstep(0.86, 1.42, n + (1.0 - r) * 0.3) * edge * vCol.a;
           float rim = smoothstep(0.1, 0.0, abs(r - 0.93)) * vCol.a;
-          o = vec4(mix(vec3(1.5, 0.22, 0.03), vec3(2.4, 1.35, 0.32), f) * (f * 1.15 + rim * 0.5) + vec3(0.45, 0.07, 0.01) * edge * vCol.a, 0.5 * edge * vCol.a);
+          o = vec4(mix(vec3(1.25, 0.17, 0.02), vec3(1.7, 0.82, 0.14), f) * (f * 0.9 + rim * 0.55) + vec3(0.30, 0.045, 0.008) * edge * vCol.a, 0.62 * edge * vCol.a);
         } else if (k < 4.5) {
           float sw = sin(a * 3.0 + r * 11.0 - uTime * 9.0) * 0.5 + 0.5;
           float s = smoothstep(1.0, 0.7, r) * vCol.a;
           float core = smoothstep(0.34, 0.1, r);
-          o = vec4(col * (sw * sw * 1.5 * smoothstep(0.05, 0.6, r) + smoothstep(0.07, 0.0, abs(r - 0.35)) * 2.2) * s, s * (0.3 + core * 0.7));
+          o = vec4(col * (sw * sw * 0.45 * smoothstep(0.05, 0.6, r) + smoothstep(0.07, 0.0, abs(r - 0.35)) * 0.8) * s, s * (0.55 + core * 0.45));
           o.rgb *= 1.0 - core * 0.7;
         } else if (k < 5.5) {
           float ring = smoothstep(0.06, 0.0, abs(r - 0.96));

@@ -740,7 +740,7 @@ export class GameView {
         case "vortex": {
           const c = z.fused ? 0xff7a3c : SPELLS.spiral.color;
           this.decals.push(Decal.vortex, z.x, z.z, z.r * (0.75 + 0.25 * fade), c, fade, 0, 0, 0, 0.05);
-          this.orbs.push(Orb.glow, z.x, 0.6, z.z, 2.2, c, 0.8 * fade);
+          this.orbs.push(Orb.glow, z.x, 0.6, z.z, 1.4, c, 0.4 * fade);
           if (Math.random() < gdt * 60) {
             const a = Math.random() * 6.28;
             this.particles.add({ x: z.x + Math.sin(a) * z.r, y: rnd(0.1, 1.2), z: z.z + Math.cos(a) * z.r, color: c, shape: Shape.spark, vx: -Math.sin(a) * z.r * 1.5 + Math.cos(a) * 3, vy: 0.2, vz: -Math.cos(a) * z.r * 1.5 - Math.sin(a) * 3, life: 0.6, size: 0.14, gravity: 0, drag: 0 });
@@ -856,8 +856,8 @@ export class GameView {
     for (const f of this.flashes) if (f.power > 0.05) this.flashes[n++] = f;
     this.flashes.length = n;
     for (const z of world.zones) {
-      if (z.kind === "fire") list.push({ x: z.x, y: 1, z: z.z, r: z.r * 2.4, c: FIRE, i: 1.9 + 0.3 * Math.sin(t * 13 + z.x) });
-      if (z.kind === "vortex") list.push({ x: z.x, y: 1, z: z.z, r: z.r * 2, c: VOID, i: 2 });
+      if (z.kind === "fire") list.push({ x: z.x, y: 1, z: z.z, r: z.r * 2.4, c: FIRE, i: 1.3 + 0.3 * Math.sin(t * 13 + z.x) });
+      if (z.kind === "vortex") list.push({ x: z.x, y: 1, z: z.z, r: z.r * 1.8, c: VOID, i: 0.9 });
     }
     if (world.boss) list.push({ x: world.boss.x, y: 3.5, z: world.boss.z + 1.5, r: 9, c: BOSSLIGHT, i: 1.5 });
     const near = this.propLights
@@ -870,7 +870,7 @@ export class GameView {
     const C = shared.uLightCol.value;
     // La lanterne du mage occupe toujours la première place.
     L[0]!.set(px, 2.6, pz + 0.6, 10.5);
-    C[0]!.set(this.lampColor.r, this.lampColor.g, this.lampColor.b).multiplyScalar(world.phase === "dead" ? 0.4 : 1.5);
+    C[0]!.set(this.lampColor.r, this.lampColor.g, this.lampColor.b).multiplyScalar(world.phase === "dead" ? 0.4 : 1.05);
     for (let i = 1; i < MAX_LIGHTS; i++) {
       const s = list[i - 1];
       if (s) {

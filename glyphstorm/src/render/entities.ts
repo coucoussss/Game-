@@ -85,7 +85,7 @@ ${LIGHTING}
 void main() {
   #ifdef FADES
   // Tramage 4×4 : évite le tri des objets transparents.
-  vec2 q = mod(gl_FragCoord.xy, 4.0);
+  vec2 q = mod(floor(gl_FragCoord.xy), 4.0);
   float th = (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.x * 2.0 + q.y, 4.0)) / 16.0;
   if (th > mix(0.3, 1.0, vFade)) discard;
   #endif

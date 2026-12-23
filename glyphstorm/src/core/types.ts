@@ -133,6 +133,9 @@ export interface CastAim {
   dz: number;
   /** Rayon du tracé au sol. */
   radius: number;
+  /** Départ du trait au sol : la lance suit exactement la ligne dessinée. Absent : elle part du mage. */
+  fromX?: number;
+  fromZ?: number;
 }
 
 export type GameEvent =

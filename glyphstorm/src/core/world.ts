@@ -317,10 +317,12 @@ export class World {
         const a = Math.atan2(aim.dx, aim.dz);
         // Toute la volée partage le même numéro : chaque monstre n'est touché qu'une fois.
         const id = this.nextId++;
+        const sx = aim.fromX ?? p.x;
+        const sz = aim.fromZ ?? p.z;
         for (let i = 0; i < n; i++) {
           const b = a + (i - (n - 1) / 2) * 0.2;
           this.lances.push({
-            alive: true, id, x: p.x, z: p.z, px: p.x, pz: p.z, dx: Math.sin(b), dz: Math.cos(b), life: 0.62,
+            alive: true, id, x: sx, z: sz, px: sx, pz: sz, dx: Math.sin(b), dz: Math.cos(b), life: 0.62,
             damage: i === (n - 1) / 2 ? dmg : dmg * 0.8, width: 0.85 + 0.1 * level,
           });
         }
@@ -1121,6 +1123,11 @@ export class World {
   /** Nombre de choix encore en attente (niveaux et coffres). */
   get pendingChoices(): number {
     return this.pendingLevels + this.chestQueue;
+  }
+
+  /** Niveaux en attente, hors coffres : le titre de l'écran de cartes en dépend. */
+  get pendingLevelsCount(): number {
+    return this.chestQueue > 0 ? 0 : this.pendingLevels;
   }
 
   rollCards(): Card[] {
