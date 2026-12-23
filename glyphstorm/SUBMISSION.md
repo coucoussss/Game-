@@ -1,6 +1,6 @@
 # Soumettre Glyphstorm sur CrazyGames
 
-Tout ce qu'il faut envoyer est dans `release/`. Le zip n'est pas versionné : `tools/release.sh` le recrée.
+Tout ce qu'il faut envoyer est dans `release/`. `tools/release.sh` recrée le zip après une modification.
 
 ## Étapes
 
