@@ -164,7 +164,7 @@ export type GameEvent =
 
 export type MageId = "quill" | "ember" | "volt" | "luna";
 
-export type ModifierId = "swarm" | "glass" | "swift" | "giants" | "drought" | "sealed" | "bounty" | "storm";
+export type ModifierId = "swarm" | "glass" | "swift" | "giants" | "drought" | "sealed" | "bounty";
 
 /** Bonus permanents issus du grimoire (niveau de chaque page). */
 export interface MetaBonuses {
