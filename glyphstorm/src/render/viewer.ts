@@ -1,0 +1,43 @@
+/** Outil de développement : planche-contact de tous les modèles (viewer.html, absent du build). */
+import * as THREE from "three";
+import { ENEMY_IDS } from "../data/enemies";
+import { MAGE_IDS } from "../data/mages";
+import { EntityBatch, type AnimSpec } from "./entities";
+import * as M from "./models";
+import { shared } from "./shaders";
+import { Post } from "./post";
+
+const q = new URLSearchParams(location.search);
+const set = q.get("set") ?? "enemies";
+const canvas = document.getElementById("c") as HTMLCanvasElement;
+const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+r.setSize(1500, 900);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x10203a);
+const list: { geo: THREE.InstancedBufferGeometry; anim: AnimSpec; rim: number; s: number }[] = [];
+if (set === "mages") for (const id of MAGE_IDS) list.push({ geo: M.mageModel(id), anim: M.MAGE_ANIM, rim: 0xbfd0ff, s: 1.7 });
+if (set === "enemies") for (const id of ENEMY_IDS.slice(0, 10)) list.push({ ...M.enemyModel(id), s: 1.7 });
+if (set === "bosses") for (const id of ENEMY_IDS.slice(10)) list.push({ ...M.enemyModel(id), s: 0.75 });
+if (set === "props") for (const st of ["meadow", "ember", "library"] as const) for (const p of M.propModels(st)) list.push({ ...p, s: 0.95 });
+if (set === "items") for (const g of [M.gemModel(), M.heartModel(), M.magnetModel(), M.bombModel(), M.inkModel(), M.chestModel()]) list.push({ geo: g, anim: { speed: 0, stride: 0, hop: 0, squash: 0 }, rim: 0xffffff, s: 2.2 });
+const cols = Number(q.get("cols") ?? 5);
+const gap = Number(q.get("gap") ?? 3.4);
+list.forEach((e, i) => {
+  const b = new EntityBatch(e.geo, 4, e.anim, e.rim);
+  b.begin();
+  b.push(((i % cols) - (cols - 1) / 2) * gap, 0, Math.floor(i / cols) * gap * 1.15, 0.5, e.s, 0.35 + i);
+  b.end();
+  scene.add(b.mesh);
+});
+const rows = Math.ceil(list.length / cols);
+const cam = new THREE.PerspectiveCamera(30, 1500 / 900, 0.1, 200);
+const zc = ((rows - 1) * gap * 1.15) / 2;
+const dist = Number(q.get("d") ?? 24);
+cam.position.set(0, dist * 0.55, zc + dist * 0.85);
+cam.lookAt(0, 0.8, zc);
+shared.uFocus.value.set(0, 0, 90);
+shared.uFogRange.value.set(200, 300);
+const post = new Post(r, 4);
+post.setSize(1500, 900);
+post.render(scene, cam, null, null);
+document.title = "ok";

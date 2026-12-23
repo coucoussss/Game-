@@ -7,7 +7,7 @@
  *  - des indices géométriques (rectitude, fermeture, rotation totale, angles vifs) départagent
  *    les formes voisines (cercle / spirale, triangle / cercle, V / zigzag).
  */
-import { GLYPHS, VARIANTS, pathLength, resample, type GlyphId, type Pt } from "./glyphs";
+import { GLYPHS, IDEAL, VARIANTS, pathLength, resample, type GlyphId, type Pt } from "./glyphs";
 
 const N = 48;
 
@@ -352,4 +352,58 @@ export function recognize(raw: readonly Pt[], allowed: readonly GlyphId[] = GLYP
   const residual = Math.sqrt(Math.max(0, 1 - best.get(win)! ** 2));
   const accuracy = Math.max(0, Math.min(1, (messy - residual) / (messy - clean)));
   return { glyph: win, score: winScore, accuracy };
+}
+
+/**
+ * Pose le tracé idéal d'un glyphe par-dessus le trait du joueur (même centre, même taille, même orientation),
+ * avec des points appariés un à un : le trait peut ainsi se métamorphoser en glyphe parfait.
+ */
+export function fitIdeal(raw: readonly Pt[], glyph: GlyphId, n = 64): { from: Pt[]; to: Pt[] } {
+  const from = resample(smooth(resample(raw, n), 1), n);
+  let cx = 0;
+  let cy = 0;
+  for (const p of from) {
+    cx += p.x / n;
+    cy += p.y / n;
+  }
+  const base = IDEAL[glyph];
+  const candidates: Pt[][] = [];
+  if (CLOSED.has(glyph)) {
+    const ring = resample(base, n + 1).slice(0, n);
+    for (let s = 0; s < n; s += 2) candidates.push([...ring.slice(s), ...ring.slice(0, s), ring[s]!]);
+  } else candidates.push([...base]);
+  let best: Pt[] = from;
+  let bestErr = Infinity;
+  for (const c of candidates)
+    for (const pts of [c, [...c].reverse()]) {
+      const q = resample(pts, n);
+      let mx = 0;
+      let my = 0;
+      for (const p of q) {
+        mx += p.x / n;
+        my += p.y / n;
+      }
+      let dot = 0;
+      let cross = 0;
+      let norm = 0;
+      q.forEach((p, i) => {
+        const x = p.x - mx;
+        const y = p.y - my;
+        const u = from[i]!.x - cx;
+        const v = from[i]!.y - cy;
+        dot += x * u + y * v;
+        cross += x * v - y * u;
+        norm += x * x + y * y;
+      });
+      const a = dot / norm;
+      const b = cross / norm;
+      const fit = q.map((p) => ({ x: cx + (p.x - mx) * a - (p.y - my) * b, y: cy + (p.x - mx) * b + (p.y - my) * a }));
+      let err = 0;
+      fit.forEach((p, i) => (err += (p.x - from[i]!.x) ** 2 + (p.y - from[i]!.y) ** 2));
+      if (err < bestErr) {
+        bestErr = err;
+        best = fit;
+      }
+    }
+  return { from, to: best };
 }
