@@ -54,7 +54,8 @@ if (mode === "mouse" || touch) {
   await p.waitForTimeout(100);
   ok(cd === 0 && (await G(() => window.__gs.world.player.dashCd)) > 0, "ruée");
   if (touch) {
-    // Deux pouces à la fois.
+    // Deux pouces à la fois. Une montée de niveau relâcherait les doigts, ce qui est voulu : on l'empêche ici.
+    await skipCards(); await G(() => { window.__gs.world.player.need = 1e9; window.__gs.world.pendingLevels = 0; }); await skipCards();
     await tp("touchStart", [[120, 260, 1]]); await tp("touchMove", [[60, 260, 1]]);
     await tp("touchStart", [[60, 260, 1], [480, 150, 2]]);
     for (let i = 0; i < 12; i++) await tp("touchMove", [[60, 260, 1], [480 + i * 12, 150 + i * 3, 2]]);

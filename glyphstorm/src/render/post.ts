@@ -109,6 +109,13 @@ export class Post {
     this.renderer.render(this.scene, this.cam);
   }
 
+  /** Compile d'avance tous les shaders de la scène, même ceux des objets encore cachés, pour éviter un à-coup en pleine partie. */
+  warm(scene: THREE.Scene, camera: THREE.Camera): void {
+    this.renderer.setRenderTarget(this.main);
+    this.renderer.compile(scene, camera);
+    this.renderer.setRenderTarget(null);
+  }
+
   render(scene: THREE.Scene, camera: THREE.Camera, overlay: THREE.Scene | null, overlayCam: THREE.Camera | null): void {
     const r = this.renderer;
     r.autoClear = true;

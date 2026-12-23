@@ -15,7 +15,9 @@ async function boot(): Promise<void> {
   setLang("auto", platform.locale);
   const get = (id: string): HTMLElement => document.getElementById(id)!;
   const splash = get("splash");
-  const q = new URLSearchParams(location.search);
+  // Les paramètres de développement n'agissent qu'avec ?debug : la page d'accueil peut ajouter les siens.
+  const query = new URLSearchParams(location.search);
+  const q = query.has("debug") ? query : new URLSearchParams();
   const probe = document.createElement("canvas").getContext("webgl2");
   if (!probe) {
     splash.textContent = t("webgl");

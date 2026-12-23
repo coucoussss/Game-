@@ -42,4 +42,4 @@ tools/release.sh     # build + release/glyphstorm.zip
 | `node tools/ui.mjs`, `tools/play.mjs` | captures des menus et du jeu |
 | `node tools/cover.mjs release`, `tools/video.sh <dossier>` | couvertures et vidéos |
 
-En développement : `?auto=novice|average|expert&stage=meadow|ember|library&time=417&seed=2&speed=4&debug`.
+En développement : `?auto=novice|average|expert&stage=meadow|ember|library&time=417&seed=2&speed=4&debug` (sans `debug`, ces paramètres sont ignorés).

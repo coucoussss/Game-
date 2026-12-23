@@ -9,7 +9,7 @@ make() { # dossier, couverture, largeur, hauteur, sortie
   # La première image est la couverture, tenue 0,6 s puis fondue.
   ffmpeg -y -loglevel error -loop 1 -framerate 30 -t 0.9 -i "$2" -f concat -safe 0 -i "$W/$1.txt" -filter_complex \
     "[0]scale=$3:$4:force_original_aspect_ratio=increase,crop=$3:$4,setsar=1,fps=30,format=yuv420p[a];[1]scale=$3:$4,setsar=1,fps=30,format=yuv420p[b];[a][b]xfade=duration=0.3:offset=0.6" \
-    -an -c:v libx264 -preset slow -crf 18 -maxrate 18M -bufsize 30M -pix_fmt yuv420p -movflags +faststart "$5"
+    -an -c:v libx264 -preset medium -crf 23 -maxrate 9M -bufsize 14M -pix_fmt yuv420p -movflags +faststart "$5"
 }
 make l release/cover-1920x1080.png 1920 1080 release/video-landscape-1920x1080.mp4
 make p release/cover-800x1200.png 1080 1620 release/video-portrait-1080x1620.mp4

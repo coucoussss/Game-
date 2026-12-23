@@ -191,6 +191,7 @@ export class GameView {
       this.scene.add(batch.mesh);
       return batch;
     });
+    this.post.warm(this.scene, this.camera);
   }
 
   clearEffects(): void {
