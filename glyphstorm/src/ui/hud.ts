@@ -278,7 +278,10 @@ export class Hud {
   event(e: GameEvent): void {
     if (e.k === "swarm") this.banner(t("swarm"), "", "warn");
     else if (e.k === "elite" && this.app.profile.total("runs") >= 3) this.banner(t("elite"), "", "small");
-    else if (e.k === "bossIn") this.banner(nameOf(e.type), t("bossIncoming"), "boss");
-    else if (e.k === "seal" && e.left === 0) this.banner(t("sealBroken"), "", "gold");
+    else if (e.k === "bossIn") {
+      this.bannerQueue = [];
+      this.bannerTime = 0;
+      this.banner(nameOf(e.type), t("bossIncoming"), "boss");
+    } else if (e.k === "seal" && e.left === 0) this.banner(t("sealBroken"), "", "gold");
   }
 }

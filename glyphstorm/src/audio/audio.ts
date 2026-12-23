@@ -291,8 +291,8 @@ export class GameAudio {
     if (!m) return;
     const t = m.ctx.currentTime;
     m.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, t, 0.03);
-    m.music.gain.setTargetAtTime(this.musicVol ** 1.5 * 0.85, t, 0.05);
-    m.sfx.gain.setTargetAtTime(this.sfxVol ** 1.5, t, 0.05);
+    m.music.gain.setTargetAtTime(this.musicVol ** 1.5 * 1.6, t, 0.05);
+    m.sfx.gain.setTargetAtTime(this.sfxVol ** 1.5 * 1.35, t, 0.05);
   }
 
   /** Coupe tout quand l'onglet est masqué ou pendant une publicité. */

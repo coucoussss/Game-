@@ -311,13 +311,13 @@ export class GameView {
         const perfect = e.accuracy >= 0.9;
         this.circles.push({ x: p.x, z: p.z, r: perfect ? 2 : 1.6, color: c, glyph: idx, t: 0, follow: true });
         if (e.glyph === "triangle" || e.glyph === "spiral") this.circles.push({ x: e.x, z: e.z, r: Math.max(2, e.radius), color: c, glyph: idx, t: 0, follow: false });
-        this.flash(p.x, 1.6, p.z, 9, c, perfect ? 5 : 3, 4);
+        this.flash(p.x, 1.6, p.z, 9, c, perfect ? 2.6 : 1.8, 4);
         this.burst(p.x, 1, p.z, perfect ? 34 : 14, c, 6, { shape: Shape.spark, size: 0.12, life: 0.5, gravity: -3 });
         this.shake(e.glyph === "line" ? 0.16 : 0.24);
         if (perfect) {
           this.flashFx = Math.max(this.flashFx, 0.1);
           this.shockFx = 1;
-          this.rings.push({ x: p.x, z: p.z, r: 4, color: 0xffffff, t: 0, dur: 0.35 });
+          this.rings.push({ x: p.x, z: p.z, r: 4.5, color: c, t: 0, dur: 0.35 });
         }
         if (e.glyph === "vee") {
           this.cones.push({ x: p.x, z: p.z, r: e.radius, rot: -Math.atan2(e.dx, -e.dz), t: 0 });
@@ -552,14 +552,15 @@ export class GameView {
     let tx = px + p.vx * 0.12;
     let tz = pz + p.vz * 0.12;
     if (world.boss && world.arena) {
-      tx = lerp(tx, world.arena.x, 0.3);
-      tz = lerp(tz, world.arena.z, 0.3);
+      // Pendant le boss, on cadre à la fois le mage, le boss et l'arène.
+      tx = lerp(lerp(tx, world.boss.x, 0.32), world.arena.x, 0.2);
+      tz = Math.max(pz - 4.2, lerp(lerp(tz, world.boss.z, 0.36), world.arena.z, 0.2) - 1);
     }
     if (this.look.distanceToSquared(new THREE.Vector3(tx, 0, tz)) > 900) this.look.set(tx, 0, tz);
     const k = 1 - Math.exp(-dt * 9);
     this.look.x += (tx - this.look.x) * k;
     this.look.z += (tz - this.look.z) * k;
-    this.zoomIn += ((world.phase === "dead" ? 0.34 : focus * 0.035) - (world.boss ? 0.14 : 0) - this.zoomIn) * Math.min(1, dt * 5);
+    this.zoomIn += ((world.phase === "dead" ? 0.34 : focus * 0.035) - (world.boss ? 0.34 : 0) - this.zoomIn) * Math.min(1, dt * 5);
     if (this.bossIntro > 0) this.bossIntro = Math.max(0, this.bossIntro - dt * 0.6);
     const d = this.distance * (1 - this.zoomIn);
     const pitch = 0.98;
@@ -646,7 +647,7 @@ export class GameView {
       if (boss) act = world.brain && !world.brain.staggered && world.brain.pattern !== "rest" ? 0.6 + 0.4 * Math.sin(t * 7) : 0.1;
       if (boss && world.brain?.staggered) puff = -0.22 + Math.sin(t * 5) * 0.03;
       const flash = Math.max(e.flash, e.def.behaviour === "bomber" && e.state > 0 ? 0.5 + 0.5 * Math.sin(e.state * 40) : 0);
-      this.enemies.get(e.type)!.push(x, y, z, e.yaw, scale, e.phase, flash, Math.min(1, e.freeze * 3), act, 0, Math.min(1, e.burn), puff);
+      this.enemies.get(e.type)!.push(x, y, z, e.yaw, scale, e.phase, boss ? flash * 0.3 : flash, Math.min(1, e.freeze * 3), act, 0, Math.min(1, e.burn), puff);
       const sr = e.radius * (boss ? 1.45 : 1.55) * (1 - Math.min(0.6, y * 0.07));
       this.shadows.push(Decal.shadow, x, z, sr, 0, 0.5 * (e.def.flying ? 0.7 : 1));
       if (e.elite) this.decals.push(Decal.ring, x, z, e.radius * 2, 0xffc23a, 0.55, 0.45, 0, 0);

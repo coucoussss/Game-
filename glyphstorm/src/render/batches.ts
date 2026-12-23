@@ -142,10 +142,10 @@ export class DecalBatch extends Batch {
           float rim = smoothstep(0.16, 0.0, abs(r + (m - 0.5) * 0.3 - edge + 0.08));
           o = vec4(col * (0.12 + rim * 0.35) * s, s * 0.82);
         } else if (k < 2.5) {
-          float w = mix(0.3, 0.04, t);
+          float w = mix(0.13, 0.03, t);
           float s = smoothstep(w, 0.0, abs(r - 1.0 + w)) * (1.0 - t);
-          s += smoothstep(1.0, 0.2, r) * 0.22 * (1.0 - t) * step(r, 1.0);
-          o = vec4(col * s * 2.6 * vCol.a, 0.0);
+          s += smoothstep(0.3, 1.0, r) * 0.1 * (1.0 - t) * step(r, 1.0);
+          o = vec4(col * s * 1.25 * vCol.a, 0.0);
         } else if (k < 3.5) {
           vec2 q = vW * 0.17;
           float n = texture2D(uNoise, q + vec2(uTime * 0.09, uTime * 0.13)).r + texture2D(uNoise, q * 1.9 - vec2(uTime * 0.15, -uTime * 0.21)).r;
