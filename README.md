@@ -5,6 +5,7 @@
 - **Jugement Final** : fan game du combat contre Sans. Ouvrir `sans/index.html` (ou le fichier unique `sans/jugement-final.html`).
 - **Souterrain** (en cours) : fan game d'exploration et de combats de boss. Ouvrir `souterrain/index.html`.
 - **Front d'Acier** : combat de chars en vue de dessus, 5 contre 5 contre des IA, avec chars modélisés en 3D, obus réalistes et caméra d'impact aux rayons X. Voir [`chars/README.md`](chars/README.md) et ouvrir `chars/index.html`.
+- **Glyphstorm** : *survivors* en 3D où l'on lance ses sorts en les dessinant, préparé pour CrazyGames. Voir [`glyphstorm/README.md`](glyphstorm/README.md).
 - **Mold & Majesty** : jeu de gestion en pixel art, où tu es un réseau de mycélium. Voir [`mold-and-majesty/README.md`](mold-and-majesty/README.md), et le [manuel du joueur en PDF](mold-and-majesty/Manuel-Mold-and-Majesty.pdf).
 
 # 🧟 Nuit des Morts

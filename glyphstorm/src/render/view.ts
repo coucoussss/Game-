@@ -83,6 +83,8 @@ export class GameView {
   private trail = 0;
   private ambientTimer = 0;
   reducedMotion = false;
+  /** Cadrage imposé, pour les illustrations de présentation. */
+  cinematic: { x: number; y: number; z: number; tx: number; ty: number; tz: number; fov: number } | null = null;
   showNumbers = true;
   private readonly ray = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -572,6 +574,13 @@ export class GameView {
     this.camPos.set(this.look.x + sx, Math.sin(pitch) * d + sy * 0.6, this.look.z + Math.cos(pitch) * d + sy);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.look.x + sx * 0.6, 0.4, this.look.z + sy * 0.6);
+    const c = this.cinematic;
+    if (c) {
+      this.camera.fov = c.fov;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.set(c.x, c.y, c.z);
+      this.camera.lookAt(c.tx, c.ty, c.tz);
+    }
     this.camera.updateMatrixWorld();
     // Dimensions visibles au sol, pour l'apparition hors champ.
     const far = this.toGround(0, 0);
@@ -647,7 +656,7 @@ export class GameView {
       if (boss) act = world.brain && !world.brain.staggered && world.brain.pattern !== "rest" ? 0.6 + 0.4 * Math.sin(t * 7) : 0.1;
       if (boss && world.brain?.staggered) puff = -0.22 + Math.sin(t * 5) * 0.03;
       const flash = Math.max(e.flash, e.def.behaviour === "bomber" && e.state > 0 ? 0.5 + 0.5 * Math.sin(e.state * 40) : 0);
-      this.enemies.get(e.type)!.push(x, y, z, e.yaw, scale, e.phase, boss ? flash * 0.3 : flash, Math.min(1, e.freeze * 3), act, 0, Math.min(1, e.burn), puff);
+      this.enemies.get(e.type)!.push(x, y, z, e.yaw, scale, e.phase, flash * (boss ? 0.3 : 0.5), Math.min(1, e.freeze * 3), act, 0, Math.min(1, e.burn), puff);
       const sr = e.radius * (boss ? 1.45 : 1.55) * (1 - Math.min(0.6, y * 0.07));
       this.shadows.push(Decal.shadow, x, z, sr, 0, 0.5 * (e.def.flying ? 0.7 : 1));
       if (e.elite) this.decals.push(Decal.ring, x, z, e.radius * 2, 0xffc23a, 0.55, 0.45, 0, 0);
