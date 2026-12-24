@@ -109,11 +109,21 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     if (Math.random() < 0.6 * this.density) this.add({ x: p.x + d.x * 0.08, y: p.y, z: p.z + d.z * 0.08, vx: d.x * 1.4, vy: 0.35, vz: d.z * 1.4, drag: 3, life: 0.55, s0: 0.05, s1: 0.4, cell: (Math.random() * 4) | 0, r: 0.75, gg: 0.72, b: 0.7, a: 0.12, add: 0, spin: 1 });
     this.light.position.copy(p).addScaledVector(d, 0.3); this.light.intensity = 26 * size;
   }
+  /** Faux au bord d'un mur : l'impact y flotterait dans le vide. */
+  private backed(x: number, y: number, z: number, nx: number, ny: number, nz: number): boolean {
+    if (!this.level) return true;
+    const flat = Math.abs(ny) > 0.5; const tx = flat ? 1 : -nz; const tz = flat ? 0 : nx; const q = this.q;
+    for (const [a, b] of [[0.04, 0], [-0.04, 0], [0, 0.04], [0, -0.04]] as const) {
+      q.x = x - nx * 0.02 + tx * a; q.y = y - ny * 0.02 + (flat ? 0 : b); q.z = z - nz * 0.02 + tz * a + (flat ? b : 0);
+      if (!this.level.pushPoint(q, 0.004)) return false;
+    }
+    return true;
+  }
   impact(x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
-    if (nx || ny || nz) {
+    if ((nx || ny || nz) && this.backed(x, y, z, nx, ny, nz)) {
       const o = this.decals; const i = this.dn++ % 140;
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(nx, ny, nz)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
-      const s = 0.13 + Math.random() * 0.07;
+      const s = 0.075 + Math.random() * 0.035;
       o.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x + nx * 0.006, y + ny * 0.006, z + nz * 0.006), q, new THREE.Vector3(s, s, s)));
       this.dcell.setX(i, C.hole + (Math.random() < 0.5 ? 0 : 1)); this.dcell.needsUpdate = true; o.instanceMatrix.needsUpdate = true; o.count = Math.min(140, this.dn);
     }

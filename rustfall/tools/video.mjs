@@ -26,7 +26,7 @@ await p.evaluate(async (q) => {
   for (let i = 0; i < T && (w.phase === "play" || w.phase === "perks"); i++) {
     adv(); let v = acc; acc = 0; const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
     for (const e of w.enemies) { if (e.state === "dead") continue; const dx = e.x - w.p.x, dz = e.z - w.p.z, d = Math.hypot(dx, dz); if ((dx * fx + dz * fz) / d > 0.86 && w.level.clear(w.p.x, w.eyeY, w.p.z, e.x, e.y + 1, e.z)) v += (e.def.id === "boss" ? 6 : 1) / (0.35 + d / 9); }
-    const h = w.level.ray(w.p.x, w.eyeY, w.p.z, fx, 0, fz, 60); if (h && h.t < 5) v -= 2; if (w.gun.reload > 0) v -= 0.8; sc.push(v);
+    for (const o of [-0.62, -0.36, -0.12, 0.12, 0.36, 0.62]) { const h = w.level.ray(w.p.x, w.eyeY, w.p.z, -Math.sin(c.yaw + o), 0, -Math.cos(c.yaw + o), 60); if (h && h.t < 5) v -= 1.2; } if (w.gun.reload > 0) v -= 0.8; sc.push(v);
   }
   const L = Math.round(q.sec * 60); let sum = 0, best = -1e9, start = 0; for (let i = 0; i < sc.length; i++) { sum += sc[i]; if (i >= L) sum -= sc[i - L]; if (i >= L && sum > best) { best = sum; start = i - L; } }
   st.event = event; begin(); for (let i = 0; i < start; i++) adv(); console.log("plan", start / 60, best);

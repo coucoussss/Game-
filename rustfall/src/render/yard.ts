@@ -6,7 +6,7 @@ export type Mood = "dusk" | "storm" | "night";
 export const MOODS: Record<Mood, { bake: [number, number, number]; sky: [number, number, number]; sun: [number, number, number, number]; fog: number; density: number; env: number; exposure: number; rain: number }> = {
   dusk: { bake: [1, 1, 1], sky: [1.1, 1, 0.9], sun: [1, 0.74, 0.48, 7], fog: 0x8d8276, density: 0.0055, env: 1, exposure: 0.92, rain: 0 },
   storm: { bake: [0.74, 0.86, 0.98], sky: [0.42, 0.5, 0.56], sun: [0.8, 0.86, 1, 0.7], fog: 0x5d686f, density: 0.019, env: 0.62, exposure: 1.02, rain: 1 },
-  night: { bake: [0.3, 0.39, 0.58], sky: [0.06, 0.1, 0.19], sun: [0.5, 0.68, 1, 1.5], fog: 0x0f1722, density: 0.012, env: 0.32, exposure: 1.15, rain: 0 },
+  night: { bake: [0.4, 0.5, 0.7], sky: [0.06, 0.1, 0.19], sun: [0.5, 0.68, 1, 1.5], fog: 0x0f1722, density: 0.012, env: 0.32, exposure: 1.32, rain: 0 },
 };
 const uDetail = { value: 1 };
 /** Brume traversée par le soleil : elle s'éclaire quand on regarde vers lui. */
