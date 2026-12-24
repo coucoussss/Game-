@@ -5,10 +5,10 @@ import { Nav } from "./nav";
 import { Bot } from "./bot";
 import { DT, World, type LevelData, type RunConfig } from "./world";
 
-const path = "public/assets/level.json";
+const path = "public/assets/depot.json";
 const real: LevelData | null = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as LevelData) : null;
-const flat: LevelData = { half: [20, 20], boxes: [[5, 1.3, 0, 1, 1.3, 3, 0], [-6, 1, 6, 2, 1, 0.5, 0.7]], barrels: [[0, 0, -8]], sun: [0, 1, 0], skyRotation: 0, lamps: [] };
-const cfg = (o: Partial<RunConfig> = {}): RunConfig => ({ mode: "contract", contract: 1, seed: 5, main: "ak", side: "pistol", levels: {}, bonusHp: 0, bonusGrenades: 0, bonusArmor: 0, ...o });
+const flat: LevelData = { half: [20, 20], boxes: [[5, 1.3, 0, 1, 1.3, 3, 0], [-6, 1, 6, 2, 1, 0.5, 0.7]], barrels: [[0, 0, -8]], sun: [0, 1, 0], skyRotation: 0, lamps: [], spots: { start: [10, 12, 1] }, doors: [], roof: 0 };
+const cfg = (o: Partial<RunConfig> = {}): RunConfig => ({ mode: "endless", mission: null, tier: 1, seed: 5, main: "ak", side: "pistol", levels: {}, bonusHp: 0, bonusGrenades: 0, bonusArmor: 0, ...o });
 const shared = real ? (() => { const level = new Level(real.boxes, ...real.half); return { level, nav: new Nav(level) }; })() : undefined;
 
 const play = (c: Partial<RunConfig>, skill: number, minutes = 9): World => {
@@ -78,12 +78,12 @@ describe("partie", () => {
   });
 });
 
-describe.skipIf(!real)("équilibrage sur la vraie carte", () => {
-  it("un joueur moyen réussit le premier contrat, un débutant va au moins à la vague 3", () => {
-    const mid = [1, 2, 3].map((seed) => play({ seed }, 0.7));
-    const low = [1, 2, 3].map((seed) => play({ seed }, 0.15));
-    console.log("moyen", mid.map((w) => [w.phase, w.wave, w.score, w.scrap, Math.round(w.time), w.kills]), "débutant", low.map((w) => [w.phase, w.wave, w.score, w.scrap, Math.round(w.time), w.kills]));
-    expect(mid.filter((w) => w.phase === "won").length).toBeGreaterThanOrEqual(2);
+describe.skipIf(!real)("équilibrage en survie", () => {
+  it("un joueur moyen passe la vague 5, un débutant atteint la vague 3", () => {
+    const mid = [1, 2, 3].map((seed) => play({ seed }, 0.7, 7));
+    const low = [1, 2, 3].map((seed) => play({ seed }, 0.15, 7));
+    console.log("moyen", mid.map((w) => [w.phase, w.wave, w.score, Math.round(w.time), w.kills]), "débutant", low.map((w) => [w.phase, w.wave, w.score, Math.round(w.time), w.kills]));
+    expect(mid.filter((w) => w.wave >= 5).length).toBeGreaterThanOrEqual(2);
     expect(low.filter((w) => w.wave >= 3).length).toBeGreaterThanOrEqual(2);
   });
 });

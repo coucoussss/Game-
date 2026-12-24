@@ -74,7 +74,12 @@ def bake_procedural(objs, size, wood_tex, tag):
         ao = n.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = .012; ao.samples = 12
         dirt = rng(ao.outputs["AO"], .75, .25)
         wear = mul(edge.outputs[0], rng(noise(90), .36, .62)); scr = mul(rng(noise(60, 3, (14, 1, 5)), .655, .69), .55)
-        if kind == "metal":
+        if kind in ("poly", "white", "orange"):
+            base = {"poly": ((.018, .019, .021), (.034, .035, .037)), "white": ((.50, .50, .485), (.62, .615, .59)), "orange": ((.62, .16, .02), (.75, .22, .03))}[kind]
+            c = mixc(rng(noise(30), .3, .7), *base); c = mixc(mul(wear, .8 if kind != "poly" else .45), c, (.20, .20, .20) if kind != "poly" else (.10, .10, .105)); c = mixc(mul(dirt, .8), c, (.05, .042, .034) if kind == "white" else (.02, .016, .012))
+            if kind == "white": c = mixc(mul(rng(noise(9, 9), .52, .72), .35), c, (.20, .17, .13))
+            r = mul(rng(noise(150), .25, .75, .46, .68) if kind == "poly" else rng(noise(80), .3, .7, .38, .55), mul(dirt, .2), "ADD"); met = mul(dirt, 0.0)
+        elif kind == "metal":
             blue = mixc(rng(noise(35), .3, .7), (.028, .030, .034), (.055, .056, .060)); c = mixc(mul(wear, scr, "ADD"), blue, (.36, .345, .33)); c = mixc(mul(dirt, .75), c, (.022, .017, .012))
             rust = mul(rng(noise(48, 8), .60, .72), mul(dirt, .5, "ADD")); c = mixc(mul(rust, .55), c, (.12, .045, .018))
             r = mul(rng(noise(120), .25, .75, .30, .50), mul(rust, .3), "ADD"); r2 = n.new("ShaderNodeMath"); r2.operation = "SUBTRACT"; r2.use_clamp = True; l.new(r, r2.inputs[0]); l.new(mul(wear, .12), r2.inputs[1]); r = r2.outputs[0]
@@ -87,7 +92,7 @@ def bake_procedural(objs, size, wood_tex, tag):
         l.new(c, b.inputs["Base Color"]); l.new(r, b.inputs["Roughness"]); l.new(met, b.inputs["Metallic"])
         bump = n.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = .22; bump.inputs["Distance"].default_value = .0004; l.new(noise(260, 4), bump.inputs["Height"]); l.new(bev.outputs[0], bump.inputs["Normal"]); l.new(bump.outputs[0], b.inputs["Normal"])
         return m, c, r, met
-    built = {k: build(k) for k in ("metal", "wood")}
+    used = {m.name for o in objs for m in o.data.materials if m}; built = {k: build(k) for k in ("metal", "wood", "poly", "white", "orange") if k in used or k == "metal"}
     for o in objs:
         for i, m in enumerate(o.data.materials): o.data.materials[i] = built[m.name if m.name in built else "metal"][0] if m else built["metal"][0]
     scene.render.engine = "CYCLES"; scene.cycles.samples = 10; scene.render.bake.margin = 6
@@ -163,6 +168,26 @@ def under(p, elbow=(-.20, -.33, -.24), curls=[(38, 46, 26), (40, 48, 28), (42, 4
     """Main gauche sous le garde-main : paume vers le haut, doigts qui remontent à droite."""
     f = Vector((.86, yaw, .22)).normalized(); wrist = Vector(p) - f * .078 - Z * h
     return hands.pose("L", wrist, f, Vector((.0, -.05, 1)), wrist + Vector(elbow), curls, thumb, 2, "handL", GLOVE, SLEEVE)
+
+def magrip(p, tilt=0, name="handM"):
+    """Main gauche refermée sur un chargeur : doigts devant, pouce derrière."""
+    f = Vector((.42, .90, .12 + tilt)).normalized(); wrist = Vector(p) - f * .078 - X * .026
+    return hands.pose("L", wrist, f, Vector((.90, -.42, 0)), wrist + Vector((-.17, -.30, -.22)), [(44, 58, 34), (46, 60, 34), (48, 60, 36), (50, 60, 36)], (10, 18, 14, 30), 0, name, GLOVE, SLEEVE)
+def magbase(p):
+    """Main gauche sous la semelle d'un chargeur de poing, ou tenant une cartouche."""
+    f = Vector((.55, .80, .22)).normalized(); wrist = Vector(p) - f * .080 - Z * .034
+    return hands.pose("L", wrist, f, Vector((.10, -.10, 1)), wrist + Vector((-.17, -.30, -.22)), [(40, 46, 24), (44, 50, 28), (48, 54, 30), (50, 56, 30)], (-10, 16, 14, 34), 1, "handM", GLOVE, SLEEVE)
+def shells(name, spots, r, l, axis="Y", color=None):
+    """Cartouches : culot de laiton et corps."""
+    objs = []
+    for p in spots:
+        for rr, a, b, m in ((r, 0, .28, "brass"), (r * .97, .28, 1, color or "brass")) + (() if color else ((r * .8, 1, 1.35, "lead"),)):
+            bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=l * (b - a) and rr, radius2=rr if not (not color and b > 1) else rr * .3, depth=l * (b - a), location=(0, 0, l * ((a + b) / 2 - .5))); o = bpy.context.object
+            k = bpy.data.materials.get(m)
+            if not k:
+                k = bpy.data.materials.new(m); k.use_nodes = True; bs = k.node_tree.nodes["Principled BSDF"]; col_ = {"brass": (.62, .42, .16), "lead": (.45, .24, .14), "red": (.42, .03, .02)}[m]; bs.inputs["Base Color"].default_value = (*col_, 1); bs.inputs["Metallic"].default_value = 0 if m == "red" else 1; bs.inputs["Roughness"].default_value = .32
+            o.data.materials.append(k); o.data.transform(Matrix.Translation(Vector(p)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ o.matrix_world); o.matrix_world = Matrix(); objs.append(o)
+    bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); o = bpy.context.object; o.name = name; bpy.ops.object.shade_smooth_by_angle(angle=.7); return o
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gun_defs.py")).read())
 info = DEFS[GUN]()

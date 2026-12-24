@@ -3,7 +3,11 @@ export interface Hit { t: number; nx: number; ny: number; nz: number }
 /** [cx, cy, cz, demi-x, demi-y, demi-z, lacet] */
 export type BoxTuple = readonly number[];
 
-interface Box { x: number; y0: number; y1: number; z: number; hx: number; hz: number; c: number; s: number; r: number; id: number }
+export interface Box { on: boolean; x: number; y0: number; y1: number; z: number; hx: number; hz: number; c: number; s: number; r: number; id: number }
+
+/** Porte coulissante : sa boîte ne compte que fermée. `open` va de 0 à 1. */
+export interface DoorDef { id: string; box: BoxTuple; locked?: boolean; slide: readonly [number, number, number] }
+export interface Door { id: string; box: Box; locked: boolean; start: boolean; open: number; want: boolean; slide: readonly [number, number, number] }
 
 const CELL = 4;
 const key = (i: number, j: number): number => (i + 512) * 1024 + (j + 512);
@@ -14,13 +18,17 @@ export class Level {
   private stamp = 0;
   private readonly seen: Int32Array;
 
-  constructor(boxes: readonly BoxTuple[], readonly halfX: number, readonly halfZ: number) {
+  readonly doors: Door[];
+
+  constructor(solid: readonly BoxTuple[], readonly halfX: number, readonly halfZ: number, doors: readonly DoorDef[] = []) {
+    const boxes = [...solid, ...doors.map((d) => d.box)];
     this.boxes = boxes.map((b, id) => {
       // Blender tourne autour de Z (haut) ; une fois Z→-Z, le même lacet reste un lacet positif autour de Y.
       const a = b[6]!;
-      return { x: b[0]!, y0: b[1]! - b[4]!, y1: b[1]! + b[4]!, z: b[2]!, hx: b[3]!, hz: b[5]!, c: Math.cos(a), s: Math.sin(a), r: Math.hypot(b[3]!, b[5]!), id };
+      return { on: true, x: b[0]!, y0: b[1]! - b[4]!, y1: b[1]! + b[4]!, z: b[2]!, hx: b[3]!, hz: b[5]!, c: Math.cos(a), s: Math.sin(a), r: Math.hypot(b[3]!, b[5]!), id };
     });
     this.seen = new Int32Array(this.boxes.length);
+    this.doors = doors.map((d, i) => ({ id: d.id, box: this.boxes[solid.length + i]!, locked: !!d.locked, start: !!d.locked, open: 0, want: false, slide: d.slide }));
     for (const b of this.boxes) {
       const ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz;
       const ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz;
@@ -34,12 +42,15 @@ export class Level {
     }
   }
 
+  /** Remet les portes dans leur état de départ ; `free` les déverrouille toutes. */
+  resetDoors(free: boolean): void { for (const d of this.doors) { d.locked = d.start && !free; d.open = 0; d.want = false; d.box.on = true; } }
+
   private *near(x: number, z: number, r: number): Generator<Box> {
     const st = ++this.stamp;
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++)
         for (const b of this.grid.get(key(i, j)) ?? []) {
-          if (this.seen[b.id] === st) continue;
+          if (this.seen[b.id] === st || !b.on) continue;
           this.seen[b.id] = st;
           yield b;
         }
@@ -126,6 +137,7 @@ export class Level {
       if (t >= 0 && t < best) { best = t; hit = { t, nx: 0, ny: 1, nz: 0 }; }
     }
     for (const b of this.boxes) {
+      if (!b.on) continue;
       // Rejet rapide par le cercle englobant.
       const rx = b.x - ox;
       const rz = b.z - oz;

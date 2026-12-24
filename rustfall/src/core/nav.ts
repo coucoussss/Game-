@@ -1,4 +1,4 @@
-import type { Level } from "./collide";
+import type { Door, Level } from "./collide";
 
 /** Navigation : un champ de distances recalculé depuis le joueur ; chaque robot descend la pente. */
 export const NAV = 0.6;
@@ -19,7 +19,13 @@ export class Nav {
     this.open = new Uint8Array(n);
     this.dist = new Float32Array(n).fill(Infinity);
     this.queue = new Int32Array(n);
+    this.came = new Int32Array(n);
+    this.mark = new Int32Array(n);
+    this.cost = new Float32Array(n);
     this.inq = new Uint8Array(n);
+    this.shut = new Uint8Array(n);
+    const was = level.doors.map((d) => d.box.on);
+    for (const d of level.doors) d.box.on = false;
     this.ox = -level.halfX;
     this.oz = -level.halfZ;
     for (let j = 0; j < this.h; j++)
@@ -28,7 +34,20 @@ export class Nav {
         const edge = Math.abs(p.x) > level.halfX - radius || Math.abs(p.z) > level.halfZ - radius;
         this.open[j * this.w + i] = !edge && !level.push(p, 0, radius, 1.7, 0.3) ? 1 : 0;
       }
+    level.doors.forEach((d, i) => { d.box.on = was[i]!; });
     this.reach();
+  }
+  /** Cases barrées par une porte verrouillée. */
+  private readonly shut: Uint8Array;
+  lock(doors: readonly Door[]): void {
+    this.shut.fill(0);
+    for (const d of doors) if (d.locked) {
+      const b = d.box; const r = b.r + 0.6;
+      for (let x = b.x - r; x <= b.x + r; x += NAV / 2) for (let z = b.z - r; z <= b.z + r; z += NAV / 2) {
+        const dx = x - b.x; const dz = z - b.z;
+        if (Math.abs(dx * b.c - dz * b.s) < b.hx + 0.3 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.4) this.shut[this.cell(x, z)] = 1;
+      }
+    }
   }
   private readonly ox: number;
   private readonly oz: number;
@@ -63,7 +82,7 @@ export class Nav {
     const j = Math.floor(c / this.w) + dz;
     if (i < 0 || j < 0 || i >= this.w || j >= this.h) return -1;
     const q = j * this.w + i;
-    if (!this.open[q]) return -1;
+    if (!this.open[q] || this.shut[q]) return -1;
     if (dx && dz && (!this.open[c + dx] || !this.open[c + dz * this.w])) return -1;
     return q;
   }
@@ -122,6 +141,49 @@ export class Nav {
         }
       }
     }
+  }
+
+  private readonly came: Int32Array;
+  private readonly mark: Int32Array;
+  private turn = 0;
+  /** Chemin court entre deux points (A*), redressé en quelques étapes. */
+  path(x0: number, z0: number, x1: number, z1: number): { x: number; z: number }[] {
+    const a = this.nearest(x0, z0); const b = this.nearest(x1, z1); const st = ++this.turn; const g = this.cost;
+    const bi = b % this.w; const bj = Math.floor(b / this.w);
+    const guess = (c: number): number => { const i = Math.abs((c % this.w) - bi); const j = Math.abs(Math.floor(c / this.w) - bj); return Math.max(i, j) + 0.42 * Math.min(i, j); };
+    // Tas binaire : [priorité, case].
+    const heap: [number, number][] = [[guess(a), a]];
+    this.mark[a] = st; g[a] = 0; this.came[a] = -1; let found = false; let guard = 9000;
+    while (heap.length && guard-- > 0) {
+      const top = heap[0]!; const last = heap.pop()!;
+      if (heap.length) { let i = 0; for (;;) { let k = 2 * i + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1]![0] < heap[k]![0]) k++; if (heap[k]![0] >= last[0]) break; heap[i] = heap[k]!; i = k; } heap[i] = last; }
+      const c = top[1];
+      if (c === b) { found = true; break; }
+      if (top[0] > g[c]! + guess(c) + 1e-3) continue;
+      for (const [dx, dz, w] of DIRS) {
+        const q = this.step(c, dx, dz);
+        if (q < 0) continue;
+        const n = g[c]! + w;
+        if (this.mark[q] === st && n >= g[q]! - 1e-4) continue;
+        this.mark[q] = st; g[q] = n; this.came[q] = c;
+        const e: [number, number] = [n + guess(q), q]; let i = heap.push(e) - 1;
+        while (i > 0) { const k = (i - 1) >> 1; if (heap[k]![0] <= e[0]) break; heap[i] = heap[k]!; i = k; }
+        heap[i] = e;
+      }
+    }
+    if (!found) return [];
+    const cells: number[] = []; for (let c = b; c >= 0; c = this.came[c]!) cells.push(c);
+    cells.reverse();
+    const out: { x: number; z: number }[] = []; let i = 0;
+    while (i < cells.length - 1) { let k = Math.min(cells.length - 1, i + 14); while (k > i + 1 && !this.line(cells[i]!, cells[k]!)) k--; out.push(this.center(cells[k]!)); i = k; }
+    return out;
+  }
+  private readonly cost: Float32Array;
+  /** Ligne droite praticable entre deux cases. */
+  private line(a: number, b: number): boolean {
+    const x0 = a % this.w; const y0 = Math.floor(a / this.w); const x1 = b % this.w; const y1 = Math.floor(b / this.w); const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2;
+    for (let k = 0; k <= n; k++) { const x = x0 + ((x1 - x0) * k) / n; const y = y0 + ((y1 - y0) * k) / n; if (!this.open[Math.floor(y) * this.w + Math.floor(x)] || !this.open[Math.ceil(y) * this.w + Math.ceil(x)]) return false; }
+    return true;
   }
 
   /** Direction à suivre pour rejoindre le joueur. */
