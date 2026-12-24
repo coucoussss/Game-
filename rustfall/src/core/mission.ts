@@ -99,7 +99,7 @@ export class Mission {
       if (!live.length && !w.toSpawn.length) { this.finish(); return; }
       // Les derniers robots sont signalés, puis viennent d'eux-mêmes : on ne cherche jamais indéfiniment.
       this.quiet = live.some((e) => e.mind === "fight" && e.lost < 4) ? 0 : this.quiet + DT;
-      const show = live.length <= 3 || this.quiet > 25;
+      const show = live.length <= 3 || this.quiet > 12;
       this.targets = show ? live.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 3).map((e) => ({ kind: "enemy", x: e.x, y: e.y + e.def.height * 0.6, z: e.z, done: false })) : [];
       if (this.quiet > 45 && live.length <= 4) for (const e of live) { e.mind = "fight"; e.hunter = true; }
     } else if (g.k === "hold") {

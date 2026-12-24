@@ -1,7 +1,7 @@
 import type { MapId, MoodId } from "./missions";
 
 /** Poids des décors en Ko (barre de progression). */
-export const MAP_VERSION: Record<`${MapId}.glb`, number> = { "depot.glb": 8000, "town.glb": 12794, "quarry.glb": 5720, "bunker.glb": 3803 };
+export const MAP_VERSION: Record<`${MapId}.glb`, number> = { "depot.glb": 10586, "town.glb": 12794, "quarry.glb": 5720, "bunker.glb": 3803 };
 /** Pour chaque carte : sonde de reflets, cadrage du menu (position, lacet) et ambiance par défaut. */
 export const MAPS: Record<MapId, { probe: readonly [number, number, number]; menu: readonly [number, number, number]; mood: MoodId; indoor: boolean }> = {
   depot: { probe: [5, 1.9, -3], menu: [8, 10, 1.05], mood: "dusk", indoor: false },

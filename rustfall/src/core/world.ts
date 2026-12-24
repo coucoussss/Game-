@@ -596,7 +596,7 @@ export class World {
   spawn(id: EnemyId, x: number, z: number): Enemy {
     const def = ENEMIES[id];
     const k = this.difficulty;
-    const hp = id === "boss" ? def.hp * ((this.mission ? 0.26 + 0.07 * Math.min(18, this.config.tier) : 0.3 + 0.095 * this.config.tier) + (this.config.mode === "endless" ? this.wave * 0.09 : 0)) : def.hp * k;
+    const hp = id === "boss" ? def.hp * ((this.mission ? 0.2 + 0.07 * Math.min(18, this.config.tier) : 0.3 + 0.095 * this.config.tier) + (this.config.mode === "endless" ? this.wave * 0.09 : 0)) : def.hp * k;
     const e: Enemy = {
       id: this.nextId++, def, x, z, y: 0, vx: 0, vz: 0, yaw: Math.atan2(this.p.x - x, this.p.z - z), hp, max: hp, state: "spawn", t: 0, shots: 0,
       cool: this.rng.range(0.3, 1.1), flinch: 0, strafe: this.rng.next() < 0.5 ? -1 : 1, strafeT: 1, dmg: def.damage * this.threat, seen: false, alt: id === "drone" ? this.rng.range(3, 4.6) : 0, phase: 0, stun: 0, headHit: false, lost: 0, dirX: 0, dirZ: 0,
