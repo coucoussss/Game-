@@ -23,8 +23,9 @@ const SPEED = { walk: 1.35, jog: 3.4, run: 5.6 };
 interface Body {
   root: THREE.Object3D; type: EnemyId; mixer: THREE.AnimationMixer | null; acts: Record<string, THREE.AnimationAction>; cur: string;
   mats: THREE.MeshStandardMaterial[]; chest: THREE.Object3D | null; head: THREE.Object3D | null; blob: THREE.Mesh; meshes: THREE.Mesh[]; id: number; used: boolean; flash: number; phase: number;
-  bones: THREE.Object3D[] | null; rag: Ragdoll | null; box: Phys | null; hit: { x: number; y: number; z: number; dx: number; dz: number; push: number } | null; chestQ: THREE.Quaternion; lean: number; leanV: number; dirX: number; dirZ: number;
+  bones: THREE.Object3D[] | null; rag: Ragdoll | null; box: Phys | null; hit: { x: number; y: number; z: number; dx: number; dz: number; push: number } | null; chestQ: THREE.Quaternion; lean: number; leanV: number; dirX: number; dirZ: number; twist: number; fired: boolean; reloadT: number;
 }
+const was = (b: Body, e: Enemy): boolean => b.fired && e.state !== "fire";
 
 /** Peinture industrielle écaillée sur acier : les plaques claires du modèle prennent la teinte, les pièces sombres restent du métal nu. */
 function paint(m: THREE.MeshStandardMaterial, c: THREE.Color, kind: 0 | 1 | 2, scale: number): void {
@@ -59,7 +60,7 @@ export class Robots {
   private readonly tmp = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
 
-  constructor(private readonly a: Assets, private readonly yard: Yard) {
+  constructor(private readonly a: Assets, private yard: Yard) {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const g = c.getContext("2d")!; const gr = g.createRadialGradient(32, 32, 4, 32, 32, 31);
     gr.addColorStop(0, "rgba(0,0,0,.62)"); gr.addColorStop(0.6, "rgba(0,0,0,.3)"); gr.addColorStop(1, "rgba(0,0,0,0)");
@@ -106,19 +107,22 @@ export class Robots {
     const acts: Record<string, THREE.AnimationAction> = {};
     if (mixer) for (const c of src.animations) {
       const x = mixer.clipAction(c);
-      if (["melee", "hit", "death", "death2"].includes(c.name)) { x.setLoop(THREE.LoopOnce, 1); x.clampWhenFinished = true; }
+      if (["melee", "hit", "death", "death2", "reload"].includes(c.name)) { x.setLoop(THREE.LoopOnce, 1); x.clampWhenFinished = true; }
       acts[c.name] = x;
     }
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.blobMat);
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03; blob.scale.setScalar(type === "drone" ? 1.3 : 1.25 * l.scale); blob.renderOrder = 1;
     root.add(blob);
     this.group.add(root);
-    return { root, type, mixer, acts, cur: "", mats, chest, head, blob, meshes, id: 0, used: false, flash: 0, phase: Math.random() * 6, bones: Ragdoll.bones(m), rag: null, box: null, hit: null, chestQ: (chest as THREE.Object3D | null)?.quaternion.clone() ?? new THREE.Quaternion(), lean: 0, leanV: 0, dirX: 0, dirZ: 1 };
+    return { root, type, mixer, acts, cur: "", mats, chest, head, blob, meshes, id: 0, used: false, flash: 0, phase: Math.random() * 6, bones: Ragdoll.bones(m), rag: null, box: null, hit: null, chestQ: (chest as THREE.Object3D | null)?.quaternion.clone() ?? new THREE.Quaternion(), lean: 0, leanV: 0, dirX: 0, dirZ: 1, twist: 0, fired: false, reloadT: 0 };
   }
+
+  /** Nouvelle carte : nouvelle lumière, nouveaux reflets. */
+  move(yard: Yard, phys: Physics): void { this.reset(); this.yard = yard; this.phys = phys; for (const b of this.pool) for (const m of b.mats) { m.envMap = yard.probe; m.needsUpdate = true; } }
 
   /** Prépare à l'avance quelques corps de chaque type pour ne pas saccader en pleine partie. */
   warm(): void { for (const [t, n] of [["trooper", 5], ["runner", 4], ["drone", 3], ["heavy", 1], ["elite", 3], ["boss", 1]] as const) for (let i = 0; i < n; i++) { const b = this.make(t); b.root.visible = false; this.pool.push(b); } }
-  showAll(on: boolean): void { for (const b of this.pool) if (!b.used) { b.root.visible = on; b.root.position.set(8, 0, -2); } }
+  showAll(on: boolean, at: readonly [number, number, number]): void { for (const b of this.pool) if (!b.used) { b.root.visible = on; b.root.position.set(at[0], at[1] - 1, at[2]); } }
 
   private play(b: Body, name: string, fade: number): void {
     if (b.cur === name || !b.acts[name]) return;
@@ -128,7 +132,7 @@ export class Robots {
     if (prev) next.crossFadeFrom(prev, fade, false); 
     b.cur = name;
   }
-  private free(b: Body): void { b.used = false; b.root.visible = false; if (b.rag) this.phys?.remove(b.rag.body); if (b.box) this.phys?.remove(b.box); b.rag = b.box = b.hit = null; b.lean = b.leanV = 0; }
+  private free(b: Body): void { b.used = false; b.root.visible = false; if (b.rag) this.phys?.remove(b.rag.body); if (b.box) this.phys?.remove(b.box); b.rag = b.box = b.hit = null; b.lean = b.leanV = b.twist = b.reloadT = 0; }
   reset(): void { for (const b of this.pool) this.free(b); this.byId.clear(); }
   /** Balle ou souffle reçu : fait vaciller le robot, et lance son épave si c'était le coup de grâce. */
   impact(id: number, x: number, y: number, z: number, dx: number, dz: number, push: number): void {
@@ -202,16 +206,21 @@ export class Robots {
     if (b.head) b.head.scale.setScalar(1);
     const v = Math.hypot(e.vx, e.vz);
     const st = LOOK[b.type].stride;
-    const melee = e.state === "melee";
+    const melee = e.state === "melee"; const armed = e.def.burst > 0; const calm = e.mind === "calm" && e.state === "move";
+    // Vitesse dans le repère du robot : il marche de face, à reculons ou en crabe sans que ses pieds glissent.
+    const vf = e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw); const vs = e.vx * Math.cos(e.yaw) - e.vz * Math.sin(e.yaw);
+    const spent = e.shots === 0 && was(b, e) && armed && e.state === "move" && v < 1.4; if (spent) b.reloadT = 1.1;
+    b.fired = e.state === "fire"; b.reloadT = e.state === "move" && v < 1.6 && !calm ? Math.max(0, b.reloadT - dt) : 0;
     if (melee) this.play(b, "melee", 0.08);
-    else if (v < 0.35 || e.state === "spawn") this.play(b, "idle", 0.18);
-    else if (e.def.burst === 0 && v > 3) this.play(b, "run", 0.15);
+    else if (v < 0.35 || e.state === "spawn") this.play(b, b.reloadT > 0 ? "reload" : e.crouch > 0.5 ? "crouch" : calm ? "calm" : "idle", 0.2);
+    else if (!armed && v > 3) this.play(b, "run", 0.15);
+    else if (calm || (e.mind === "search" && v < 2)) this.play(b, calm ? "patrol" : "walk", 0.25);
     else this.play(b, v / st > 2.1 ? "jog" : "walk", 0.18);
+    // Les jambes suivent la marche, le buste reste tourné vers la cible.
+    const back = vf < -0.35 ? -1 : 1; const turn = v < 0.5 || melee ? 0 : Math.max(-1.05, Math.min(1.05, Math.atan2(vs * back, Math.abs(vf) + 0.01)));
+    b.twist += (turn - b.twist) * (1 - Math.exp(-dt * 9)); b.root.rotation.y = e.yaw + b.twist;
     const act = b.acts[b.cur];
-    if (act) {
-      const back = e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw) < -0.3 ? -1 : 1;
-      act.timeScale = b.cur === "walk" ? (v / st / SPEED.walk) * back : b.cur === "jog" ? v / st / SPEED.jog : b.cur === "run" ? v / st / SPEED.run : melee ? 1.35 : 1;
-    }
+    if (act) act.timeScale = b.cur === "walk" || b.cur === "patrol" ? (v / st / SPEED.walk) * back : b.cur === "jog" ? (v / st / SPEED.jog) * back : b.cur === "run" ? v / st / SPEED.run : melee ? 1.35 : b.cur === "reload" ? 1.6 : 1;
     // Le mélangeur n'écrit un os que si sa valeur change : on lui rend sa pose avant, sinon nos rotations s'additionnent.
     if (b.chest) b.chest.quaternion.copy(b.chestQ);
     b.mixer.update(dt);
@@ -225,11 +234,13 @@ export class Robots {
     if (b.chest && !melee) {
       // Le buste suit la hauteur de la cible et encaisse les impacts.
       const p = Math.atan2(eye.y - 0.3 - (e.y + e.def.height * 0.75), Math.hypot(e.x - eye.x, e.z - eye.z));
-      const aim = e.def.burst === 0 ? 0 : p;
+      const aim = !armed || calm ? 0 : p;
       const kick = e.state === "fire" ? Math.sin(e.t * 60) * 0.02 : 0;
       this.tmp.set(1, 0, 0);
       b.chest.rotateOnAxis(this.tmp, -aim * 0.9 - e.flinch * 0.55 + kick);
-      b.chest.rotateOnAxis(this.tmp.set(0, 1, 0), Math.sin(e.id * 7 + e.t * 9) * e.flinch * 0.3);
+      // Au calme, le robot balaie les alentours du regard ; au combat, son buste compense la rotation des jambes.
+      const scan = v < 0.35 && calm ? Math.sin(e.t * 0.7 + e.id * 2.1) * 0.55 : e.mind === "search" && v < 0.8 ? Math.sin(e.t * 1.9 + e.id) * 0.5 : 0;
+      b.chest.rotateOnAxis(this.tmp.set(0, 1, 0), Math.sin(e.id * 7 + e.t * 9) * e.flinch * 0.3 - b.twist * 0.85 + scan);
     }
   }
 

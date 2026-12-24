@@ -150,7 +150,7 @@ export class World {
   spot(name: string): Spot { const s = this.data.spots[name] ?? this.data.spots[name.replace(/_(use|cache|hostage)$/, "")] ?? this.data.spots["start"] ?? [10, 12, 1.05]; return { x: s[0]!, z: s[1]!, yaw: s[2] ?? 0 }; }
   get difficulty(): number { return this.config.mode === "endless" ? 1 + (this.wave - 1) * 0.115 : 1 + (this.config.tier - 1) * 0.12; }
   /** Dégâts des robots : doux au premier contrat, sévères ensuite. */
-  get threat(): number { return Math.min(1.9, this.config.mode === "endless" ? 0.55 + 0.055 * (this.wave - 1) : 0.5 + 0.085 * (this.config.tier - 1)); }
+  get threat(): number { return Math.min(1.9, this.config.mode === "endless" ? 0.55 + 0.055 * (this.wave - 1) : 0.5 + 0.068 * (this.config.tier - 1)); }
   /** Nombre de robots autorisés à tirer en même temps. */
   get shooters(): number { return Math.min(5, 2 + Math.floor((this.config.mode === "endless" ? this.wave : this.config.tier) / 3)); }
   magOf(g: Gun): number { return Math.round(g.def.mag * (1 + 0.25 * this.lvl("mag"))); }
@@ -596,7 +596,7 @@ export class World {
   spawn(id: EnemyId, x: number, z: number): Enemy {
     const def = ENEMIES[id];
     const k = this.difficulty;
-    const hp = id === "boss" ? def.hp * (0.3 + 0.115 * Math.min(14, this.config.tier) + (this.config.mode === "endless" ? this.wave * 0.09 : 0)) : def.hp * k;
+    const hp = id === "boss" ? def.hp * ((this.mission ? 0.26 + 0.07 * Math.min(18, this.config.tier) : 0.3 + 0.095 * this.config.tier) + (this.config.mode === "endless" ? this.wave * 0.09 : 0)) : def.hp * k;
     const e: Enemy = {
       id: this.nextId++, def, x, z, y: 0, vx: 0, vz: 0, yaw: Math.atan2(this.p.x - x, this.p.z - z), hp, max: hp, state: "spawn", t: 0, shots: 0,
       cool: this.rng.range(0.3, 1.1), flinch: 0, strafe: this.rng.next() < 0.5 ? -1 : 1, strafeT: 1, dmg: def.damage * this.threat, seen: false, alt: id === "drone" ? this.rng.range(3, 4.6) : 0, phase: 0, stun: 0, headHit: false, lost: 0, dirX: 0, dirZ: 0,

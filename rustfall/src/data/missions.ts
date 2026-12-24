@@ -31,7 +31,7 @@ const T = "trooper"; const R = "runner"; const E = "elite"; const H = "heavy"; c
 export const MISSIONS: readonly MissionDef[] = [
   { id: "contact", map: "depot", mood: "dusk", start: "gate", par: 240, caches: ["loft", "alley", "office"],
     goals: [{ k: "clear", perk: true }, { k: "exit", at: "gate" }],
-    guards: [{ at: "yard", team: [T, T], route: ["yard", "alley"] }, { at: "hangar", team: [T, T, R] }, { at: "loft", team: [T, R], route: ["loft", "yard"] }, { at: "office", team: [T, T] }] },
+    guards: [{ at: "yard", team: [T, T], route: ["yard", "alley"] }, { at: "hangar", team: [T, T, R] }, { at: "loft", team: [T, R], route: ["loft", "yard"] }, { at: "office", team: [T, T] }, { at: "alley", team: [T, R] }] },
   { id: "streets", map: "town", mood: "dawn", start: "south", par: 330, caches: ["cafe", "flat", "garage"],
     goals: [{ k: "use", what: "antenna", at: ["cafe"], time: 3, send: [], perk: true }, { k: "clear", send: [R, R, T], perk: true }, { k: "exit", at: "north" }],
     guards: [{ at: "plaza", team: [T, T], route: ["plaza", "market"] }, { at: "market", team: [T, R] }, { at: "cafe", team: [T, T] }, { at: "garage", team: [T, R, R] }, { at: "court", team: [T, T], route: ["court", "plaza"] }, { at: "north", team: [T, D] }] },
@@ -64,7 +64,7 @@ export const MISSIONS: readonly MissionDef[] = [
     guards: [{ at: "cave", team: [E, E, R] }, { at: "shed", team: [T, T, H] }, { at: "tanks", team: [T, D, D] }, { at: "camp", team: [E, T, T], route: ["camp", "tanks"] }, { at: "crusher", team: [E, R, R] }, { at: "ridge", team: [E, T] }] },
   { id: "heart", map: "bunker", mood: "alert", start: "lift", par: 600, caches: ["cells", "lab", "store"],
     goals: [{ k: "use", what: "power", at: ["power"], time: 3, opens: ["blast"], perk: true }, { k: "use", what: "bomb", at: ["core", "servers", "lab"], time: 2.2, perk: true }, { k: "boss", at: "core", perk: true }, { k: "exit", at: "lift", limit: 90, send: [R, R, R, E] }],
-    guards: [{ at: "hall", team: [E, T, T] }, { at: "store", team: [R, R, R] }, { at: "power", team: [E, E, H] }, { at: "lab", team: [E, T, D] }, { at: "servers", team: [E, E] }, { at: "core", team: [H, H, E] }, { at: "cells", team: [T, R] }] },
+    guards: [{ at: "hall", team: [E, T] }, { at: "store", team: [R, R, R] }, { at: "power", team: [E, T, T] }, { at: "lab", team: [E, T] }, { at: "servers", team: [E, T] }, { at: "core", team: [H, E] }, { at: "cells", team: [T, R] }] },
 ];
 export const missionById = (id: string): MissionDef | undefined => MISSIONS.find((m) => m.id === id);
 /** Rang de difficulté (1 = première mission) ; en « vétéran », tout monte de huit crans. */

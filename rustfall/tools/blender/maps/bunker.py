@@ -74,7 +74,7 @@ for a, b in ((-22.8, -16.2), (-14.1, -6.2)): band(a, b, -3.38, STRIPE2)
 band(-22.8, -12, -16.82, STRIPE2, 1.5)
 # ───────────── Hall de l'ascenseur ─────────────
 box((-32.8, -1.9, 0), (-32.6, 1.9, 3.1), STEEL, .7); box((-32.6, -2.3, 0), (-32.2, -1.9, 3.3), PLATE, .7); box((-32.6, 1.9, 0), (-32.2, 2.3, 3.3), PLATE, .7); box((-32.6, -2.3, 3.1), (-32.2, 2.3, 3.6), PLATE, .7, False); box((-32.62, -.02, 0), (-32.55, .02, 3.1), CONCRETE, 1, False)
-prop("metal_office_desk", -25, 3.6, 180, None, 2000); prop("GreenChair_01", -25, 4.4, 180, None, 900); prop("korean_fire_extinguisher_01", -23.6, -4.4, 0, None, 1000)
+prop("metal_office_desk", -25, 3.6, 180, None, 2000); prop("GreenChair_01", -25, 4.4, 180, None, 900, 0, 1, False); prop("korean_fire_extinguisher_01", -23.6, -4.4, 0, None, 1000)
 # ───────────── Réserve ─────────────
 for x in (-21.6, -18.6): shelf(x, 9.6, 90, 0); shelf(x, 11, 90, 0); shelf(x, 6.6, 90, 0)
 for x, y, r in ((-12.6, 14.4, 4), (-14, 14.5, -5), (-11, 8, 0), (-15, 9.8, 30)): prop("wooden_crate_02", x, y, r, None, 700); prop("wooden_crate_02", x, y, r + 12, None, 700, .51)

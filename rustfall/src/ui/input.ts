@@ -7,7 +7,7 @@ const HALF = Math.PI / 2 - 0.02;
 
 /** Clavier, souris et tactile, réduits à un même état d'entrée. */
 export class Controls {
-  readonly state: Input = { mx: 0, mz: 0, yaw: Math.PI / 2, pitch: 0, fire: false, aim: false, sprint: false, jump: false, crouch: false };
+  readonly state: Input = { mx: 0, mz: 0, yaw: Math.PI / 2, pitch: 0, fire: false, aim: false, sprint: false, jump: false, crouch: false, use: false, melee: false };
   touch = matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches;
   active = false;
   locked = false;
@@ -18,9 +18,9 @@ export class Controls {
   onLock: () => void = () => undefined;
   private readonly keys = new Set<string>();
   private mouseFire = false; private mouseAim = false;
-  private sx = 0; private sy = 0; private touchFire = false; private touchAim = false; private touchJump = false; private touchCrouch = false;
+  private sx = 0; private sy = 0; private touchFire = false; private touchAim = false; private touchJump = false; private touchCrouch = false; private touchUse = false; private touchMelee = false;
   autoFire = false;
-  private readonly parts: { stick?: HTMLElement; knob?: HTMLElement; aim?: HTMLElement } = {};
+  private readonly parts: { stick?: HTMLElement; knob?: HTMLElement; aim?: HTMLElement; use?: HTMLElement } = {};
 
   constructor(private readonly canvas: HTMLElement, private readonly layer: HTMLElement, private readonly opts: () => Settings, private readonly aimK: () => number) {
     addEventListener("keydown", (e) => this.key(e, true));
@@ -68,7 +68,7 @@ export class Controls {
   unlock(): void { this.locked = false; if (document.pointerLockElement) document.exitPointerLock(); this.release(); }
   setActive(on: boolean): void { this.active = on; if (!on) this.release(); this.sync(); }
   release(): void {
-    this.keys.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAim = this.touchJump = this.touchCrouch = this.autoFire = false; this.sx = this.sy = 0;
+    this.keys.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAim = this.touchJump = this.touchCrouch = this.touchUse = this.touchMelee = this.autoFire = false; this.sx = this.sy = 0;
     this.parts.knob?.style.removeProperty("transform"); this.parts.aim?.classList.remove("on");
   }
   private key(e: KeyboardEvent, down: boolean): void {
@@ -79,9 +79,9 @@ export class Controls {
       if (c === "KeyP" || c === "Escape") this.onAction("pause");
       if (this.active) {
         if (c === "KeyR") this.onAction("reload");
-        if (c === "KeyG" || c === "KeyF") this.onAction("grenade");
+        if (c === "KeyG") this.onAction("grenade");
         if (c === "KeyQ" && !this.azerty(e)) this.onAction("swap");
-        if (c === "KeyX" || c === "KeyE") this.onAction("swap");
+        if (c === "KeyX") this.onAction("swap");
         if (c === "Digit1") this.onAction("slot0");
         if (c === "Digit2") this.onAction("slot1");
       }
@@ -99,19 +99,23 @@ export class Controls {
     const has = (...c: string[]): number => (c.some((q) => k.has(q)) ? 1 : 0);
     s.mx = has("KeyD", "ArrowRight") - has("KeyA", "ArrowLeft"); s.mz = has("KeyS", "ArrowDown") - has("KeyW", "ArrowUp");
     if (this.touch && (this.sx || this.sy)) { s.mx = this.sx; s.mz = this.sy; }
-    s.fire = this.mouseFire || this.touchFire || this.autoFire; s.aim = this.mouseAim || this.touchAim || k.has("KeyV");
+    s.fire = this.mouseFire || this.touchFire || this.autoFire; s.aim = this.mouseAim || this.touchAim;
     s.sprint = k.has("ShiftLeft") || k.has("ShiftRight") || (this.touch && this.sy < -0.86 && !this.autoFire);
     s.jump = k.has("Space") || this.touchJump; s.crouch = k.has("KeyC") || this.touchCrouch;
+    s.use = k.has("KeyE") || k.has("KeyF") || this.touchUse; s.melee = k.has("KeyV") || this.touchMelee;
     return s;
   }
 
+  /** Le bouton d'action n'apparaît que lorsqu'il sert. */
+  offerUse(on: boolean): void { const b = this.parts.use; if (b && b.hidden === on) { b.hidden = !on; if (!on) { this.touchUse = false; b.classList.remove("on"); } } }
   private build(): void {
     const l = this.layer;
     l.innerHTML = `<div id="pad"></div><div id="look"></div><div id="stick"><i></i></div>` +
-      ([["fire", "target", "right:2.2em;bottom:4.6em", "big"], ["aim", "aim", "right:8.6em;bottom:3.4em", ""], ["jump", "jump", "right:1.6em;bottom:.6em", ""], ["crouch", "slide", "right:6em;bottom:.4em", ""], ["reload", "reload", "right:8.4em;bottom:8em", ""], ["grenade", "grenade", "right:3.6em;bottom:11.2em", ""], ["swap", "swap", "right:8.2em;bottom:12.2em", ""], ["pause", "pause", "right:.8em;top:.8em", ""]] as const).map(([a, i, p, c]) => `<div class="tb ${c}" data-a="${a}" style="${p}">${icon(i)}</div>`).join("");
+      ([["fire", "target", "right:2.2em;bottom:4.6em", "big"], ["aim", "aim", "right:8.6em;bottom:3.4em", ""], ["jump", "jump", "right:1.6em;bottom:.6em", ""], ["crouch", "slide", "right:6em;bottom:.4em", ""], ["reload", "reload", "right:8.4em;bottom:8em", ""], ["grenade", "grenade", "right:3.6em;bottom:11.2em", ""], ["swap", "swap", "right:8.2em;bottom:12.2em", ""], ["melee", "melee", "right:12.8em;bottom:7.4em", ""], ["use", "hand", "right:13em;bottom:2.6em", "act"], ["pause", "pause", "right:.8em;top:.8em", ""]] as const).map(([a, i, p, c]) => `<div class="tb ${c}" data-a="${a}" style="${p}">${icon(i)}</div>`).join("");
     const pad = l.querySelector<HTMLElement>("#pad")!; const look = l.querySelector<HTMLElement>("#look")!;
     const stick = (this.parts.stick = l.querySelector<HTMLElement>("#stick")!); const knob = (this.parts.knob = stick.querySelector("i")!);
     this.parts.aim = l.querySelector<HTMLElement>('[data-a="aim"]')!;
+    this.parts.use = l.querySelector<HTMLElement>('[data-a="use"]')!; this.parts.use.hidden = true;
     let id = -1; let ox = 0; let oy = 0;
     const R = (): number => stick.offsetWidth * 0.42;
     pad.addEventListener("pointerdown", (e) => { if (id >= 0) return; id = e.pointerId; pad.setPointerCapture(id); const b = stick.getBoundingClientRect(); ox = b.left + b.width / 2; oy = b.top + b.height / 2; if (Math.hypot(e.clientX - ox, e.clientY - oy) > b.width * 0.7) { ox = e.clientX; oy = e.clientY; } move(e); });
@@ -136,7 +140,7 @@ export class Controls {
       const a = b.dataset.a!;
       const set = (on: boolean): void => {
         if (a !== "aim") b.classList.toggle("on", on);
-        if (a === "fire") this.touchFire = on; else if (a === "jump") this.touchJump = on; else if (a === "crouch") this.touchCrouch = on;
+        if (a === "fire") this.touchFire = on; else if (a === "jump") this.touchJump = on; else if (a === "crouch") this.touchCrouch = on; else if (a === "use") this.touchUse = on; else if (a === "melee") this.touchMelee = on;
         else if (on) { if (a === "aim") { this.touchAim = !this.touchAim; b.classList.toggle("on", this.touchAim); } else this.onAction(a as Action); }
       };
       b.addEventListener("pointerdown", () => set(true)); b.addEventListener("pointerup", () => set(false)); b.addEventListener("pointercancel", () => set(false));

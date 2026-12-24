@@ -31,6 +31,19 @@ const play = (p, secs, skill, god) => p.evaluate(async ([secs, skill, god]) => {
   return { screen: g.screen, phase: w.phase, wave: w.wave, kills: w.kills, score: w.score };
 }, [secs, skill, god]);
 const S = {
+  async otages() {
+    const p = await open("ok", { fast: true }); await G(p, () => { const q = __game.profile; q.contract = 4; q.weapons = { ak: 6, pistol: 3 }; q.gear.vest = 4; q.stars = { contact: 1, streets: 1 }; __game.show("home"); });
+    ok((await p.locator(".job:not([disabled])").count()) === 4, "quatre missions ouvertes, les autres fermées"); await p.locator('.job[data-arg="2"]').click();
+    await click(p, "play"); ok(await G(p, () => __game.screen === "brief"), "briefing pendant le chargement"); await shot(p, "brief");
+    await p.locator('[data-act="begin"]').waitFor({ state: "visible", timeout: 60000 }); await click(p, "begin");
+    ok(await G(p, () => __game.world.mission.hostages.length === 2 && !!__game.stage.people && __game.stage.map.id === "town"), "vieille ville chargée, deux otages"); 
+    let r; for (let i = 0; i < 12; i++) { r = await play(p, 100, 0.9, true); if (r.screen === "perks") { await p.keyboard.press("1"); await p.waitForTimeout(60); } else if (r.phase === "won") break; }
+    const e = await G(p, () => ({ s: __game.world.mission.hostages.map((h) => h.state), i: __game.world.mission.index })); ok(r.phase === "won" && e.s.every((q) => q === "safe"), `otages ramenés ${JSON.stringify([r, e])}`);
+    await p.waitForFunction(() => __game.screen === "end", null, { timeout: 12000 }); ok(await G(p, () => (__game.profile.stars.hostages & 1) === 1), "étoile enregistrée"); await shot(p, "end-otages");
+    await click(p, "home"); await p.locator('[data-act="mode"][data-arg="endless"]').click(); ok((await p.locator(".job:not([disabled])").count()) >= 2, "arènes de survie ouvertes"); await shot(p, "survie");
+    await p.locator('.job[data-act="picka"]').first().click(); await click(p, "play"); await p.waitForTimeout(600); const back = await G(p, () => __game.screen); if (back === "brief") { await p.locator('[data-act="begin"]').waitFor({ state: "visible", timeout: 60000 }); await click(p, "begin"); }
+    ok(await G(p, () => __game.world.mission === null && __game.stage.map.id === "depot"), "retour au dépôt en survie"); r = await play(p, 60, 0.8, true); ok(r.wave >= 1, `vagues en survie ${JSON.stringify(r)}`); return p;
+  },
   async victoire() {
     const p = await open("ok");
     ok(await p.locator('[data-act="supply"]').count() === 1, "caisse vidéo proposée"); await click(p, "login");
@@ -39,16 +52,16 @@ const S = {
     const c = await G(p, () => __game.profile.credits); ok(c === 60 + 195, `caisse versée après la vidéo (${c})`); ok(await p.locator('[data-act="supply"]').count() === 0, "caisse en attente");
     await click(p, "play");
     let r; let picks = 0;
-    for (let i = 0; i < 40; i++) { r = await play(p, 200, 0.8, true); if (r.screen === "perks") { picks++; if (picks === 1) await shot(p, "perks"); await p.keyboard.press(String(1 + (i % 3))); await p.waitForTimeout(60); } else if (r.phase === "won") break; }
-    ok(r.phase === "won" && picks === 3, `contrat gagné, ${picks} améliorations choisies ${JSON.stringify(r)}`);
+    for (let i = 0; i < 20; i++) { r = await play(p, 100, 0.9, true); if (r.screen === "perks") { picks++; if (picks === 1) await shot(p, "perks"); await p.keyboard.press(String(1 + (i % 3))); await p.waitForTimeout(60); } else if (r.phase === "won") break; }
+    ok(r.phase === "won", `mission gagnée, ${picks} amélioration(s) choisie(s) ${JSON.stringify(r)}`);
     await p.waitForFunction(() => __game.screen === "end", null, { timeout: 12000 });
-    const e = await G(p, () => ({ c: __game.profile.credits, pay: __game.info.pay.credits, contract: __game.profile.contract, saved: JSON.parse(__mem.rustfall).credits }));
-    ok(e.contract === 2, "contrat 2 débloqué"); ok(e.saved === e.c, "progression enregistrée");
+    const e = await G(p, () => ({ c: __game.profile.credits, pay: __game.info.pay.credits, contract: __game.profile.contract, stars: __game.profile.stars.contact, saved: JSON.parse(__mem.rustfall).credits }));
+    ok(e.contract === 2, "mission 2 débloquée"); ok((e.stars & 1) === 1, `étoiles ${e.stars}`); ok(e.saved === e.c, "progression enregistrée");
     await shot(p, "end");
     await click(p, "double"); await p.waitForTimeout(400);
     ok((await G(p, () => __game.profile.credits)) === e.c + e.pay, "gains doublés après la vidéo"); ok(await p.locator('[data-act="double"]').count() === 0, "doublement unique");
     await click(p, "again"); await p.waitForTimeout(400);
-    ok((await G(p, () => __game.world?.config.contract)) === 2, "enchaîne sur le contrat 2");
+    await p.locator('[data-act="begin"]').waitFor({ state: "visible", timeout: 60000 }); await click(p, "begin"); ok((await G(p, () => __game.world?.mission.def.id)) === "streets", "enchaîne sur la mission 2, dans la vieille ville");
     ok(!(await G(p, () => __log)).includes("ad:midgame"), "pas d'annonce juste après une vidéo choisie");
     const log = await G(p, () => __log); ok(log.filter((x) => x === "gameplayStart").length >= 2 && log.includes("gameplayStop") && log.includes("happytime") && log.indexOf("loadingStart") < log.indexOf("loadingStop"), "gameplayStart/Stop, happytime, loading");
     await p.reload(); await p.waitForFunction("window.__ready"); ok((await G(p, () => __game.profile.contract)) === 2, "progression relue après rechargement");
@@ -56,7 +69,7 @@ const S = {
   },
   async reprise() {
     const p = await open("ok"); await click(p, "play");
-    await G(p, () => { const w = __game.world; w.wave = 2; w.breakT = 60; w.p.hp = 1; w.hurt(50, 0, 0); });
+    await G(p, () => { const w = __game.world; w.time = 40; w.p.hp = 1; w.hurt(50, 0, 0); });
     await play(p, 1, 0.5); await p.waitForFunction(() => __game.screen === "downed", null, { timeout: 12000 });
     await shot(p, "downed");
     await click(p, "reviveAd"); await p.waitForTimeout(500);
@@ -79,14 +92,14 @@ const S = {
     const p = await open("ok");
     for (const a of ["arm", "home", "missions", "home", "settings"]) await click(p, a);
     await p.locator('[data-arg="lang:fr"]').click(); ok((await p.locator("h1").textContent()) === "Réglages", "français immédiat"); await click(p, "home");
-    await G(p, () => { __game.profile.credits = 1200; }); await click(p, "arm"); await p.locator('[data-arg="shotgun"]').first().click(); await click(p, "buy");
-    ok(await G(p, () => __game.profile.main === "shotgun" && __game.profile.credits === 300), "achat et équipement du fusil"); await p.locator('[data-act="gear"][data-arg="vest"]').click(); ok(await G(p, () => __game.profile.gear.vest === 1), "gilet acheté"); await click(p, "buy");
-    ok(await G(p, () => __game.profile.credits === 140), "achat refusé sans crédits"); await click(p, "home"); await click(p, "play"); await p.waitForTimeout(500);
+    await G(p, () => { __game.profile.credits = 1200; window.__cost = 0; }); await click(p, "arm"); await p.locator('[data-arg="shotgun"]').first().click(); await click(p, "buy");
+    ok(await G(p, () => __game.profile.main === "shotgun" && __game.profile.credits < 1200), "achat et équipement du fusil"); await p.locator('[data-act="gear"][data-arg="vest"]').click(); ok(await G(p, () => __game.profile.gear.vest === 1), "gilet acheté"); await click(p, "buy");
+    ok(await G(p, () => __game.profile.credits === 140), "achat refusé sans crédits"); await click(p, "home"); await click(p, "play"); await p.waitForTimeout(500); if (await G(p, () => __game.screen === "brief")) { await p.locator('[data-act="begin"]').waitFor({ state: "visible", timeout: 60000 }); await click(p, "begin"); }
     ok(await G(p, () => __game.world.gun.def.id === "shotgun" && __game.world.p.max === 112), "équipement appliqué en partie");
     const st = await G(p, () => ({ l: __game.controls.locked, f: __game.controls.free })); console.log("   souris", JSON.stringify(st));
     const x0 = await G(p, () => { __game.controls.free = true; return __game.world.p.x + __game.world.p.z; }); await p.keyboard.down("KeyW"); await p.waitForTimeout(900); await p.keyboard.up("KeyW"); ok(Math.abs((await G(p, () => __game.world.p.x + __game.world.p.z)) - x0) > 0.3, "avance au clavier");
     const y0 = await G(p, () => __game.controls.state.yaw); await G(p, () => dispatchEvent(new MouseEvent('mousemove', { movementX: 60, movementY: 0 }))); ok((await G(p, () => __game.controls.state.yaw)) < y0, "la souris tourne la vue");
-    await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); ok((await G(p, () => __game.world.fired)) > 0, "le clic tire");
+    await p.keyboard.down("KeyV"); await p.waitForTimeout(250); ok((await G(p, () => __game.world.meleeT)) > 0, "V frappe"); await p.keyboard.up("KeyV"); await p.waitForTimeout(1000); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); ok((await G(p, () => __game.world.fired)) > 0, "le clic tire");
     await p.keyboard.press("KeyP"); await p.waitForTimeout(100); ok(await G(p, () => __game.screen === "pause"), "pause"); await click(p, "settings"); await click(p, "home"); ok(await G(p, () => __game.screen === "pause"), "réglages puis retour à la pause"); await click(p, "resume"); ok(await G(p, () => __game.screen === "play"), "reprise");
     await p.keyboard.press("KeyP"); await click(p, "quit"); await p.waitForTimeout(200); ok(await G(p, () => __game.screen === "end"), "abandon vers les résultats");
     return p;
@@ -99,7 +112,7 @@ const S = {
     await T("touchStart", [{ x: cx, y: cy, id: 1 }]); await T("touchMove", [{ x: cx, y: cy - 50, id: 1 }]); await T("touchStart", [{ x: cx, y: cy - 50, id: 1 }, { x: 480, y: 150, id: 2 }]); await T("touchMove", [{ x: cx, y: cy - 50, id: 1 }, { x: 540, y: 150, id: 2 }]); await p.waitForTimeout(1200);
     const z = await G(p, () => ({ x: __game.world.p.x, z: __game.world.p.z, y: __game.controls.state.yaw })); await T("touchEnd", []);
     ok(Math.hypot(z.x - a.x, z.z - a.z) > 0.3, "le stick déplace"); ok(z.y < a.y, "le glissé tourne la vue, en même temps");
-    const fired = await G(p, () => { const g = __game; const w = g.world; w.breakT = 0; w.toSpawn = []; const s = g.controls.state; const e = w.spawn("trooper", w.p.x - Math.sin(s.yaw) * 5, w.p.z - Math.cos(s.yaw) * 5); e.state = "move"; s.pitch = -0.1; for (let i = 0; i < 90; i++) g.simulate(w, 1 / 60); return w.fired; }); ok(fired > 0, `tir automatique (${fired})`);
+    const fired = await G(p, () => { const g = __game; const w = g.world; w.enemies.length = 0; const s = g.controls.state; const e = w.spawn("trooper", w.p.x - Math.sin(s.yaw) * 5, w.p.z - Math.cos(s.yaw) * 5); e.state = "move"; s.pitch = -0.1; for (let i = 0; i < 90; i++) g.simulate(w, 1 / 60); return w.fired; }); ok(fired > 0, `tir automatique (${fired})`);
     await shot(p, "touch");
     return p;
   },

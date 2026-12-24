@@ -2,31 +2,33 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { chromium } from "/opt/node22/lib/node_modules/playwright/index.mjs";
 const SHOTS = {
-  a: { c: 1, main: "ak", sec: 4.5, seed: 4 }, b: { c: 3, main: "shotgun", sec: 4, seed: 9 },
-  c: { c: 2, main: "ak", sec: 4, seed: 2 }, d: { c: 1, main: "ak", sec: 4.5, seed: 6, boss: true },
+  // m : mission (rang), goal : objectif à partir duquel on filme ; people : attend les otages.
+  a: { m: 1, map: "town", main: "m4", sec: 4.5, seed: 4 }, b: { m: 5, map: "bunker", main: "shotgun", sec: 4, seed: 9 },
+  c: { m: 3, map: "quarry", main: "ak", sec: 4, seed: 2 }, d: { m: 9, map: "depot", main: "ak", sec: 4.5, seed: 6, boss: true },
+  e: { m: 2, map: "town", main: "pdw", sec: 4, seed: 3, rescue: true },
 };
 const [, , dir, id, W, H, cap = "9999"] = process.argv; const q = SHOTS[id]; mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: +W, height: +H }, locale: "en-US" }); p.on("console", (m) => m.text().startsWith("plan") && console.log(id, m.text())); p.on("pageerror", (e) => console.log("ERREUR", e.message));
 await p.route("**/crazygames-sdk-v3.js", (r) => r.abort());
-await p.goto("http://localhost:5311/", { waitUntil: "domcontentloaded" }); await p.waitForFunction("window.__ready", null, { timeout: 90000 });
+await p.goto(`http://localhost:5311/?map=${q.map}`, { waitUntil: "domcontentloaded" }); await p.waitForFunction("window.__ready", null, { timeout: 90000 });
 await p.evaluate(async (q) => {
   const { Bot } = await import("/src/core/bot.ts"); const g = __game; const st = g.stage; g.profile.settings.quality = q.q ?? "medium"; g.applySettings(); const draw = st.draw.bind(st);
-  Object.assign(g.profile, { taught: true, contract: q.c, main: q.main, weapons: { ak: 5, pistol: 3, shotgun: 5 } }); g.contract = q.c;
+  Object.assign(g.profile, { taught: true, contract: 12, main: q.main, weapons: { ak: 6, pistol: 3, shotgun: 6, m4: 6, pdw: 6 } }); g.pick = { mode: "mission", index: q.m, arena: 0, hard: false }; while (!st.view.has("m4")) await g.spare(); if (q.rescue) { const { loadExtra } = await import("/src/render/assets.ts"); await st.addPeople((await loadExtra({ guns: false, people: true }, () => {})).people); }
   g.governor = () => {}; g.frame = () => {}; const c = g.controls.state; let w; st.draw = () => {}; const event = st.event; g.audio.play = () => {};
   const begin = () => {
     const rnd = Math.random; Math.random = () => q.seed / 100; g.start(); Math.random = rnd; g.controls.free = true; w = g.world; const bot = new Bot(w, 0.6);
     // La vue suit le robot avec l'inertie d'une main.
     g.controls.sample = () => { bot.update(); const i = bot.input; const dy = Math.atan2(Math.sin(i.yaw - c.yaw), Math.cos(i.yaw - c.yaw)); Object.assign(c, i, { yaw: c.yaw + Math.max(-0.075, Math.min(0.075, dy * 0.2)), pitch: c.pitch + Math.max(-0.05, Math.min(0.05, (i.pitch - c.pitch) * 0.2)) }); return c; };
-    if (q.boss) { w.wave = w.waves - 1; w.breakT = 0.1; w.perks.set("blast", 2); w.perks.set("rate", 2); }
+    if (q.boss) { w.perks.set("blast", 2); w.perks.set("rate", 2); }
   };
   const adv = () => { w.p.hp = Math.max(w.p.hp, w.p.max * 0.55); g.acc = 1 / 60; g.simulate(w, 1e-9); if (g.screen === "perks") { w.choose(0); g.show("play"); } };
   // Premier passage sans image : note chaque instant, pour ne filmer que le plus intense.
-  begin(); st.idle = () => {}; const sc = []; const T = 85 * 60; let acc = 0; st.event = (_, e) => { if (e.k === "kill") acc += 60; if (e.k === "boom") acc += 45; };
+  begin(); st.idle = () => {}; const sc = []; const T = (q.boss ? 200 : 130) * 60; let acc = 0; st.event = (_, e) => { if (e.k === "kill") acc += 60; if (e.k === "boom") acc += 45; };
   for (let i = 0; i < T && (w.phase === "play" || w.phase === "perks"); i++) {
     adv(); let v = acc; acc = 0; const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
     for (const e of w.enemies) { if (e.state === "dead") continue; const dx = e.x - w.p.x, dz = e.z - w.p.z, d = Math.hypot(dx, dz); if ((dx * fx + dz * fz) / d > 0.86 && w.level.clear(w.p.x, w.eyeY, w.p.z, e.x, e.y + 1, e.z)) v += (e.def.id === "boss" ? 6 : 1) / (0.35 + d / 9); }
-    for (const o of [-0.62, -0.36, -0.12, 0.12, 0.36, 0.62]) { const h = w.level.ray(w.p.x, w.eyeY, w.p.z, -Math.sin(c.yaw + o), 0, -Math.cos(c.yaw + o), 60); if (h && h.t < 5) v -= 1.2; } if (w.gun.reload > 0) v -= 0.8; sc.push(v);
+    for (const o of [-0.62, -0.36, -0.12, 0.12, 0.36, 0.62]) { const h = w.level.ray(w.p.x, w.eyeY, w.p.z, -Math.sin(c.yaw + o), 0, -Math.cos(c.yaw + o), 60); if (h && h.t < 5) v -= 1.2; } if (w.gun.reload > 0) v -= 0.8; if (q.rescue) for (const h of w.mission.hostages) { const dx = h.x - w.p.x, dz = h.z - w.p.z, d = Math.hypot(dx, dz); if (d < 9 && (dx * fx + dz * fz) / d > 0.75 && w.level.clear(w.p.x, w.eyeY, w.p.z, h.x, 1.2, h.z)) v += 5; } sc.push(v);
   }
   const L = Math.round(q.sec * 60); let sum = 0, best = -1e9, start = 0; for (let i = 0; i < sc.length; i++) { sum += sc[i]; if (i >= L) sum -= sc[i - L]; if (i >= L && sum > best) { best = sum; start = i - L; } }
   st.event = event; begin(); for (let i = 0; i < start; i++) adv(); console.log("plan", start / 60, best);

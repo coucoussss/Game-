@@ -18,7 +18,7 @@ export class Debris {
   private readonly loose: Item[] = [];
   shadows = true;
 
-  constructor(props: THREE.Object3D, private readonly yard: Yard, readonly phys: Physics, private readonly level: Level) {
+  constructor(props: THREE.Object3D, private readonly yard: Yard, readonly phys: Physics, private readonly level: Level, private readonly clearOf: readonly (readonly [number, number])[]) {
     for (const k of KINDS) {
       const src = props.getObjectByName(k.name); if (!src) continue;
       for (let i = 0; i < k.n; i++) {
@@ -33,6 +33,7 @@ export class Debris {
     const h = box.getSize(new THREE.Vector3()).multiplyScalar(0.5); this.group.add(o);
     return { o, mats, h, b: Physics.box(0, 0, 0, h.x, h.y, h.z, 0), loose: 0 };
   }
+  dispose(): void { for (const l of [...this.loose]) this.drop(l); for (const it of this.items) for (const m of it.mats) m.dispose(); this.group.removeFromParent(); }
   /** Repose les objets, chaque fois au même endroit, contre les murs et hors du point de départ. */
   reset(): void {
     this.phys.clear(); for (const l of this.loose) this.group.remove(l.o); this.loose.length = 0;
@@ -41,7 +42,7 @@ export class Debris {
       let x = 0; let z = 0; const R = Math.hypot(it.h.x, it.h.z);
       for (let t = 0; t < 120; t++) {
         x = r.range(-this.level.halfX + 2, this.level.halfX - 2); z = r.range(-this.level.halfZ + 2, this.level.halfZ - 2);
-        const open = this.level.floor(x, z, R * 1.7, 3) < 0.01 && Math.hypot(x - 10, z - 12) > 3; const wall = this.level.floor(x, z, R + 1.5, 9) > 0.5;
+        const open = this.level.floor(x, z, R * 1.7, 3) < 0.01 && this.clearOf.every((q) => Math.hypot(x - q[0], z - q[1]) > 2.4); const wall = this.level.floor(x, z, R + 1.5, 9) > 0.5;
         if (open && (wall || t > 90) && this.items.every((q, j) => j >= i || Math.hypot(q.b.pts[0]!.x - x, q.b.pts[0]!.z - z) > 1)) break;
       }
       it.b = this.phys.add(Physics.box(x, it.h.y + 0.02, z, it.h.x, it.h.y, it.h.z, r.range(0, 6.28), [0, 0, 0], kinds[i])); follow(it.o, it.b); this.light(it);

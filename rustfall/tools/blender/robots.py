@@ -1,5 +1,5 @@
 """Robots : squelettes d'origine (CC0) animés avec la bibliothèque Quaternius (CC0), par transfert de rotations.
-Usage : python robots.py <assets> <sortie> shock|soldier|drone [aperçu]"""
+Usage : python robots.py <assets> <sortie> shock|soldier|drone|man1|man2|woman [aperçu]"""
 import bpy, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector, Quaternion
@@ -65,12 +65,14 @@ def sources():
         bpy.data.objects.remove(rig)
     return data
 
-WANT = {"Pistol_Idle_Loop", "Pistol_Aim_Neutral", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Sword_Attack", "Punch_Cross", "Hit_Chest", "Death01", "Hit_Knockback", "Zombie_Scratch", "Idle_Loop"}
+WANT = {"Pistol_Idle_Loop", "Pistol_Aim_Neutral", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Sword_Attack", "Punch_Cross", "Hit_Chest", "Death01", "Hit_Knockback", "Zombie_Scratch", "Idle_Loop", "Crouch_Idle_Loop", "Crouch_Fwd_Loop", "Pistol_Reload", "Fixing_Kneeling", "Idle_Talking_Loop"}
 CLIPS = {  # nom : (jambes, buste, garder le déplacement du bassin)
     "idle": ("Pistol_Idle_Loop", "Pistol_Aim_Neutral"), "walk": ("Walk_Loop", "Pistol_Aim_Neutral"), "jog": ("Jog_Fwd_Loop", "Pistol_Aim_Neutral"),
-    "run": ("Sprint_Loop", None), "melee": ("Punch_Cross", None), "hit": ("Hit_Chest", None), "death": ("Death01", None), "death2": ("Hit_Knockback", None)}
+    "run": ("Sprint_Loop", None), "melee": ("Punch_Cross", None), "hit": ("Hit_Chest", None), "death": ("Death01", None), "death2": ("Hit_Knockback", None),
+    "calm": ("Idle_Loop", None), "patrol": ("Walk_Loop", None), "crouch": ("Crouch_Idle_Loop", "Pistol_Aim_Neutral"), "reload": ("Pistol_Idle_Loop", "Pistol_Reload", True)}
+HUMAN = {"idle": ("Idle_Loop", None), "talk": ("Idle_Talking_Loop", None), "walk": ("Walk_Loop", None), "jog": ("Jog_Fwd_Loop", None), "run": ("Sprint_Loop", None), "bound": ("Fixing_Kneeling", "Idle_Loop"), "fear": ("Crouch_Idle_Loop", None), "sneak": ("Crouch_Fwd_Loop", None)}
 
-def retarget(arm, names, data):
+def retarget(arm, names, data, clips=None):
     """names : os de la cible -> nom canonique."""
     inv = {v: k for k, v in names.items()}; W = arm.matrix_world; bones = arm.data.bones
     kids = {"hips": "spine", "spine": "chest", "chest": "neck", "neck": "head"} | {f"{a}.{s}": f"{b}.{s}" for s in "LR" for a, b in (("shoulder", "upper_arm"), ("upper_arm", "forearm"), ("forearm", "hand"), ("thigh", "shin"), ("shin", "foot"))}
@@ -81,12 +83,13 @@ def retarget(arm, names, data):
     order.sort(key=lambda n: len(bones[n].parent_recursive))
     acts = []
     arm.animation_data_create()
-    for clip, (legs, up) in CLIPS.items():
+    for clip, (legs, up, *live) in (clips or CLIPS).items():
         if legs not in data: print("MANQUE", legs); continue
         fr, sd = data[legs]; act = bpy.data.actions.new(clip); arm.animation_data.action = act; acts.append(act); act.use_fake_user = True
         ufr, ud = data[up] if up else (fr, sd)
+        if live: fr = [fr[i % (len(fr) - 1)] for i in range(len(ufr))]
         for i, (pose, hp) in enumerate(fr):
-            up_pose = ufr[min(i, len(ufr) - 1) if not up else 0][0]
+            up_pose = ufr[min(i, len(ufr) - 1) if live or not up else 0][0]
             for n in order:
                 c = names[n]; use_up = up and c in UPPER; P = (up_pose if use_up else pose); S = (ud if use_up else sd)
                 if c not in P: continue
@@ -147,7 +150,7 @@ if WHICH == "shock":
     aim = Matrix.Translation((-1.10, -.02, 1.215)) @ Matrix.Rotation(math.pi / 2 if lo[:, 1].max() > -lo[:, 1].min() else -math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "Y")
     bpy.context.view_layer.update(); smg.matrix_world = arm.matrix_world @ aim
     acts = retarget(arm, SHOCK, data)
-    finish("shock", arm, acts, [("idle", 0), ("walk", .3), ("jog", .55), ("run", .3), ("melee", .45), ("death", .5), ("death", 1), ("death2", .6)])
+    finish("shock", arm, acts, [("idle", 0), ("walk", .3), ("jog", .55), ("run", .3), ("melee", .45), ("death", .5), ("death2", .6), ("calm", .2), ("patrol", .3), ("crouch", .3), ("reload", .5)])
 elif WHICH == "soldier":
     data = sources()
     A = append(f"{SRC}/raw/scifi/Sci-fi Soldiers 2/Mesh.blend", ["metarig", "Body", "Cannon", "Head2"]); arm = A["metarig"]
@@ -157,7 +160,58 @@ elif WHICH == "soldier":
     bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in meshes]; bpy.context.view_layer.objects.active = A["Body"]; bpy.ops.object.join()
     names = {k: k for k in list(MAP)}
     acts = retarget(arm, names, data)
-    finish("soldier", arm, acts, [("idle", 0), ("walk", .3), ("jog", .55), ("run", .3), ("melee", .45), ("death", .5), ("death", 1), ("death2", .6)])
+    finish("soldier", arm, acts, [("idle", 0), ("walk", .3), ("jog", .55), ("run", .3), ("melee", .45), ("death", .5), ("death2", .6), ("calm", .2), ("patrol", .3), ("crouch", .3), ("reload", .5)])
+elif WHICH in ("man1", "man2", "woman"):
+    # Civils à délivrer : corps, vêtements et cheveux MakeHuman (CC0), squelette « game engine ».
+    import addon_utils, shutil, glob
+    os.environ["MPFB"] = "1"; addon_utils.enable("bl_ext.user_default.mpfb", default_set=True)
+    from bl_ext.user_default.mpfb.services.humanservice import HumanService
+    from bl_ext.user_default.mpfb.services.targetservice import TargetService
+    MH = f"{SRC}/raw/mh/sys"
+    find = lambda pat: sorted(glob.glob(f"{MH}/**/{pat}", recursive=True))[0]
+    WHO = {"man1": dict(gender=1, age=.62, muscle=.55, weight=.55, race=(0, 0, 1), skin="middleage_caucasian_male*.mhmat", wear=["male_worksuit01.mhclo", "shoes02.mhclo"], hair="short02.mhclo"),
+           "man2": dict(gender=1, age=.5, muscle=.5, weight=.45, race=(0, 1, 0), skin="young_african_male*.mhmat", wear=["male_casualsuit05.mhclo", "shoes04.mhclo"], hair="short04.mhclo"),
+           "woman": dict(gender=0, age=.52, muscle=.45, weight=.45, race=(1, 0, 0), skin="young_asian_female*.mhmat", wear=["female_casualsuit01.mhclo", "shoes05.mhclo"], hair="ponytail01.mhclo")}[WHICH]
+    macro = TargetService.get_default_macro_info_dict(); macro.update(gender=WHO["gender"], age=WHO["age"], muscle=WHO["muscle"], weight=WHO["weight"]); macro["race"] = dict(zip(("asian", "african", "caucasian"), WHO["race"]))
+    body = HumanService.create_human(macro_detail_dict=macro, feet_on_ground=True, scale=.1)
+    HumanService.set_character_skin(find(WHO["skin"]), body, skin_type="GAMEENGINE")
+    arm = HumanService.add_builtin_rig(body, "game_engine")
+    for f in WHO["wear"]: HumanService.add_mhclo_asset(find(f), body, asset_type="Clothes", subdiv_levels=0, material_type="GAMEENGINE")
+    HumanService.add_mhclo_asset(find(WHO["hair"]), body, asset_type="Hair", subdiv_levels=0, material_type="GAMEENGINE")
+    for f, t in (("low-poly.mhclo", "Eyes"), ("eyebrow001.mhclo", "Eyebrows"), ("eyelashes01.mhclo", "Eyelashes")): HumanService.add_mhclo_asset(find(f), body, asset_type=t, subdiv_levels=0, material_type="GAMEENGINE")
+    # On fige la morphologie et on retire la géométrie d'aide, en gardant les poids d'articulation.
+    import bmesh
+    from bl_ext.user_default.mpfb.services.objectservice import ObjectService
+    meshes = [o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == arm or o is body]; keep = {arm, *meshes}
+    g = body.vertex_groups["body"].index
+    for o in meshes:
+        for m in o.modifiers:
+            if m.type in ("ARMATURE", "SUBSURF"): m.show_viewport = False
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); fresh = {o: bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg) for o in meshes}
+    for o, me in fresh.items():
+        if o.data.shape_keys: o.shape_key_clear()
+        o.data = me
+        for m in list(o.modifiers):
+            if m.type != "ARMATURE": o.modifiers.remove(m)
+            else: m.show_viewport = True
+        if o is body:
+            bm = bmesh.new(); bm.from_mesh(me); dl = bm.verts.layers.deform.active; bmesh.ops.delete(bm, geom=[v for v in bm.verts if g not in v[dl]], context="VERTS"); bm.to_mesh(me); bm.free()
+        bones = {b.name for b in arm.data.bones}
+        for v in [v for v in o.vertex_groups if v.name not in bones]: o.vertex_groups.remove(v)
+        [setattr(q, "use_smooth", True) for q in me.polygons]
+    for o in list(bpy.data.objects):
+        if o not in keep: bpy.data.objects.remove(o)
+    print("PIÈCES", [(o.name, len(o.data.polygons), [m.name for m in o.data.materials]) for o in meshes])
+    data = sources()
+    names = {"pelvis": "hips", "spine_01": "spine", "spine_03": "chest", "neck_01": "neck", "head": "head"}
+    for s, q in (("L", "l"), ("R", "r")): names |= {f"clavicle_{q}": f"shoulder.{s}", f"upperarm_{q}": f"upper_arm.{s}", f"lowerarm_{q}": f"forearm.{s}", f"hand_{q}": f"hand.{s}", f"thigh_{q}": f"thigh.{s}", f"calf_{q}": f"shin.{s}", f"foot_{q}": f"foot.{s}"}
+    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="POSE"); bpy.ops.object.mode_set(mode="OBJECT")
+    for o in meshes:
+        for m in o.data.materials:
+            b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if b: b.inputs["Metallic"].default_value = 0
+    acts = retarget(arm, names, data, HUMAN)
+    finish(WHICH, arm, acts, [("idle", 0), ("walk", .3), ("jog", .5), ("bound", .3), ("fear", .3), ("sneak", .3)])
 elif WHICH == "drone":
     # Tête de la tourelle Sentry-2, détachée de son trépied et montée en drone.
     o = append(f"{SRC}/raw/sentry/Quandtum_SENTRY-2_v1_0.blend", ["Sentry-2"])["Sentry-2"]; me = o.data

@@ -2,18 +2,19 @@
 import { AudioBox } from "./audio/audio";
 import { DT, World, type Event } from "./core/world";
 import { Nav } from "./core/nav";
-import type { Level } from "./core/collide";
+import { MISSIONS } from "./data/missions";
+import { MAPS } from "./data/maps";
 import { SUPPLY_EVERY, buyGear, buyWeapon, claimLogin, claimMission, dayOf, equip, parse, refresh, reviveCost, settle, supplyValue, type GearId, type Profile, type Settings } from "./core/profile";
 import type { WeaponId } from "./data/weapons";
 import { Platform } from "./platform/sdk";
-import type { Assets } from "./render/assets";
+import { loadExtra } from "./render/assets";
 import { Stage, type Quality } from "./render/stage";
 import { Hud } from "./ui/hud";
 import { fmt, setLang, t, type Key } from "./ui/i18n";
 import { Controls, type Action } from "./ui/input";
 import * as M from "./ui/menus";
 
-type Screen = "home" | "arm" | "missions" | "settings" | "play" | "pause" | "perks" | "downed" | "end";
+type Screen = "brief" | "home" | "arm" | "missions" | "settings" | "play" | "pause" | "perks" | "downed" | "end";
 const KEY = "rustfall";
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -24,8 +25,10 @@ export class Game {
   readonly controls: Controls;
   readonly hud = new Hud($("hud"));
   private back: Screen = "home";
-  private mode: M.Mode = "contract"; private contract = 1; private sel: WeaponId = "ak";
-  private readonly shared: { level: Level; nav: Nav };
+  private pick: M.Pick = { mode: "mission", index: 0, arena: 0, hard: false }; private sel: WeaponId = "ak";
+  private nav: Nav | null = null; private navOf: unknown = null;
+  /** Chargement en cours d'une carte : le décor n'est plus dessiné. */
+  private loading = false; private token = 0;
   private acc = 0; private last = 0; private lastX = 0; private lastZ = 0;
   private endT = 0; private info: M.EndInfo | null = null;
   private adBreak = false;
@@ -35,17 +38,15 @@ export class Game {
   private heart = 0; private tick = 0; private step = 0;
   private toastT = 0;
 
-  constructor(readonly stage: Stage, assets: Assets, level: Level, readonly sdk: Platform, readonly audio: AudioBox) {
+  constructor(readonly stage: Stage, readonly sdk: Platform, readonly audio: AudioBox) {
     this.profile = parse(sdk.read(KEY));
-    this.data = assets.data;
-    this.shared = { level, nav: new Nav(level) };
     this.controls = new Controls($("view"), $("touch"), () => this.profile.settings, () => stage.camera.fov / this.profile.settings.fov);
     this.controls.onAction = (a) => this.action(a);
     this.controls.onUnlock = () => { if (this.screen === "play") this.pause(); };
     this.controls.onLock = () => this.hud.lock(false);
-    this.contract = this.profile.contract;
+    this.pick.index = Math.min(MISSIONS.length, this.profile.contract) - 1;
     stage.onShell = () => audio.play("shell", { v: 0.22, vary: 0.3, gap: 0.05 });
-    stage.phys.onKnock = stage.onKnock = (x, y, z, v) => audio.play(v > 4 ? "bounce" : "land", { v: Math.min(0.55, 0.08 + v * 0.05), rate: 0.75, vary: 0.35, gap: 0.05, x, y, z });
+    stage.onKnock = (x, y, z, v) => audio.play(v > 4 ? "bounce" : "land", { v: Math.min(0.55, 0.08 + v * 0.05), rate: 0.75, vary: 0.35, gap: 0.05, x, y, z });
     sdk.onMute = () => this.sound();
     this.applySettings(); this.newDay();
     const ui = $("ui");
@@ -66,7 +67,6 @@ export class Game {
     this.show("home");
     requestAnimationFrame((n) => { this.last = n; this.frame(n); });
   }
-  private readonly data: Assets["data"];
 
   // ───────────── Réglages et sauvegarde ─────────────
   save(): void { this.sdk.write(KEY, JSON.stringify(this.profile)); }
@@ -92,21 +92,24 @@ export class Game {
   show(s: Screen): void {
     this.screen = s;
     const p = this.profile; const w = this.world; const ui = $("ui");
-    const top = ui.querySelector(".shelf")?.scrollTop ?? 0;
+    const top = ui.querySelector(".shelf")?.scrollTop ?? 0; const left = ui.querySelector(".jobs")?.scrollLeft ?? -1;
     this.controls.setActive(s === "play");
     this.hud.lock(s === "play" && !this.controls.touch && !this.controls.locked && !this.controls.free);
     $("hud").hidden = s !== "play";
-    ui.innerHTML = s === "home" ? M.home(p, this.mode, this.contract, { video: this.video, day: this.today(), now: Date.now() })
-      : s === "arm" ? M.armoury(p, this.sel) : s === "missions" ? M.missions(p) : s === "settings" ? M.settings(p, this.controls.touch, !!w && !this.info)
-      : s === "pause" ? M.pause() : s === "perks" && w ? M.perks(w, this.controls.touch) : s === "downed" && w ? M.downed(p, w.config.contract, this.video) : s === "end" && w && this.info ? M.results(p, w, this.info) : "";
+    ui.innerHTML = s === "home" ? M.home(p, this.pick, { video: this.video, day: this.today(), now: Date.now() })
+      : s === "brief" ? M.brief(this.pick, p, this.controls.touch) : s === "arm" ? M.armoury(p, this.sel) : s === "missions" ? M.missions(p) : s === "settings" ? M.settings(p, this.controls.touch, !!w && !this.info)
+      : s === "pause" ? M.pause() : s === "perks" && w ? M.perks(w, this.controls.touch) : s === "downed" && w ? M.downed(p, w.config.tier, this.video) : s === "end" && w && this.info ? M.results(p, w, this.info) : "";
     const shelf = ui.querySelector(".shelf"); if (shelf) shelf.scrollTop = top;
+    const jobs = ui.querySelector<HTMLElement>(".jobs"); if (jobs) { const q = jobs.querySelector<HTMLElement>(".sel"); if (left >= 0 && !this.recenter) jobs.scrollLeft = left; else if (q) jobs.scrollLeft = q.offsetLeft - (jobs.clientWidth - q.offsetWidth) / 2; this.recenter = false; }
     ui.style.pointerEvents = s === "play" ? "none" : "";
     this.sdk.gameplay(s === "play" && !this.adBreak);
-    if (s === "home" || s === "missions") this.stage.mood(M.moodOf(this.mode, this.contract, p.runs));
-    if (s === "arm") this.stage.mood("dusk");
+    // Derrière les menus : la carte déjà chargée, à l'heure de la mission choisie si c'est la même.
+    if (s === "home" || s === "missions" || s === "arm") { const q = M.placeOf(this.pick); this.stage.mood(q.map === this.stage.map.id ? q.mood : MAPS[this.stage.map.id].mood); }
     this.moodSound(); this.audio.muffle(s === "pause" || s === "downed");
   }
-  private moodSound(): void { const w = this.world; this.audio.mood(this.screen === "play" && w ? (w.boss && w.boss.state !== "dead" ? 3 : w.breakT > 0 ? 1 : 2) : this.screen === "perks" ? 1 : 0); }
+  private recenter = true;
+  private tension(w: World): 1 | 2 | 3 { return w.boss && w.boss.state !== "dead" ? 3 : w.mission ? (w.enemies.some((e) => e.state !== "dead" && e.mind === "fight" && e.lost < 5) ? 2 : 1) : w.breakT > 0 ? 1 : 2; }
+  private moodSound(): void { const w = this.world; this.audio.mood(this.screen === "play" && w ? this.tension(w) : this.screen === "perks" ? 1 : 0); }
   toast(s: string, secs = 2.6): void { const e = $("toast"); e.textContent = s; e.classList.add("on"); this.toastT = secs; }
   private pause(): void { if (this.screen !== "play") return; this.show("pause"); this.controls.unlock(); }
   private resume(): void { this.show("play"); this.controls.lock(); }
@@ -118,10 +121,16 @@ export class Game {
     const inRun = (): boolean => !!this.world && this.world.phase === "play" && !this.info;
     const bought = (ok: boolean): void => { if (ok) { this.audio.play("buy", { v: 0.8, wet: 0 }); this.save(); } else { this.audio.play("dry", { wet: 0 }); this.toast(t("notEnough")); } this.show("arm"); };
     switch (a) {
-      case "mode": this.mode = arg as M.Mode; this.show("home"); break;
-      case "pickc": this.mode = "contract"; this.contract = Math.max(1, Math.min(p.contract, Number(arg))); this.show("home"); break;
-      case "play": this.start(); break;
-      case "again": if (this.info?.won && this.mode === "contract") this.contract = Math.min(p.contract, this.info.contract + 1); await this.between(); this.start(); break;
+      case "mode": this.pick.mode = arg as M.Pick["mode"]; this.recenter = true; this.show("home"); break;
+      case "pickm": this.pick = { ...this.pick, mode: "mission", index: Math.max(0, Math.min(Math.min(p.contract, MISSIONS.length) - 1, Number(arg) || 0)) }; this.pick.hard &&= !!((p.stars[MISSIONS[this.pick.index]!.id] ?? 0) & 1); this.show("home"); break;
+      case "picka": this.pick = { ...this.pick, mode: "endless", arena: Number(arg) }; this.show("home"); break;
+      case "hard": this.pick.hard = arg === "1"; this.show("home"); break;
+      case "play": await this.deploy(); break;
+      case "begin": this.start(); break;
+      case "again": {
+        const i = this.info; if (i?.won && this.pick.mode === "mission" && this.pick.index + 1 < MISSIONS.length) { this.pick.index++; this.pick.hard &&= !!((p.stars[MISSIONS[this.pick.index]!.id] ?? 0) & 1); this.recenter = true; }
+        await this.between(); await this.deploy(); break;
+      }
       case "home": if (this.screen === "settings" && inRun()) this.show(this.back); else { this.world = null; this.info = null; this.newDay(); this.show("home"); } break;
       case "arm": this.sel = (arg as WeaponId) || p.main; this.world = null; this.info = null; this.show("arm"); break;
       case "missions": this.world = null; this.info = null; this.show("missions"); break;
@@ -141,7 +150,7 @@ export class Game {
       case "perk": this.perk(Number(arg)); break;
       case "reroll": if (this.world?.reroll()) this.show("perks"); break;
       case "giveUp": this.finish(false); break;
-      case "revivePay": { const w = this.world; const c = reviveCost(w?.config.contract ?? 1); if (w && !w.revived && p.credits >= c) { p.credits -= c; this.save(); this.revive(); } break; }
+      case "revivePay": { const w = this.world; const c = reviveCost(w?.config.tier ?? 1); if (w && !w.revived && p.credits >= c) { p.credits -= c; this.save(); this.revive(); } break; }
       case "reviveAd": if (await this.reward()) this.revive(); else this.show("downed"); break;
       case "supply": if (p.supplyAt <= Date.now() && await this.reward()) { const g = supplyValue(p); p.credits += g; p.supplyAt = Date.now() + SUPPLY_EVERY; this.save(); this.audio.play("buy", { wet: 0 }); this.toast(t("adThanks", { n: fmt(g) })); } this.show("home"); break;
       case "double": { const i = this.info; if (!i || i.doubled || !i.canDouble) break; if (await this.reward()) { i.doubled = true; p.credits += i.pay.credits; this.save(); this.audio.play("buy", { wet: 0 }); this.toast(t("adThanks", { n: fmt(i.pay.credits) })); } else i.canDouble = this.video; this.show("end"); break; }
@@ -167,16 +176,41 @@ export class Game {
   private async between(): Promise<void> { if (this.sawVideo) { this.sawVideo = false; return; } await this.withAd((s) => this.sdk.midgame(s)); }
 
   // ───────────── Partie ─────────────
+  /** Ce qu'il reste à charger avant de jouer la partie choisie. */
+  private needs(): Parameters<typeof loadExtra>[0] {
+    const { map } = M.placeOf(this.pick); const p = this.profile; const st = this.stage;
+    return { ...(map !== st.map.id && { map }), guns: !st.view.has(p.main) || !st.view.has(p.side), people: !st.people && this.pick.mode === "mission" && MISSIONS[this.pick.index]!.goals.some((g) => g.k === "rescue") };
+  }
+  /** Prépare la zone, puis lance la partie. Si tout est déjà là, on joue aussitôt. */
+  private async deploy(): Promise<void> {
+    const n = this.needs(); this.world = null; this.info = null;
+    if (!n.map && !n.guns && !n.people) { this.start(); return; }
+    const mine = ++this.token; this.show("brief"); this.sdk.loadingStart();
+    try {
+      const got = await loadExtra(n, (k) => { const e = document.getElementById("loadbar"); if (e) e.style.transform = `scaleX(${(k * 0.92).toFixed(3)})`; });
+      await new Promise((r) => setTimeout(r, 30)); this.loading = true;
+      if (got.map) await this.stage.enter(got.map);
+      if (got.guns) await this.stage.addGuns(got.guns);
+      if (got.people) await this.stage.addPeople(got.people);
+    } catch (e) { console.error(e); if (mine === this.token) { this.toast(t("failed"), 5); this.show("home"); } return; }
+    finally { this.loading = false; this.sdk.loadingStop(); this.settleT = 2; }
+    if (mine !== this.token || this.screen !== "brief") return;
+    const bar = document.getElementById("loadbar"); if (bar) bar.style.transform = "scaleX(1)";
+    const tx = document.getElementById("loadtext"); if (tx) tx.textContent = t("ready");
+    // Un geste du joueur est nécessaire pour capturer la souris.
+    document.getElementById("go")!.hidden = false; this.stage.mood(M.placeOf(this.pick).mood);
+  }
   start(): void {
-    const p = this.profile;
+    const p = this.profile; const k = this.pick; const st = this.stage;
+    if (this.navOf !== st.level) { this.nav = new Nav(st.level); this.navOf = st.level; }
     const w = (this.world = new World({
-      mode: this.mode, contract: this.mode === "contract" ? this.contract : Math.max(1, Math.min(4, Math.ceil(p.contract / 3))), seed: (Math.random() * 2 ** 31) | 0, main: p.main, side: p.side, levels: p.weapons,
+      mode: k.mode, mission: k.mode === "mission" ? MISSIONS[k.index]! : null, tier: M.tierFor(k, p), seed: (Math.random() * 2 ** 31) | 0, main: p.main, side: p.side, levels: p.weapons,
       bonusHp: p.gear.vest * 12, bonusGrenades: p.gear.pouch, bonusArmor: p.gear.plate * 0.04,
-    }, this.data, this.shared));
+    }, st.map.data, { level: st.level, nav: this.nav! }));
     this.info = null; this.endT = 0; this.acc = 0; this.lastX = w.p.x; this.lastZ = w.p.z; this.sawVideo = false;
     Object.assign(this.controls.state, { yaw: w.p.yaw, pitch: 0 });
-    this.stage.mood(M.moodOf(this.mode, this.contract, p.runs)); this.stage.reset(w); this.hud.reset();
-    this.tips = p.taught ? [] : this.controls.touch ? ["tt_move", "tt_shoot", "t_head", "tt_sprint", "t_barrel"] : ["t_move", "t_shoot", "t_head", "t_barrel", "t_sprint", "t_grenade"];
+    this.stage.mood(M.placeOf(k).mood); this.stage.reset(w); this.hud.reset();
+    this.tips = p.taught ? [] : this.controls.touch ? ["tt_move", "tt_sprint", "tt_shoot", "t_head", "t_barrel"] : ["t_move", "t_sprint", "t_shoot", "t_head", "t_grenade", "t_barrel"];
     this.tipT = 0.4; this.resume();
   }
   private perk(i: number): void { const w = this.world; if (this.screen !== "perks" || !w?.choose(i)) return; this.audio.play("pickup", { wet: 0 }); this.resume(); }
@@ -186,9 +220,10 @@ export class Game {
     const p = this.profile;
     const before = p.missions.map((m) => m.have >= m.goal);
     const bosses = this.bosses; this.bosses = 0;
-    const pay = settle(p, { won, endless: w.config.mode === "endless", contract: w.config.contract, wave: w.wave, score: w.score, scrap: w.scrap, kills: w.kills, heads: w.heads, streak: w.best, bosses });
-    if (w.wave >= 2) p.taught = true;
-    this.info = { won, mode: w.config.mode, contract: w.config.contract, pay, doubled: false, canDouble: this.video && pay.credits >= 20 && !this.sawVideo, missions: p.missions.filter((m, i) => m.have >= m.goal && !before[i]) };
+    const m = w.mission; const got = won && m ? 1 | (m.found === m.caches.length ? 2 : 0) | (w.time <= m.def.par ? 4 : 0) : 0;
+    const pay = settle(p, { won, endless: !m, mission: this.pick.index, hard: this.pick.hard, stars: got, tier: w.config.tier, goals: m ? m.index : Math.max(0, w.wave - 1), caches: m?.found ?? 0, wave: w.wave, score: w.score, scrap: w.scrap, kills: w.kills, heads: w.heads, streak: w.best, bosses });
+    if (won || w.wave >= 2 || w.kills > 8) p.taught = true;
+    this.info = { won, pick: { ...this.pick }, got, pay, doubled: false, canDouble: this.video && pay.credits >= 20 && !this.sawVideo, missions: p.missions.filter((q, i) => q.have >= q.goal && !before[i]), timeUp: w.failed === "time" };
     this.save(); this.controls.unlock(); this.show("end");
     this.audio.play(won ? "clear" : "lose", { v: 0.9, wet: 0 });
     if (won || pay.ranks) this.sdk.happy();
@@ -234,25 +269,37 @@ export class Game {
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) $("toast").classList.remove("on");
     if ((this.tick += dt) > 1) { this.tick = 0; this.second(); }
     const w = this.world; const s = this.screen;
-    if (w && (s === "play" || s === "pause" || s === "perks" || s === "downed" || s === "end" || (s === "settings" && !this.info))) {
+    if (this.loading) return;
+    if (w && w.data === this.stage.map.data && (s === "play" || s === "pause" || s === "perks" || s === "downed" || s === "end" || (s === "settings" && !this.info))) {
       const live = s === "play" && (this.controls.touch || this.controls.locked || this.controls.free);
       if (live) this.simulate(w, dt);
       const c = this.controls.state; const k = this.acc / DT;
       this.stage.bare = s === "end"; this.stage.soft = s !== "play";
       this.stage.draw(w, s === "play" || s === "end" ? dt : 0, c, { x: this.lastX + (w.p.x - this.lastX) * k, z: this.lastZ + (w.p.z - this.lastZ) * k });
+      this.controls.offerUse(!!w.mission?.prompt);
       if (!$("hud").hidden) this.hud.update(w, dt, this.stage.camera, this.profile.settings.numbers);
       Object.assign(this.audio.ear, { x: w.p.x, y: w.eyeY, z: w.p.z, yaw: c.yaw });
-    } else if (s === "arm") this.stage.showcase(this.sel, dt);
+    } else if (s === "arm" && this.stage.view.has(this.sel)) this.stage.showcase(this.sel, dt);
     else this.stage.idle(dt, s !== "home");
   }
+  private fetching = false;
+  /** Les autres armes se chargent en arrière-plan une fois le menu affiché. */
+  private async spare(): Promise<void> {
+    if (this.fetching || this.stage.view.has("m4") || this.screen === "play" || this.screen === "brief" || this.idleT++ < 2) return;
+    this.fetching = true;
+    try { const g = await loadExtra({ guns: true, people: false }, () => undefined); const busy = (): boolean => ["play", "brief"].includes(this.screen) || this.loading; while (busy()) await new Promise((r) => setTimeout(r, 400)); if (g.guns && !this.stage.view.has("m4")) { this.loading = true; try { await this.stage.addGuns(g.guns); } finally { this.loading = false; this.settleT = 2; } } } catch { /* on réessaiera au déploiement */ }
+    this.fetching = this.stage.view.has("m4");
+  }
+  private idleT = 0;
   private second(): void {
+    void this.spare(); const w = this.world; if (this.screen === "play" && w) { const k = this.tension(w); if (k !== this.lastTension) { this.lastTension = k; this.audio.mood(k); } }
     if (this.screen !== "home") return;
     // Le compte à rebours et l'apparition d'une vidéo se rafraîchissent sans redessiner l'écran.
     const e = document.querySelector<HTMLElement>(".offers"); if (!e) return;
     const h = M.offers(this.profile, { video: this.video, day: this.today(), now: Date.now() });
     if (h !== this.lastOffers) { this.lastOffers = h; e.innerHTML = h; }
   }
-  private lastOffers = "";
+  private lastOffers = ""; private lastTension = 0;
 
   simulate(w: World, dt: number): void {
     this.acc += dt;
@@ -268,7 +315,7 @@ export class Game {
     if (w.phase === "dead" || w.phase === "won") {
       this.acc = 0; this.lastX = w.p.x; this.lastZ = w.p.z;
       if ((this.endT += dt) > (w.phase === "won" ? 2.4 : 1.3)) {
-        const offer = w.phase === "dead" && !w.revived && w.wave >= 2 && (this.video || this.profile.credits >= reviveCost(w.config.contract));
+        const offer = w.phase === "dead" && !w.revived && (w.wave >= 2 || (w.mission && w.time > 25)) && (this.video || this.profile.credits >= reviveCost(w.config.tier));
         if (offer) { this.show("downed"); this.controls.unlock(); } else this.finish(w.phase === "won");
       }
       return;
@@ -278,14 +325,32 @@ export class Game {
     if (this.tips.length && (this.tipT -= dt) <= 0) { this.hud.tip(this.tips.shift()!, 5.5); this.tipT = 8; }
   }
 
-  private drain(w: World): void { for (const e of w.events) { this.stage.event(w, e); this.hear(w, e); this.tell(e); } w.events.length = 0; }
+  private drain(w: World): void { for (const e of w.events) { this.stage.event(w, e); this.hear(w, e); this.tell(w, e); } w.events.length = 0; }
   private hear(w: World, e: Event): void {
     const a = this.audio; const at = (id: number): { x: number; y: number; z: number } => { const q = w.enemies.find((o) => o.id === id); return q ? { x: q.x, y: q.y + 1, z: q.z } : { x: w.p.x, y: 1, z: w.p.z }; };
     switch (e.k) {
-      case "shot": a.play(e.weapon === "ak" ? `ak${1 + ((Math.random() * 3) | 0)}` : e.weapon, { v: 1.15, vary: 0.05 }); if (e.weapon === "sniper") setTimeout(() => a.play("bolt", { v: 0.6 }), 340); if (e.weapon === "shotgun") setTimeout(() => a.play("bolt", { v: 0.55, rate: 1.2 }), 280); break;
+      case "shot": a.play(e.weapon === "ak" ? `ak${1 + ((Math.random() * 3) | 0)}` : e.weapon === "m4" ? `m4${1 + ((Math.random() * 2) | 0)}` : e.weapon, { v: w.gun.def.quiet ? 0.7 : 1.15, vary: 0.05, wet: w.gun.def.quiet ? 0.35 : this.stage.yard.indoor ? 1.9 : 1 }); if (e.weapon === "sniper") setTimeout(() => a.play("bolt", { v: 0.6 }), 340); if (e.weapon === "shotgun") setTimeout(() => a.play("bolt", { v: 0.55, rate: 1.2 }), 280); break;
       case "empty": a.play("dry", { v: 0.7 }); break;
-      case "reload": a.play("magout", { v: 0.7 }); setTimeout(() => w.gun.reload > 0 && a.play("magin", { v: 0.8 }), e.time * 560); break;
-      case "reloaded": a.play("bolt", { v: 0.6 }); break;
+      case "reload": {
+        const g = w.gun; if (g.def.shells) break; const wait = (k: number, f: () => void): void => { setTimeout(() => { if (this.screen === "play" && w.gun === g && g.reload > 0) f(); }, e.time * 1000 * k); };
+        if (g.def.id === "revolver") { a.play("magout", { v: 0.6, rate: 1.25 }); wait(0.24, () => a.play("shells", { v: 0.7 })); wait(0.6, () => a.play("magin", { v: 0.7, rate: 1.2 })); wait(0.85, () => a.play("swap", { v: 0.7, rate: 1.4 })); break; }
+        wait(0.18, () => a.play("magout", { v: 0.7 })); wait(0.64, () => a.play("magin", { v: 0.85 })); if (g.def.slot === "main") wait(0.82, () => a.play("bolt", { v: 0.6 })); break;
+      }
+      case "shell": a.play("shellin", { v: 0.75, vary: 0.12, wet: 0.3 }); break;
+      case "melee": if (e.hit) a.play("thud", { v: 1 }); else a.play("whoosh", { v: 0.7 }); break;
+      case "suspect": a.play("query", { v: 0.75, gap: 0.6, ...at(e.id) }); break;
+      case "spotted": a.play("alert", { v: 0.8, gap: 0.5, ...at(e.id) }); break;
+      case "alarm": a.play("wave", { v: 0.6, wet: 0 }); break;
+      case "boss": a.play("boss", { v: 0.85, wet: 0 }); break;
+      case "goalDone": a.play("clear", { v: 0.6, wet: 0 }); break;
+      case "cache": a.play("crate", { v: 0.8 }); a.play("buy", { v: 0.4, wet: 0 }); break;
+      case "freed": a.play("cut", { v: 0.8 }); break;
+      case "used": a.play(e.what === "power" ? "powerup" : "beep", { v: 0.8, x: e.x, y: 1, z: e.z }); break;
+      case "door": a.play("door", { v: 0.7, rate: e.open ? 1 : 0.88, x: e.x, y: 1.2, z: e.z, gap: 0.1 }); break;
+      case "unlock": a.play("powerup", { v: 0.7, rate: 0.7, gap: 0.5 }); break;
+      case "friendly": a.play("hurt", { v: 0.6, rate: 1.25, x: e.x, y: 1.4, z: e.z }); break;
+      case "fail": a.play("lose", { v: 0.8, wet: 0 }); break;
+      case "reloaded": if (w.gun.def.shells || w.gun.def.slot === "side" && w.gun.def.id !== "revolver") a.play("bolt", { v: 0.6, rate: w.gun.def.slot === "side" ? 1.25 : 1 }); break;
       case "swap": a.play("swap", { v: 0.6 }); break;
       case "hit": a.play(e.head ? "ding" : `clang${1 + ((Math.random() * 3) | 0)}`, { v: e.head ? 0.75 : 0.42, gap: 0.03, wet: 0.3 }); break;
       case "kill": a.play("kill", { v: 0.75, wet: 0.2 }); a.play("boomsmall", { v: 0.8, x: e.x, y: 1, z: e.z }); break;
@@ -309,12 +374,21 @@ export class Game {
       default: break;
     }
   }
-  private tell(e: Event): void {
-    const h = this.hud;
+  private tell(w: World, e: Event): void {
+    const h = this.hud; const m = w.mission;
     switch (e.k) {
       case "hit": h.hit(e.head, e.kill); if (this.profile.settings.numbers) h.number(e.dmg, e.x, e.y, e.z, e.head, e.crit); break;
-      case "kill": h.feed(`${e.head ? `${t("headshot")} ` : ""}+${e.score}`, e.head); if (e.type === "boss") { this.bosses++; this.sdk.happy(); } break;
+      case "kill": h.feed(`${w.meleeT > 0 && e.head ? `${t("silent")} ` : e.head ? `${t("headshot")} ` : ""}+${e.score}`, e.head); if (e.type === "boss") { this.bosses++; this.sdk.happy(); } break;
       case "hurt": h.hurt(e.dir, e.dmg); break;
+      case "goal": if (m?.goal) h.banner(M.goalText(m.def, m.goal), e.n ? t("newObj") : t("mission", { n: this.pick.index + 1 })); break;
+      case "goalDone": h.banner(t("objDone")); break;
+      case "boss": if (m) h.banner(t("bossOn")); break;
+      case "alarm": h.tip("alarm", 4); break;
+      case "cache": this.toast(t("cacheGot", { n: e.n, m: m?.caches.length ?? 0, c: 45 + 6 * Math.round(w.config.tier) })); break;
+      case "freed": h.tip("freed", 4); break;
+      case "used": if (e.what === "bomb") h.tip("bombSet", 3.5); break;
+      case "unlock": h.tip("doorOpen", 4); break;
+      case "friendly": this.toast(t("friendlyHit")); break;
       case "wave": h.banner(e.boss ? t("bossIn") : t("wave", { n: e.n })); this.audio.mood(e.boss ? 3 : 2); break;
       case "clear": h.banner(t("cleared")); this.audio.mood(1); break;
       default: break;

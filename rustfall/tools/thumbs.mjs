@@ -1,15 +1,16 @@
-/** Images des menus, rendues par le jeu : armes sur fond transparent, ambiances des contrats.  node tools/thumbs.mjs  (serveur de dev lancé) */
+/** Images des menus, rendues par le jeu : armes sur fond transparent, lieux des missions (une carte à la fois : moods depot).  node tools/thumbs.mjs [guns|moods] [liste]  (serveur de dev lancé) */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromium } from "/opt/node22/lib/node_modules/playwright/index.mjs";
-const only = process.argv[2]; const tmp = `${tmpdir()}/thumbs-${process.pid}`; mkdirSync(tmp, { recursive: true }); mkdirSync("public/ui", { recursive: true });
+const only = process.argv[2]; const ONLY = process.argv[3]?.split(","); const tmp = `${tmpdir()}/thumbs-${process.pid}`; mkdirSync(tmp, { recursive: true }); mkdirSync("public/ui", { recursive: true });
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(0); p.on("pageerror", (e) => console.log("ERREUR", e.message));
-await p.goto("http://localhost:5311/", { waitUntil: "domcontentloaded" }); await p.waitForFunction("window.__ready");
-await p.evaluate(() => { const s = __game.stage; window.d = { idle: s.idle.bind(s), show: s.showcase.bind(s), draw: s.draw.bind(s) }; s.idle = s.showcase = s.draw = () => {}; __game.governor = () => {}; __game.profile.settings.quality = "medium"; __game.applySettings(); });
+await p.goto(`http://localhost:5311/${only === "moods" ? `?map=${ONLY?.[0] ?? "depot"}` : ""}`, { waitUntil: "domcontentloaded" }); await p.waitForFunction("window.__ready");
+await p.evaluate(() => { const s = __game.stage; window.d = { idle: s.idle.bind(s), show: s.showcase.bind(s), draw: s.draw.bind(s) }; s.idle = s.showcase = s.draw = () => {}; __game.governor = () => {}; __game.profile.settings.quality = "high"; __game.applySettings(); });
+if (only !== "moods") await p.evaluate(async () => { while (!__game.stage.view.has("m4")) await __game.spare(); });
 const save = (n, url) => writeFileSync(`${tmp}/${n}.png`, Buffer.from(url.split(",")[1], "base64"));
-if (only !== "moods") for (const id of ["ak", "shotgun", "sniper", "pistol", "deagle"]) {
+if (only !== "moods") for (const id of ONLY ?? ["ak", "m4", "uzi", "pdw", "vss", "shotgun", "sniper", "pistol", "usp", "revolver", "deagle"]) {
   const r = await p.evaluate((id) => {
     const s = __game.stage; const R = s.renderer; s.mood("dusk"); s.post.render = () => {}; d.show(id, 0.001);
     const c = s.camera; c.aspect = 2.2; c.fov = 24; c.updateProjectionMatrix(); s.view.present(id, -0.3, 0, c); s.view.ambient(2.1);
@@ -24,7 +25,14 @@ if (only !== "moods") for (const id of ["ak", "shotgun", "sniper", "pistol", "de
     s.scene.background = old; for (const o of hid) o.visible = true; return out;
   }, id); save(`${id}_b`, r[0]); save(`${id}_w`, r[1]); console.log(id);
 }
-if (only !== "guns") for (const [n, mood, x, z, yaw, cast] of [["dusk", "dusk", 8, 10, 1.05, [["trooper", 5, 0.6, 0.2]]], ["storm", "storm", 8, 10, 1.5, [["runner", 4.6, 0.4, 0.2]]], ["night", "night", 12, -6, 2.2, [["elite", 4.4, 0.2, 0.2]]], ["endless", "dusk", 8, 10, 1.05, [["heavy", 6, 0.9, 0.1], ["trooper", 5, -1, 0.1], ["runner", 6.5, 2.6, 0], ["elite", 7, -2.4, 0], ["drone", 8, 0, 0]]]]) {
+// Une vue par carte et par ambiance utilisée dans la campagne ou en survie.
+const VIEWS = {
+  depot: [["dusk", 8, 10, 1.05], ["storm", 8, 10, 1.5], ["night", 12, -6, 2.2]],
+  town: [["dawn", 6, 6, 0.75], ["night", 6, 6, 0.75], ["ember", 3.4, -0.6, 1.4]],
+  quarry: [["noon", 2, 3, -0.9], ["ember", 2, 3, -0.9], ["night", 6, -5.6, -1.4]],
+  bunker: [["under", 6, 0.4, 1.571], ["alert", 25, 9, -0.6]],
+};
+if (only !== "guns") for (const [mood, x, z, yaw] of VIEWS[ONLY?.[0] ?? "depot"]) { const cast = []; const n = `${ONLY?.[0] ?? "depot"}_${mood}`;
   await p.evaluate(([mood, x, z, yaw, cast]) => { const s = __game.stage; s.mood(mood); s.menu = { x, z, yaw, cast }; s.cast = null; delete s.post.render; const r = s.post.render; s.post.render = () => {}; for (let i = 0; i < 12; i++) d.idle(0.05, false); delete s.post.render; s.post.blur = 0.5; d.idle(0.02, false); }, [mood, x, z, yaw, cast]);
   save(`m_${n}`, await p.evaluate(() => { const s = __game.stage; s.paint?.(0.001); return s.renderer.domElement.toDataURL(); })); console.log(n);
 }

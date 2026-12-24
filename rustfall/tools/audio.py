@@ -38,6 +38,11 @@ S = {}
 S["ak1"] = shot("AK-47/C_28P.wav", .95, 0, low=.35); S["ak2"] = shot("AK-47/C_28P.wav", .95, 1, k=1.02, low=.35); S["ak3"] = shot("AK-47/C_27P.wav", .95, 0, k=.98, low=.35)
 S["pistol"] = shot("Walther PPQ/X_39P.wav", .8, 0, low=.25); S["deagle"] = shot("1911/A_42P.wav", 1.2, 0, k=.82, low=.6, dr=3)
 S["shotgun"] = shot("Nova/O_21P.wav", 1.3, 0, k=.94, low=.7, dr=3); S["sniper"] = shot("Mosin Nagant/M_21P.wav", 2.0, 0, k=.92, low=.7, dr=3)
+S["m41"] = shot("AR-15/D_24P.wav", .9, 0, low=.3); S["m42"] = shot("AR-15/D_32P.wav", .9, 0, k=1.03, low=.3)
+S["pdw"] = shot("PPSh/P_16P.wav", .6, 0, k=1.12, low=.15); S["usp"] = shot("1911/A_34P.wav", .9, 0, k=.95, low=.35); S["revolver"] = shot("Smith & Wesson 642/" + sorted(x for x in __import__("os").listdir(f"{LIB}/Smith & Wesson 642") if x.endswith(".wav"))[0], 1.1, 0, k=.88, low=.55, dr=3)
+def hush(p, d, k, hi):  # Arme à silencieux : le corps du tir étouffé, la mécanique bien audible.
+    x = shot(p, d, 0, k=k); x = fft_filter(x, 180, hi) * np.exp(-np.arange(len(x)) / SR * 16); m = at(d, (.012, click(1450, .05, .5)), (.045, click(2300, .05, .45))); n = min(len(x), len(m)); return fade(norm(norm(x[:n]) * .8 + m[:n] * .7), .0005, .12)
+S["uzi"] = hush("PPSh/P_18P.wav", .3, 1.15, 2300); S["vss"] = hush("SKS/U_14P.wav", .4, .95, 1700)
 t = T(.32); S["robot"] = fade(norm(drive(fft_filter(shot("PPSh/P_30P.wav", .32, 0, k=1.25), 250, 6000)[:len(t)] * .7 + .5 * np.sin(2 * math.pi * (900 * t - 1500 * t * t)) * np.exp(-t * 26), 1.6)), .001, .1) if False else None
 x = shot("PPSh/P_30P.wav", .4, 0, k=1.18); t = np.arange(len(x)) / SR
 S["robot"] = fade(norm(fft_filter(x, 220, 7000) * .8 + .45 * np.sin(2 * math.pi * (760 * t - 900 * t * t)) * np.exp(-t * 24)), .001, .1)
@@ -45,6 +50,11 @@ S["dry"] = at(.12, (0, click(2600, .05, .8)))
 S["magout"] = at(.4, (0, click(1700, .06, .7)), (.03, slide_(.16, 1200, 5200) * .5), (.17, click(900, .08, .5)))
 S["magin"] = at(.35, (0, slide_(.09, 1500, 6000) * .4), (.09, click(760, .11, 1.0)), (.10, click(2300, .05, .8)))
 S["bolt"] = at(.4, (0, slide_(.09, 1800, 7000) * .7), (.07, click(1500, .06, .9)), (.17, slide_(.07, 1800, 7000) * .7), (.23, click(1100, .1, 1.1)), (.235, click(3100, .05, .8)))
+S["shellin"] = at(.26, (0, slide_(.08, 900, 4200) * .5), (.07, click(980, .08, .9)), (.085, click(2500, .04, .5)))
+S["shells"] = norm(at(.6, *((.03 * i * (1 + .4 * (i % 3)), metal((3100 + 410 * i, 5200 + 300 * i), .22, 22) * .5) for i in range(6)))) * .7
+S["whoosh"] = fade(norm(slide_(.3, 260, 2400)), .01, .1) * .8
+S["cut"] = norm(at(.4, (0, slide_(.12, 1800, 7000) * .7), (.13, click(1700, .06, .9)), (.2, slide_(.14, 500, 2400) * .5)))
+S["crate"] = norm(at(.6, (0, click(540, .12, 1.0)), (.03, click(1300, .06, .6)), (.16, slide_(.25, 300, 1800) * .5), (.4, click(700, .1, .6))))
 S["swap"] = at(.3, (0, slide_(.16, 400, 2600) * .5), (.13, click(1300, .07, .5)))
 for i, k in enumerate((1.0, 1.13, .91)): S[f"clang{i+1}"] = fade(norm(at(.35, (0, metal([k * f for f in (1240, 1893, 2710, 3904, 5230)], .35, 17) * .35), (0, fft_filter(noise(.05), 1800, 9000) * np.exp(-T(.05) * 90)))), .0005, .1)
 S["ding"] = fade(norm(metal((2350, 3530, 4710, 7060), .42, 11)), .0005, .15)
@@ -53,6 +63,12 @@ def boom(d, f, dec):
     t = T(d); n = noise(d); a = fft_filter(n, None, 900) * np.exp(-t * dec) * 2.4 + fft_filter(noise(d), 500, 7000) * np.exp(-t * dec * 4) * 1.1 + 2.2 * np.sin(2 * math.pi * (f * t - f * .32 * t * t)) * np.exp(-t * dec * 1.1)
     return fade(norm(drive(a, 1.6)), .001, .6)
 S["boom"] = boom(2.2, 58, 2.6); S["boomsmall"] = boom(1.1, 84, 5)
+S["thud"] = fade(norm(at(.45, (0, fft_filter(noise(.25), 60, 800) * np.exp(-T(.25) * 24) * 2), (0, metal((310, 527, 893, 1410), .4, 14) * .45), (.0, .9 * np.sin(2 * math.pi * 70 * T(.25)) * np.exp(-T(.25) * 18)))), .0005, .12)
+t = T(.8); S["door"] = fade(norm(at(.95, (0, fft_filter(np.sign(np.sin(2 * math.pi * (70 * t + 30 * t * t))) * .4 + noise(.8) * .5, 120, 1500) * np.sin(math.pi * t / .8) ** .6), (.74, click(330, .16, 1.4)), (.0, click(700, .08, .7)))), .004, .15) * .8
+t = T(1.5); S["powerup"] = fade(norm(fft_filter(np.sign(np.sin(2 * math.pi * (45 * t + 32 * t * t))) , 60, 900) * np.minimum(1, t * 2) * np.exp(-np.maximum(0, t - .9) * 4) + at(1.5, (0, click(260, .2, 2.5)), (.12, click(480, .12, 1.4)))), .002, .4) * .8
+S["beep"] = norm(at(.5, *((.13 * i, np.sin(2 * math.pi * (1480 if i < 2 else 1980) * T(.09)) * np.sin(math.pi * T(.09) / .09) ** .4) for i in range(3)))) * .45
+def voice(fs, d): t = T(d); f = np.interp(t, np.linspace(0, d, len(fs)), fs); ph = 2 * math.pi * np.cumsum(f) / SR; return fade(norm(fft_filter(np.sign(np.sin(ph)) * (.6 + .4 * np.sin(2 * math.pi * 31 * t)), 300, 2600)), .01, .08) * .5
+S["query"] = norm(at(.55, (0, voice((310, 300, 420), .18)), (.23, voice((390, 520, 610), .26)))) * .5; S["alert"] = norm(at(.5, (0, voice((900, 640), .11)), (.13, voice((900, 640), .11)), (.26, voice((1050, 560), .2)))) * .65
 for i in range(4): t = T(.2); S[f"step{i+1}"] = fade(norm(fft_filter(noise(.2), 90, 700 + 200 * i) * np.exp(-t * 32) + .35 * fft_filter(noise(.2), 1800, 6500) * np.exp(-((t - .045) / .03) ** 2)), .002, .06) * .7
 S["land"] = fade(norm(fft_filter(noise(.3), 50, 600) * np.exp(-T(.3) * 20)), .002, .1); S["slide"] = fade(norm(slide_(.6, 300, 3600)), .02, .25) * .7
 S["hurt"] = fade(norm(fft_filter(noise(.3), 60, 1100) * np.exp(-T(.3) * 17) + .8 * np.sin(2 * math.pi * 92 * T(.3)) * np.exp(-T(.3) * 14)), .001, .1)
