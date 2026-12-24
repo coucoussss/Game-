@@ -43,7 +43,17 @@ export class Platform {
   private safe(f: (s: Sdk) => void): void { if (!this.sdk) return; try { f(this.sdk); } catch { /* un module désactivé ne doit jamais interrompre la partie */ } }
   loadingStart(): void { this.safe((s) => s.game.loadingStart()); }
   loadingStop(): void { this.safe((s) => s.game.loadingStop()); }
-  gameplay(on: boolean): void { if (on === this.playing) return; this.playing = on; this.safe((s) => (on ? s.game.gameplayStart() : s.game.gameplayStop())); }
+  /** Le SDK refuse deux appels en moins d'une seconde : on n'envoie que le dernier état voulu, espacé. */
+  gameplay(on: boolean): void {
+    this.wanted = on;
+    if (this.pending !== null || on === this.playing) return;
+    const send = (): void => { this.pending = null; if (this.wanted === this.playing) return; this.playing = this.wanted; this.sentAt = Date.now(); this.safe((s) => (this.playing ? s.game.gameplayStart() : s.game.gameplayStop())); };
+    const wait = 1100 - (Date.now() - this.sentAt);
+    if (wait <= 0) send(); else this.pending = setTimeout(send, wait);
+  }
+  private wanted = false;
+  private pending: ReturnType<typeof setTimeout> | null = null;
+  private sentAt = 0;
   happy(): void { this.safe((s) => s.game.happytime()); }
 
   /** Peut-on proposer une vidéo récompensée maintenant ? Sinon le bouton n'apparaît pas. */

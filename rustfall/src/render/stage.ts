@@ -25,6 +25,8 @@ export class Stage {
   readonly fx: Fx;
   fov = 74;
   shakeScale = 1;
+  /** Sans arme à l'écran (résultats). */
+  bare = false;
   quality: Quality = "high";
   scale = 1;
   onShell: () => void = () => undefined;
@@ -91,7 +93,7 @@ export class Stage {
       const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
       this.composer = new EffectComposer(this.renderer, rt);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.26, 0.55, 1.15);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.15, 0.5, 1.22);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
     }
@@ -154,7 +156,7 @@ export class Stage {
       case "shot": {
         const d = w.gun.def;
         this.view.fire(e.last);
-        this.recoilV += d.kick[0] * 26 * (1 - 0.35 * w.p.aim);
+        this.recoilV = Math.min(3, this.recoilV + d.kick[0] * 26 * (1 - 0.35 * w.p.aim));
         this.addShake(d.kick[0] * 1.6);
         const m = this.view.point("muzzle", this.camera, this.a);
         this.camera.getWorldDirection(this.b);
@@ -182,7 +184,7 @@ export class Stage {
         break;
       }
       case "arc": this.fx.arc(e.pts); break;
-      case "hurt": this.addShake(0.12 + e.dmg * 0.006); this.roll += Math.sin(e.dir) * 0.035 * this.shakeScale; break;
+      case "hurt": this.addShake(0.12 + e.dmg * 0.006); this.roll = Math.max(-0.05, Math.min(0.05, this.roll + Math.sin(e.dir) * 0.03 * this.shakeScale)); break;
       case "land": this.view.landed(e.v); this.recoilV -= Math.min(0.9, e.v * 0.08) * this.shakeScale; break;
       case "throw": this.view.thrown(); break;
       case "bossPhase": this.addShake(0.6); break;
@@ -229,7 +231,7 @@ export class Stage {
     cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     this.fx.begin();
     this.robots.update(w.enemies, dt, cam.position, this.fx);
-    this.view.group.visible = !dead;
+    this.view.group.visible = !dead && !this.bare;
     this.view.update(w, dt, cam);
     this.view.ambient(this.yard.ambient(p.x, p.z));
     for (const q of w.shots) this.fx.bolt(q.x, q.y, q.z, q.vx, q.vy, q.vz, q.rocket, this.blueShots.has(q.from));

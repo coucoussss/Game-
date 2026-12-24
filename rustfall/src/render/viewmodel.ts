@@ -5,10 +5,10 @@ import type { World } from "../core/world";
 
 interface Pose { hip: [number, number, number]; rot: [number, number, number]; sightY: number; sightZ: number; kick: number; rise: number; flash: number; mag: [number, number, number]; bolt: number }
 const POSE: Record<WeaponId, Pose> = {
-  ak: { hip: [0.105, -0.155, -0.235], rot: [0.012, 0.035, 0.015], sightY: 0.0985, sightZ: -0.27, kick: 0.028, rise: 0.02, flash: 0.36, mag: [0.06, -0.075, 0.03], bolt: 0.07 },
+  ak: { hip: [0.105, -0.155, -0.235], rot: [0.012, 0.035, 0.015], sightY: 0.103, sightZ: -0.375, kick: 0.028, rise: 0.02, flash: 0.36, mag: [0.06, -0.075, 0.03], bolt: 0.07 },
   pistol: { hip: [0.085, -0.115, -0.33], rot: [0.02, 0.05, 0.02], sightY: 0.0405, sightZ: -0.45, kick: 0.025, rise: 0.1, flash: 0.26, mag: [0, -0.02, 0], bolt: 0.028 },
   deagle: { hip: [0.085, -0.12, -0.34], rot: [0.02, 0.05, 0.02], sightY: 0.0585, sightZ: -0.44, kick: 0.05, rise: 0.26, flash: 0.48, mag: [0, -0.02, 0], bolt: 0.035 },
-  shotgun: { hip: [0.105, -0.13, -0.225], rot: [0.012, 0.035, 0.015], sightY: 0.047, sightZ: -0.23, kick: 0.07, rise: 0.12, flash: 0.62, mag: [0.05, -0.03, 0.12], bolt: 0 },
+  shotgun: { hip: [0.105, -0.13, -0.225], rot: [0.012, 0.035, 0.015], sightY: 0.052, sightZ: -0.3, kick: 0.07, rise: 0.12, flash: 0.62, mag: [0.05, -0.03, 0.12], bolt: 0 },
   sniper: { hip: [0.105, -0.145, -0.225], rot: [0.012, 0.035, 0.015], sightY: 0.078, sightZ: -0.26, kick: 0.08, rise: 0.12, flash: 0.6, mag: [0.05, -0.06, 0.04], bolt: 0.06 },
 };
 const FOV = 54;
@@ -122,15 +122,17 @@ export class ViewModel {
     const tilt = r >= 0 ? bump(r, 0, 0.16, 0.8, 1) : 0;
     const thr = this.throwT < 0.55 ? Math.sin(Math.PI * this.throwT / 0.55) : 0;
     const px = P.hip[0] * (1 - aim) + bx - this.swayX * 0.5 * (1 - aim * 0.6) - sp * 0.02 + tilt * -0.02;
-    const py = P.hip[1] * (1 - aim) + -P.sightY * aim + by + br - this.swayY * 0.4 - this.land - p.crouch * 0.006 * (1 - aim) - swap * 0.26 - sp * 0.045 - tilt * 0.015 - thr * 0.09;
+    const py = P.hip[1] * (1 - aim) + -P.sightY * aim + by + br - this.swayY * 0.4 - this.land - p.crouch * 0.006 * (1 - aim) - swap * 0.26 - sp * 0.085 - tilt * 0.03 - thr * 0.09;
     const pz = P.hip[2] * (1 - aim) + P.sightZ * aim + this.back * (1 - 0.35 * aim) + sp * 0.03 + thr * 0.05;
     m.root.position.set(px, py, pz);
     const slide = p.slide > 0 ? 1 : 0;
     m.root.rotation.set(
       P.rot[0] * (1 - aim) + this.rise * (1 - aim * 0.62) - this.swayY * 0.9 * (1 - aim * 0.8) - swap * 0.7 - sp * 0.28 + tilt * 0.22 - thr * 0.3,
-      P.rot[1] * (1 - aim) + this.swayX * 1.1 * (1 - aim * 0.8) + sp * 0.62 + tilt * 0.12 + this.rollK * 0.3,
+      P.rot[1] * (1 - aim) + this.swayX * 1.1 * (1 - aim * 0.8) + sp * 0.42 + tilt * 0.12 + this.rollK * 0.3,
       P.rot[2] * (1 - aim) + this.rollK + this.swayX * 1.6 * (1 - aim) + sp * 0.12 + bx * 1.5 - tilt * (id === "pistol" || id === "deagle" ? 0.35 : 0.5) - slide * 0.12 * (1 - aim), "YXZ");
     this.parts(m, P, r, thr);
+    // En visée, la manche droite du fusil à pompe masquerait la cible : elle passe derrière la crosse.
+    if (id === "shotgun" && m.part.handR) m.part.handR.visible = aim < 0.55;
   }
 
   private parts(m: GunModel, P: Pose, r: number, thr: number): void {

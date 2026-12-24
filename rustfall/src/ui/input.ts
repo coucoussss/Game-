@@ -62,10 +62,10 @@ export class Controls {
     st.pitch = Math.max(-HALF, Math.min(HALF, st.pitch - dy * k * (s.invert ? -1 : 1)));
   }
   lock(): void {
-    if (this.touch || this.locked) return;
+    if (this.touch || document.pointerLockElement === this.canvas) return;
     try { const p = this.canvas.requestPointerLock?.() as unknown as Promise<void> | undefined; p?.catch?.(() => undefined); } catch { this.free = true; this.onLock(); }
   }
-  unlock(): void { if (document.pointerLockElement) document.exitPointerLock(); this.release(); }
+  unlock(): void { this.locked = false; if (document.pointerLockElement) document.exitPointerLock(); this.release(); }
   setActive(on: boolean): void { this.active = on; if (!on) this.release(); this.sync(); }
   release(): void {
     this.keys.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAim = this.touchJump = this.touchCrouch = this.autoFire = false; this.sx = this.sy = 0;

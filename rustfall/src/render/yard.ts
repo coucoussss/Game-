@@ -6,9 +6,32 @@ export type Mood = "dusk" | "storm" | "night";
 export const MOODS: Record<Mood, { bake: [number, number, number]; sky: [number, number, number]; sun: [number, number, number, number]; fog: number; density: number; env: number; exposure: number; rain: number }> = {
   dusk: { bake: [1, 1, 1], sky: [1.1, 1, 0.9], sun: [1, 0.74, 0.48, 7], fog: 0x8d8276, density: 0.0055, env: 1, exposure: 0.92, rain: 0 },
   storm: { bake: [0.74, 0.86, 0.98], sky: [0.42, 0.5, 0.56], sun: [0.8, 0.86, 1, 0.7], fog: 0x5d686f, density: 0.019, env: 0.62, exposure: 1.02, rain: 1 },
-  night: { bake: [0.2, 0.27, 0.42], sky: [0.06, 0.1, 0.19], sun: [0.5, 0.68, 1, 1.5], fog: 0x0f1722, density: 0.012, env: 0.24, exposure: 1.15, rain: 0 },
+  night: { bake: [0.3, 0.39, 0.58], sky: [0.06, 0.1, 0.19], sun: [0.5, 0.68, 1, 1.5], fog: 0x0f1722, density: 0.012, env: 0.32, exposure: 1.15, rain: 0 },
 };
 const uBake = { value: new THREE.Color(1, 1, 1) };
+
+/** Découpe un maillage en tuiles partageant les mêmes sommets : seules les tuiles visibles sont dessinées. */
+function tiles(m: THREE.Mesh, size: number): THREE.Mesh[] {
+  const g = m.geometry; const ix = g.index;
+  if (!ix || ix.count < 900) return [m];
+  const pos = g.getAttribute("position"); const v = new THREE.Vector3(); const box = new THREE.Box3();
+  const cells = new Map<string, number[]>();
+  for (let i = 0; i < ix.count; i += 3) {
+    v.fromBufferAttribute(pos, ix.getX(i)).applyMatrix4(m.matrixWorld);
+    const k = `${Math.floor(v.x / size)},${Math.floor(v.z / size)}`;
+    let c = cells.get(k); if (!c) cells.set(k, (c = []));
+    c.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
+  }
+  return [...cells.values()].map((c) => {
+    const q = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries(g.attributes)) q.setAttribute(n, a);
+    q.setIndex(pos.count > 65535 ? new THREE.Uint32BufferAttribute(c, 1) : new THREE.Uint16BufferAttribute(c, 1));
+    box.makeEmpty(); for (const i of c) box.expandByPoint(v.fromBufferAttribute(pos, i));
+    q.boundingBox = box.clone(); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const o = new THREE.Mesh(q, m.material); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld);
+    o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; return o;
+  });
+}
 
 /** Décor : lumière indirecte précalculée par sommet, soleil temps réel, flaques et ciel. */
 export const patchLit = (m: THREE.MeshStandardMaterial, ground: boolean): void => {
@@ -42,9 +65,9 @@ ${ground ? "roughnessFactor = mix(mix(roughnessFactor, .55, damp * .6), .04, gWe
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
 ${ground ? "normal = normalize(mix(normal, nonPerturbedNormal, gWet * .97));" : ""}`)
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
-vec3 baked = max(vColor.rgb * vColor.rgb * 4.0, vec3(.030, .027, .024)) * uBake;
+vec3 baked = (vColor.rgb * vColor.rgb * 4.0 + vec3(.060, .058, .056)) * uBake;
 irradiance = baked * PI;
-radiance *= smoothstep(.0, .30, dot(vColor.rgb * vColor.rgb * 4.0, vec3(.333)));
+radiance *= mix(.30, 1.0, smoothstep(.0, .30, dot(vColor.rgb * vColor.rgb * 4.0, vec3(.333))));
 ${ground ? "radiance = mix(radiance, vec3(dot(radiance, vec3(.3, .5, .2))) * vec3(.92, 1.0, 1.08), .82);" : ""}`);
     if (ground) f = f.replace("#include <metalnessmap_fragment>", "float metalnessFactor = 0.0;");
     s.fragmentShader = f;
@@ -82,7 +105,6 @@ export class Yard {
       patchLit(mat, ground);
       this.lit.push(mat);
     });
-    this.group.add(a.level.scene);
 
     // Grille de lumière ambiante : sert à éclairer les robots et l'arme selon l'endroit.
     [this.hx, this.hz] = a.data.half;
@@ -104,6 +126,9 @@ export class Yard {
         if (l > 0.004) { sum[k]! += l; cnt[k]!++; }
       }
     });
+    const all: THREE.Mesh[] = [];
+    a.level.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) all.push(o as THREE.Mesh); });
+    for (const m of all) this.group.add(...tiles(m, 13));
     this.grid = sum.map((s, i) => (cnt[i]! ? s / cnt[i]! : 0.25));
 
     this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.74, 0.48), 7);
@@ -121,7 +146,7 @@ export class Yard {
       vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position.z = gl_Position.w * .99999; }",
       fragmentShader: `varying vec3 d; uniform sampler2D t; uniform float az; uniform vec3 k;
 void main(){ vec3 n = normalize(d); float a = atan(-n.z, n.x); vec2 uv = vec2(fract(.59985 - (a - az) / 6.2831853), asin(clamp(n.y, -1., 1.)) / 3.14159265 + .5);
-vec3 c = pow(textureLod(t, uv, 0.).rgb, vec3(2.2)) * 4.0; gl_FragColor = vec4(min(c * k, vec3(1.7)), 1.0);
+vec3 c = pow(textureLod(t, uv, 0.).rgb, vec3(2.2)) * 4.0; gl_FragColor = vec4(min(c * k, vec3(1.32, 1.27, 1.2)), 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
@@ -170,6 +195,6 @@ vec3 c = pow(textureLod(t, uv, 0.).rgb, vec3(2.2)) * 4.0; gl_FragColor = vec4(mi
   ambient(x: number, z: number): number {
     const i = Math.min(this.gw - 1, Math.max(0, Math.floor((x + this.hx) / 2)));
     const j = Math.min(this.gh - 1, Math.max(0, Math.floor((z + this.hz) / 2)));
-    return Math.min(1.3, Math.max(0.16, this.grid[j * this.gw + i]! / 0.3)) * this.env;
+    return Math.min(1.3, Math.max(0.24, this.grid[j * this.gw + i]! / 0.3)) * this.env;
   }
 }

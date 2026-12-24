@@ -90,7 +90,7 @@ export class Game {
     const top = ui.querySelector(".shelf")?.scrollTop ?? 0;
     this.controls.setActive(s === "play");
     this.hud.lock(s === "play" && !this.controls.touch && !this.controls.locked && !this.controls.free);
-    $("hud").hidden = !(s === "play" || s === "perks" || s === "pause");
+    $("hud").hidden = s !== "play";
     ui.innerHTML = s === "home" ? M.home(p, this.mode, this.contract, { video: this.video, day: this.today(), now: Date.now(), buyable: canBuy(p) })
       : s === "arm" ? M.armoury(p, this.sel) : s === "missions" ? M.missions(p) : s === "settings" ? M.settings(p, this.controls.touch)
       : s === "pause" ? M.pause() : s === "perks" && w ? M.perks(w, this.controls.touch) : s === "downed" && w ? M.downed(p, w.config.contract, this.video) : s === "end" && w && this.info ? M.results(p, w, this.info) : "";
@@ -234,6 +234,7 @@ export class Game {
       const live = s === "play" && (this.controls.touch || this.controls.locked || this.controls.free);
       if (live) this.simulate(w, dt);
       const c = this.controls.state; const k = this.acc / DT;
+      this.stage.bare = s === "end";
       this.stage.draw(w, s === "play" || s === "end" ? dt : 0, c, { x: this.lastX + (w.p.x - this.lastX) * k, z: this.lastZ + (w.p.z - this.lastZ) * k });
       if (!$("hud").hidden) this.hud.update(w, dt, this.stage.camera, this.profile.settings.numbers);
       Object.assign(this.audio.ear, { x: w.p.x, y: w.eyeY, z: w.p.z, yaw: c.yaw });

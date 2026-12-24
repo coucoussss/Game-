@@ -50,7 +50,10 @@ export class Hud {
     const p = w.p; const g = w.gun; const W = innerWidth; const H = innerHeight;
     const scoped = g.def.scope && p.aim > 0.72;
     this.show("scope", scoped);
-    const hide = scoped || (p.aim > 0.6 && g.def.slot === "side") || (p.aim > 0.6 && !g.def.scope) || w.phase !== "play";
+    const ads = p.aim > 0.6;
+    const hide = scoped || w.phase !== "play";
+    // En visée, il ne reste qu'un point : la mire de l'arme fait le reste.
+    for (const q of this.e.cross!.children as unknown as HTMLElement[]) if (!q.classList.contains("c")) q.style.opacity = ads ? "0" : "1";
     this.e.cross!.style.opacity = hide ? "0" : p.sprint ? ".35" : "1";
     const gap = Math.max(4, Math.min(90, (Math.tan(w.spread) / Math.tan((cam.fov * Math.PI) / 360)) * H * 0.5));
     const c = this.e.cross!.children as unknown as HTMLElement[];
