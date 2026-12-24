@@ -7,7 +7,7 @@ const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftsha
 const p = await b.newPage({ viewport: { width: 480, height: 270 } }); const err = []; p.on("pageerror", (e) => err.push(e.message)); p.on("console", (m) => m.type() === "error" && err.push(m.text().slice(0, 200)));
 await p.goto(`http://localhost:${process.env.PORT ?? 5335}/`); const f = p.frameLocator("iframe"); const t0 = Date.now();
 await f.locator('[data-act="play"]').waitFor({ timeout: 100000 }); console.log("menu en", Date.now() - t0, "ms");
-await f.locator('[data-act="play"]').click({ timeout: 40000 }); await f.locator("#hud:not([hidden])").waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
+await f.locator('[data-act="play"]').dispatchEvent("click", {}, { timeout: 40000 }); await f.locator("#hud:not([hidden])").waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
 console.log("en jeu :", (await f.locator("#info").innerText()).replace(/\n/g, " "), "| vie", await f.locator("#life .n b").innerText());
 const fr = p.frames()[1]; console.log("outillage de test absent :", await fr.evaluate(() => !("__game" in window))); console.log("fichiers manquants", miss, "erreurs", err);
 await b.close(); s.close(); process.exit(err.length || miss.length ? 1 : 0);

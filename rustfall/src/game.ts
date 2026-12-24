@@ -323,15 +323,17 @@ export class Game {
 
   /** Si l'appareil peine, on baisse la définition, puis la qualité. Jamais l'inverse : pas d'aller-retour visible. */
   private governor(real: number): void {
-    if (this.profile.settings.quality !== "auto" || real > 0.5) return;
+    if (this.profile.settings.quality !== "auto" || real > 6) return;
     if (this.settleT > 0) { this.settleT -= real; return; }
-    this.frames++; this.slowT += real;
+    // Un à-coup isolé (chargement, changement d'onglet) pèse peu : seule une lenteur durable compte.
+    this.frames++; this.slowT += Math.min(real, 0.3);
     if (this.slowT < 2.5) return;
     const ms = (this.slowT / this.frames) * 1000; this.frames = 0; this.slowT = 0;
     if (ms < 21.5) return;
     // On coupe d'abord les effets coûteux ; la définition ne baisse qu'un peu, et l'agrandissement reste lissé.
     const st = this.stage;
-    if (st.scale > 0.9 && ms < 30) { st.scale = 0.85; st.resize(); }
+    if (ms > 90 && st.quality !== "low") { st.scale = 0.77; st.setQuality("low"); }
+    else if (st.scale > 0.9 && ms < 30) { st.scale = 0.85; st.resize(); }
     else if (st.quality !== "low") { st.scale = 1; st.setQuality(st.quality === "high" && ms < 45 ? "medium" : "low"); }
     else if (st.scale > 0.78) { st.scale = 0.77; st.resize(); }
     this.settleT = 2;

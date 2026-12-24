@@ -3,8 +3,8 @@
  *  Les grandes surfaces (sol, murs) gardent ainsi une texture deux fois plus fine que les accessoires. */
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, prune, resample, textureCompress, reorder, quantize, weld, listTextureSlots, meshopt } from "@gltf-transform/functions";
-import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
+import { dedup, prune, resample, textureCompress, reorder, quantize, weld, simplify, listTextureSlots, meshopt } from "@gltf-transform/functions";
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 const [, , inp, out, size = "1024", second = size, q = "80", wide = ""] = process.argv;
 const [wideRe, wideSize] = wide ? [new RegExp(wide.split(":")[0]), +wide.split(":")[1]] : [null, 0];
@@ -13,6 +13,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(inp);
 const big = +size, small = +second;
 await doc.transform(dedup(), weld(), resample(), prune({ keepAttributes: true, keepLeaves: true }));
+// SIMPLIFY=0.3 : garde environ 30 % des triangles, sans toucher aux silhouettes.
+if (process.env.SIMPLIFY) { await MeshoptSimplifier.ready; await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: +process.env.SIMPLIFY, error: 0.004 })); }
 for (const t of doc.getRoot().listTextures()) {
   const slots = listTextureSlots(t).join(" ");
   const large = wideRe && t.listParents().some((o) => o.propertyType === "Material" && wideRe.test(o.getName()));

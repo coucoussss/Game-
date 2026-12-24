@@ -10,7 +10,7 @@ Tout est dans `release/`.
 
 **Title**: Rustfall · **Category**: Shooting · **Tags**: FPS, first person shooter, gun, robot, 3D, wave survival, upgrade, 1 player
 
-> The machines took the yard. Take it back. Rustfall is a first-person shooter with realistic weapons, photo-scanned environments and waves of combat robots. Aim for the head, chain kills, blow up red barrels, pick an upgrade between waves and bring down the Colossus. Spend your credits on new guns, weapon levels and gear, then take on a harder contract or see how long you last in Endless.
+> The machines took the yard. Take it back. Rustfall is a first-person shooter with realistic weapons, photo-scanned environments and waves of combat robots. Aim for the head, chain kills, blow up red barrels, watch wrecks tumble with real physics, pick an upgrade between waves and bring down the Colossus. Spend your credits on new guns, weapon levels and gear, then take on a harder contract or see how long you last in Endless.
 
 > - 5 weapons with 8 levels each, plus grenades and gear
 > - 6 kinds of robots, including a giant boss

@@ -104,7 +104,7 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     this.add({ x: a.x + (dx / l) * len, y: a.y + (dy / l) * len, z: a.z + (dz / l) * len, vx: (dx / l) * v, vy: (dy / l) * v, vz: (dz / l) * v, life: Math.max(0.012, (l - len * 1.4) / v), s0: 0.028, s1: 0.028, cell: C.streak, r: 5, gg: 3.2, b: 1.4, a: 0.6, len });
   }
   muzzle(p: THREE.Vector3, d: THREE.Vector3, size: number): void {
-    this.add({ x: p.x + d.x * size * 0.2, y: p.y + d.y * size * 0.2, z: p.z + d.z * size * 0.2, life: 0.045, s0: size * 1.5, s1: size * 1.1, cell: C.flash + ((Math.random() * 3) | 0), r: 3.4, gg: 2.6, b: 1.8 });
+    this.add({ x: p.x + d.x * size * 0.2, y: p.y + d.y * size * 0.2, z: p.z + d.z * size * 0.2, life: 0.045, s0: size * 1.25, s1: size * 0.95, cell: C.flash + ((Math.random() * 3) | 0), r: 3.4, gg: 2.6, b: 1.8 });
     this.add({ x: p.x, y: p.y, z: p.z, life: 0.06, s0: size * 2.4, s1: size * 1.4, r: 1.5, gg: 0.7, b: 0.25, a: 0.5 });
     if (Math.random() < 0.6 * this.density) this.add({ x: p.x + d.x * 0.08, y: p.y, z: p.z + d.z * 0.08, vx: d.x * 1.4, vy: 0.35, vz: d.z * 1.4, drag: 3, life: 0.55, s0: 0.05, s1: 0.4, cell: (Math.random() * 4) | 0, r: 0.75, gg: 0.72, b: 0.7, a: 0.12, add: 0, spin: 1 });
     this.light.position.copy(p).addScaledVector(d, 0.3); this.light.intensity = 26 * size;
@@ -145,7 +145,7 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     this.add({ x, y: y + 0.3, z, life: 0.11, s0: r * 0.9, s1: r * 1.5, r: 5, gg: 3.4, b: 1.8, a: 0.9 });
     this.add({ x, y: y + 0.2, z, life: 0.32, s0: r * 0.2, s1: r * 2, cell: C.ring, r: 1.2, gg: 1, b: 0.8, a: 0.24 });
     for (let i = 0; i < 9 * k; i++) { const a = Math.random() * 6.28; this.add({ x, y: y + 0.3, z, vx: Math.cos(a) * r * 0.8 * Math.random(), vy: 1 + Math.random() * 3, vz: Math.sin(a) * r * 0.8 * Math.random(), drag: 3.5, life: 0.35 + Math.random() * 0.35, s0: r * 0.3, s1: r * 0.62, cell: C.fire + (i & 1), r: 3.4, gg: 2.7, b: 2.1, a: 0.95, spin: 1.1 }); }
-    for (let i = 0; i < 10 * k; i++) { const a = Math.random() * 6.28; this.add({ x, y: y + 0.3, z, vx: Math.cos(a) * r * 0.5, vy: 0.8 + Math.random() * 2, vz: Math.sin(a) * r * 0.5, drag: 1.8, life: 1.6 + Math.random() * 1.4, s0: r * 0.25, s1: r * 0.8, cell: i & 3, r: 0.17, gg: 0.155, b: 0.145, a: 0.55, add: 0, spin: 0.5 }); }
+    for (let i = 0; i < 10 * k; i++) { const a = Math.random() * 6.28; this.add({ x, y: y + 0.3, z, vx: Math.cos(a) * r * 0.5, vy: 0.8 + Math.random() * 2, vz: Math.sin(a) * r * 0.5, drag: 1.8, life: 1.6 + Math.random() * 1.4, s0: r * 0.25, s1: r * 0.8, cell: i & 3, t: -0.08 - Math.random() * 0.16, r: 0.17, gg: 0.155, b: 0.145, a: 0.55, add: 0, spin: 0.5 }); }
     for (let i = 0; i < 34 * k; i++) this.spark(x, y + 0.2, z, 0, 4, 0, 9 * s + 3, 0.8);
     if (y < 1.4) this.scorch(x, z, r * 0.75);
   }
@@ -184,9 +184,9 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
       p.vx *= d; p.vz *= d; p.vy = p.vy * d - p.g * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.spin * dt;
       if (p.floor && p.y < 0.02) { p.y = 0.02; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; p.spin *= 0.4; }
-      const u = p.t / p.life;
+      const u = Math.max(0, p.t) / p.life;
       const s = p.s0 + (p.s1 - p.s0) * (1 - (1 - u) ** 2);
-      const a = p.a * (p.add ? 1 - u * u : Math.min(1, (1 - u) * 1.6) * Math.min(1, p.t * 14));
+      const a = p.a * (p.add ? 1 - u * u : Math.min(1, (1 - u) * 1.6) * Math.max(0, Math.min(1, p.t * 14)));
       let ax = 0; let ay = 0; let az = 0;
       if (p.len) { const l = Math.hypot(p.vx, p.vy, p.vz) || 1; const m = p.len > 0 ? p.len / l : -p.len; ax = p.vx * m; ay = p.vy * m; az = p.vz * m; }
       this.put(p.x, p.y, p.z, s, p.rot, p.cell, p.add, p.r, p.gg, p.b, a, ax, ay, az);
