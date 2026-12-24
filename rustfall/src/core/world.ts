@@ -28,7 +28,7 @@ export type EnemyState = "spawn" | "move" | "aim" | "fire" | "melee" | "dead";
 export interface Enemy {
   id: number; def: EnemyDef; x: number; y: number; z: number; vx: number; vz: number; yaw: number;
   hp: number; max: number; state: EnemyState; t: number; shots: number; cool: number; flinch: number; strafe: number; strafeT: number;
-  dmg: number; seen: boolean; alt: number; phase: number; stun: number; headHit: boolean; dirX: number; dirZ: number;
+  dmg: number; seen: boolean; alt: number; phase: number; stun: number; headHit: boolean; lost: number; dirX: number; dirZ: number;
 }
 export interface Shot { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; dmg: number; from: number; rocket: boolean; passed: boolean }
 export interface Grenade { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }
@@ -111,7 +111,7 @@ export class World {
     this.p.max = this.p.hp = 100 + config.bonusHp;
     this.p.armor = config.bonusArmor;
     this.grenadeCount = 2 + config.bonusGrenades;
-    this.p.x = 9; this.p.z = 0; this.p.yaw = Math.PI / 2;
+    this.p.x = 10; this.p.z = 12; this.p.yaw = 1.05;
     this.nav.flood(this.p.x, this.p.z);
   }
 
@@ -119,6 +119,10 @@ export class World {
   get gun(): Gun { return this.guns[this.slot]!; }
   get waves(): number { return this.config.mode === "endless" ? Infinity : wavesOf(this.config.contract); }
   get difficulty(): number { return this.config.mode === "endless" ? 1 + (this.wave - 1) * 0.115 : (1 + (this.config.contract - 1) * 0.11) * (1 + (this.wave - 1) * 0.05); }
+  /** Dégâts des robots : doux au premier contrat, sévères ensuite. */
+  get threat(): number { return Math.min(1.9, this.config.mode === "endless" ? 0.55 + 0.055 * (this.wave - 1) : 0.52 + 0.075 * (this.config.contract - 1) + 0.03 * (this.wave - 1)); }
+  /** Nombre de robots autorisés à tirer en même temps. */
+  get shooters(): number { return Math.min(5, 2 + Math.floor((this.wave + (this.config.mode === "endless" ? 0 : this.config.contract)) / 3)); }
   magOf(g: Gun): number { return Math.round(g.def.mag * (1 + 0.25 * this.lvl("mag"))); }
   get alive(): number { let n = 0; for (const e of this.enemies) if (e.state !== "dead") n++; return n; }
   get remaining(): number { return this.waveTotal - this.waveKilled; }
@@ -499,10 +503,10 @@ export class World {
   spawn(id: EnemyId, x: number, z: number): Enemy {
     const def = ENEMIES[id];
     const k = this.difficulty;
-    const hp = id === "boss" ? def.hp * (0.62 + 0.14 * this.config.contract + (this.config.mode === "endless" ? this.wave * 0.09 : 0)) : def.hp * k;
+    const hp = id === "boss" ? def.hp * (0.34 + 0.17 * Math.min(12, this.config.contract) + (this.config.mode === "endless" ? this.wave * 0.09 : 0)) : def.hp * k;
     const e: Enemy = {
       id: this.nextId++, def, x, z, y: 0, vx: 0, vz: 0, yaw: Math.atan2(this.p.x - x, this.p.z - z), hp, max: hp, state: "spawn", t: 0, shots: 0,
-      cool: this.rng.range(0.3, 1.1), flinch: 0, strafe: this.rng.next() < 0.5 ? -1 : 1, strafeT: 1, dmg: def.damage * (0.8 + 0.2 * k), seen: false, alt: id === "drone" ? this.rng.range(3, 4.6) : 0, phase: 0, stun: 0, headHit: false, dirX: 0, dirZ: 0,
+      cool: this.rng.range(0.3, 1.1), flinch: 0, strafe: this.rng.next() < 0.5 ? -1 : 1, strafeT: 1, dmg: def.damage * this.threat, seen: false, alt: id === "drone" ? this.rng.range(3, 4.6) : 0, phase: 0, stun: 0, headHit: false, lost: 0, dirX: 0, dirZ: 0,
     };
     if (id === "drone") e.y = 9;
     this.enemies.push(e);
@@ -544,7 +548,9 @@ export class World {
     }
     if (e.stun > 0) { e.stun -= DT; e.vx *= 0.9; e.vz *= 0.9; this.settle(e, fly); return; }
     const sees = this.level.clear(e.x, ey, e.z, p.x, this.eyeY, p.z);
-    if (sees) e.seen = true;
+    if (sees) { e.seen = true; e.lost = 0; }
+    // Un robot égaré trop longtemps revient au contact : une vague ne traîne jamais.
+    else if ((e.lost += DT) > (d.id === "boss" ? 9 : 13)) { const q = this.spawnPoint(); e.x = q.x; e.z = q.z; e.vx = e.vz = 0; e.lost = 0; e.state = "spawn"; e.t = 0; if (fly) e.y = 9; this.events.push({ k: "spawn", id: e.id, x: e.x, y: e.y, z: e.z }); return; }
     let mx = 0;
     let mz = 0;
     const face = Math.atan2(dx, dz);
@@ -553,7 +559,7 @@ export class World {
     e.strafeT -= DT;
     if (e.strafeT <= 0) { e.strafeT = this.rng.range(0.9, 2.2); e.strafe = this.rng.next() < 0.25 ? 0 : this.rng.next() < 0.5 ? -1 : 1; }
     const path = (): void => {
-      if (fly) { mx = dx / (dist || 1); mz = dz / (dist || 1); return; }
+      if (fly && sees) { mx = dx / (dist || 1); mz = dz / (dist || 1); return; }
       this.nav.dir(e.x, e.z, this.d);
       mx = this.d.x; mz = this.d.z;
       if (!mx && !mz && dist > 0.5) { mx = dx / dist; mz = dz / dist; }
@@ -573,9 +579,8 @@ export class World {
           mx = nx * back - nz * e.strafe * 0.7;
           mz = nz * back + nx * e.strafe * 0.7;
           speed *= 0.62;
-          // Pas plus de quatre tireurs à la fois : le combat reste lisible.
           const busy = this.enemies.reduce((n, o) => n + (o.state === "aim" || o.state === "fire" ? 1 : 0), 0);
-          if (e.cool <= 0 && busy < 4) { e.state = "aim"; e.t = 0; this.events.push({ k: "warn", id: e.id }); }
+          if (e.cool <= 0 && busy < this.shooters) { e.state = "aim"; e.t = 0; this.events.push({ k: "warn", id: e.id }); }
         }
       }
     } else if (e.state === "aim") {

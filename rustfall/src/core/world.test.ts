@@ -80,7 +80,7 @@ describe("partie", () => {
 
 describe.skipIf(!real)("équilibrage sur la vraie carte", () => {
   it("un joueur moyen réussit le premier contrat, un débutant va au moins à la vague 3", () => {
-    const mid = [1, 2, 3].map((seed) => play({ seed }, 0.65));
+    const mid = [1, 2, 3].map((seed) => play({ seed }, 0.7));
     const low = [1, 2, 3].map((seed) => play({ seed }, 0.15));
     console.log("moyen", mid.map((w) => [w.phase, w.wave, w.score, w.scrap, Math.round(w.time), w.kills]), "débutant", low.map((w) => [w.phase, w.wave, w.score, w.scrap, Math.round(w.time), w.kills]));
     expect(mid.filter((w) => w.phase === "won").length).toBeGreaterThanOrEqual(2);

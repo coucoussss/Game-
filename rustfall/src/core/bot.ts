@@ -1,3 +1,4 @@
+import { Nav } from "./nav";
 import { DT, type Input, type World } from "./world";
 
 /** Joueur automatique : sert aux tests d'équilibrage et à la bande-annonce. `skill` de 0 (débutant) à 1 (expert). */
@@ -8,7 +9,9 @@ export class Bot {
   private side = 1;
   private sideT = 0;
   private wobble = 0;
-  constructor(private readonly w: World, private readonly skill: number) {}
+  private pathT = 0;
+  private readonly nav: Nav;
+  constructor(private readonly w: World, private readonly skill: number) { this.nav = new Nav(w.level); }
 
   update(): void {
     const { w, input: i, skill } = this;
@@ -48,14 +51,15 @@ export class Bot {
       i.sprint = false;
     } else {
       const out = { x: 0, z: 0 };
-      // On remonte vers la cible en suivant la navigation inverse : direction simple, corrigée par les murs.
-      out.x = best.x - p.x; out.z = best.z - p.z;
+      if ((this.pathT -= DT) <= 0) { this.pathT = 0.4; this.nav.flood(best.x, best.z); }
+      this.nav.dir(p.x, p.z, out);
+      if (!out.x && !out.z) { out.x = best.x - p.x; out.z = best.z - p.z; }
       const l = Math.hypot(out.x, out.z) || 1;
       const s = Math.sin(i.yaw);
       const c = Math.cos(i.yaw);
       const wx = out.x / l;
       const wz = out.z / l;
-      i.mx = wx * c - wz * s + this.side * 0.8;
+      i.mx = wx * c - wz * s + this.side * 0.1;
       i.mz = wx * s + wz * c;
       i.sprint = false;
     }

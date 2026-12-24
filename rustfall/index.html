@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Rustfall</title>
+    <meta name="description" content="A first-person shooter against machines, wave after wave." />
+    <meta name="theme-color" content="#0d1012" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23111518'/%3E%3Cg fill='none' stroke='%23ff8c32' stroke-width='4'%3E%3Ccircle cx='20' cy='20' r='10'/%3E%3Cpath d='M20 3v11M20 26v11M3 20h11M26 20h11'/%3E%3C/g%3E%3C/svg%3E" />
+    <style>
+      body { margin: 0; background: #0d1012; }
+      #splash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0d1012; color: #f3efe8; font: 600 17px "Barlow Condensed", "Arial Narrow", sans-serif; transition: opacity .4s; }
+      #splash.gone { opacity: 0; pointer-events: none; }
+      #splash b { font-size: clamp(48px, 11vh, 96px); line-height: 1; font-weight: 700; }
+      #splash .p { width: min(320px, 60vw); height: 4px; background: rgba(255,255,255,.15); }
+      #splash .p i { display: block; height: 100%; width: 0; background: #ff8c32; transition: width .2s; }
+    </style>
+    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" defer></script>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud" hidden></div>
+    <div id="touch" hidden></div>
+    <div id="ui"></div>
+    <div id="toast" role="status"></div>
+    <div id="rot"></div>
+    <div id="splash"><b>Rustfall</b><div class="p"><i id="bar"></i></div><span id="stext"></span></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

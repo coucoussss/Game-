@@ -1,0 +1,175 @@
+import * as THREE from "three";
+import type { Assets } from "./assets";
+
+export type Mood = "dusk" | "storm" | "night";
+/** Ambiances : la même lumière précalculée, teintée ; le soleil, le ciel et la brume suivent. */
+export const MOODS: Record<Mood, { bake: [number, number, number]; sky: [number, number, number]; sun: [number, number, number, number]; fog: number; density: number; env: number; exposure: number; rain: number }> = {
+  dusk: { bake: [1, 1, 1], sky: [1.1, 1, 0.9], sun: [1, 0.74, 0.48, 7], fog: 0x8d8276, density: 0.0055, env: 1, exposure: 0.92, rain: 0 },
+  storm: { bake: [0.74, 0.86, 0.98], sky: [0.42, 0.5, 0.56], sun: [0.8, 0.86, 1, 0.7], fog: 0x5d686f, density: 0.019, env: 0.62, exposure: 1.02, rain: 1 },
+  night: { bake: [0.2, 0.27, 0.42], sky: [0.06, 0.1, 0.19], sun: [0.5, 0.68, 1, 1.5], fog: 0x0f1722, density: 0.012, env: 0.24, exposure: 1.15, rain: 0 },
+};
+const uBake = { value: new THREE.Color(1, 1, 1) };
+
+/** Décor : lumière indirecte précalculée par sommet, soleil temps réel, flaques et ciel. */
+export const patchLit = (m: THREE.MeshStandardMaterial, ground: boolean): void => {
+  m.vertexColors = true;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uBake = uBake;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <project_vertex>", "#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    let f = s.fragmentShader
+      .replace("#include <common>", `#include <common>
+varying vec3 vWp;
+uniform vec3 uBake;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ return vn(p)*.5 + vn(p*2.03+7.1)*.27 + vn(p*4.1+3.7)*.15 + vn(p*8.3)*.08; }
+float gWet = 0.0;`)
+      // La couleur de sommet porte la lumière, pas la teinte.
+      .replace("#include <color_fragment>", ground ? `
+float macro = fbm(vWp.xz * .13);
+diffuseColor.rgb *= .62 + .75 * macro;
+float yard = smoothstep(-14.6, -13.4, vWp.x) ;
+float n = fbm(vWp.xz * .21 + 11.0);
+gWet = smoothstep(.555, .60, n) * yard;
+float damp = smoothstep(.47, .58, n) * yard;
+diffuseColor.rgb *= mix(1.0, .5, damp);
+vec2 q = vWp.xz;
+float wear = smoothstep(.28, .62, fbm(q * 1.9));
+float line = max(max(step(abs(abs(q.x - 7.0) - 6.0), .07) * step(abs(q.y - 14.0), 5.0), step(abs(q.x - 7.0), .07) * step(abs(q.y - 14.0), 5.0)), step(abs(q.y), .09) * step(.45, fract(q.x * .25)) * step(-12.0, q.x));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .55, .40), line * wear * .75 * yard);` : "")
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+${ground ? "roughnessFactor = mix(mix(roughnessFactor, .55, damp * .6), .04, gWet);" : ""}`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+${ground ? "normal = normalize(mix(normal, nonPerturbedNormal, gWet * .97));" : ""}`)
+      .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
+vec3 baked = max(vColor.rgb * vColor.rgb * 4.0, vec3(.030, .027, .024)) * uBake;
+irradiance = baked * PI;
+radiance *= smoothstep(.0, .30, dot(vColor.rgb * vColor.rgb * 4.0, vec3(.333)));
+${ground ? "radiance = mix(radiance, vec3(dot(radiance, vec3(.3, .5, .2))) * vec3(.92, 1.0, 1.08), .82);" : ""}`);
+    if (ground) f = f.replace("#include <metalnessmap_fragment>", "float metalnessFactor = 0.0;");
+    s.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => `lit${ground ? "g" : ""}`;
+};
+
+export class Yard {
+  readonly group = new THREE.Group();
+  readonly sun: THREE.DirectionalLight;
+  readonly sky: THREE.Mesh;
+  probe: THREE.Texture | null = null;
+  private readonly lit: THREE.MeshStandardMaterial[] = [];
+  private readonly grid: Float32Array;
+  private readonly gw: number;
+  private readonly gh: number;
+  private readonly hx: number;
+  private readonly hz: number;
+  readonly barrels: THREE.Object3D[] = [];
+
+  constructor(a: Assets, aniso: number) {
+    const seen = new Set<THREE.Material>();
+    a.level.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = m.receiveShadow = true;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (seen.has(mat)) return;
+      seen.add(mat);
+      const ground = /asphalt/i.test(mat.name);
+      if (/glass/i.test(mat.name)) { mat.transparent = false; mat.roughness = 0.09; mat.metalness = 0; mat.color.set(0x0c1114); mat.envMapIntensity = 1.6; }
+      if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.4; mat.side = THREE.DoubleSide; }
+      mat.shadowSide = mat.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.BackSide;
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = aniso;
+      patchLit(mat, ground);
+      this.lit.push(mat);
+    });
+    this.group.add(a.level.scene);
+
+    // Grille de lumière ambiante : sert à éclairer les robots et l'arme selon l'endroit.
+    [this.hx, this.hz] = a.data.half;
+    this.gw = Math.ceil(this.hx * 2 / 2); this.gh = Math.ceil(this.hz * 2 / 2);
+    const sum = new Float32Array(this.gw * this.gh);
+    const cnt = new Float32Array(this.gw * this.gh);
+    a.level.scene.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    a.level.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const c = m.isMesh ? m.geometry.getAttribute("color") : null;
+      if (!c) return;
+      const p = m.geometry.getAttribute("position");
+      for (let i = 0; i < p.count; i += 3) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+        if (v.y > 2.4 || Math.abs(v.x) >= this.hx || Math.abs(v.z) >= this.hz) continue;
+        const k = Math.floor((v.z + this.hz) / 2) * this.gw + Math.floor((v.x + this.hx) / 2);
+        const l = (c.getX(i) ** 2 + c.getY(i) ** 2 + c.getZ(i) ** 2) * 1.333;
+        if (l > 0.004) { sum[k]! += l; cnt[k]!++; }
+      }
+    });
+    this.grid = sum.map((s, i) => (cnt[i]! ? s / cnt[i]! : 0.25));
+
+    this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.74, 0.48), 7);
+    const [sx, sy, sz] = a.data.sun as [number, number, number];
+    this.sun.position.set(sx, sy, sz).multiplyScalar(60);
+    const sc = this.sun.shadow.camera;
+    sc.left = -40; sc.right = 40; sc.bottom = -24; sc.top = 26; sc.near = 8; sc.far = 120;
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.2;
+    this.group.add(this.sun, this.sun.target);
+
+    a.sky.colorSpace = THREE.NoColorSpace; a.sky.wrapS = THREE.RepeatWrapping; a.sky.minFilter = THREE.LinearFilter; a.sky.generateMipmaps = false;
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { t: { value: a.sky }, az: { value: Math.atan2(-sz, sx) }, k: { value: new THREE.Color(1.1, 1, 0.9) } },
+      vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position.z = gl_Position.w * .99999; }",
+      fragmentShader: `varying vec3 d; uniform sampler2D t; uniform float az; uniform vec3 k;
+void main(){ vec3 n = normalize(d); float a = atan(-n.z, n.x); vec2 uv = vec2(fract(.59985 - (a - az) / 6.2831853), asin(clamp(n.y, -1., 1.)) / 3.14159265 + .5);
+vec3 c = pow(textureLod(t, uv, 0.).rgb, vec3(2.2)) * 4.0; gl_FragColor = vec4(min(c * k, vec3(1.7)), 1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,
+    }));
+    this.sky.frustumCulled = false; this.sky.renderOrder = -1;
+    this.group.add(this.sky);
+
+    const proto = a.props.scene.getObjectByName("barrel_03");
+    for (const [x, y, z] of a.data.barrels) {
+      if (!proto) break;
+      const b = proto.clone(true);
+      b.position.set(x, y, z); b.rotation.y = x * 7 + z;
+      b.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; const k = m.material as THREE.MeshStandardMaterial; if (!k.userData.red) { k.userData.red = 1; k.color.setRGB(2.6, 0.32, 0.18); k.metalness = 0.2; } } });
+      this.barrels.push(b); this.group.add(b);
+    }
+  }
+
+  /** Sonde de reflets prise au milieu de la cour. */
+  capture(r: THREE.WebGLRenderer, scene: THREE.Scene): void {
+    const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+    const cam = new THREE.CubeCamera(0.1, 400, rt);
+    cam.position.set(5, 1.9, -3);
+    scene.add(cam);
+    cam.update(r, scene);
+    const g = new THREE.PMREMGenerator(r);
+    this.probe = g.fromCubemap(rt.texture).texture;
+    scene.remove(cam); g.dispose(); rt.dispose();
+    for (const m of this.lit) { m.envMap = this.probe; m.needsUpdate = true; }
+    for (const b of this.barrels) b.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) { m.envMap = this.probe; m.needsUpdate = true; } });
+  }
+
+  env = 1;
+  private base = new Map<THREE.MeshStandardMaterial, number>();
+  mood(k: Mood, scene: THREE.Scene, r: THREE.WebGLRenderer): void {
+    const m = MOODS[k];
+    uBake.value.setRGB(...m.bake);
+    (this.sky.material as THREE.ShaderMaterial).uniforms.k!.value.setRGB(...m.sky);
+    this.sun.color.setRGB(m.sun[0], m.sun[1], m.sun[2]); this.sun.intensity = m.sun[3];
+    const f = scene.fog as THREE.FogExp2; f.color.set(m.fog); f.density = m.density;
+    r.toneMappingExposure = m.exposure; this.env = m.env;
+    for (const q of this.lit) { if (!this.base.has(q)) this.base.set(q, q.envMapIntensity); q.envMapIntensity = this.base.get(q)! * m.env; }
+    for (const b of this.barrels) b.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (q) q.envMapIntensity = m.env; });
+  }
+
+  /** Lumière ambiante relative à celle de la cour ouverte (1 = plein air). */
+  ambient(x: number, z: number): number {
+    const i = Math.min(this.gw - 1, Math.max(0, Math.floor((x + this.hx) / 2)));
+    const j = Math.min(this.gh - 1, Math.max(0, Math.floor((z + this.hz) / 2)));
+    return Math.min(1.3, Math.max(0.16, this.grid[j * this.gw + i]! / 0.3)) * this.env;
+  }
+}

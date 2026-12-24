@@ -28,16 +28,16 @@ def ak():
 
 SMALL = [(14, 26, 12), (64, 80, 44), (68, 82, 46), (70, 82, 46)]
 SIZE = 64 if PREVIEW and os.environ.get("QUICK") else 1024
-def support(p, elbow=(-.24, -.30, -.18)):
+def support(p, elbow=(-.24, -.30, -.18), thumb=(20, 6, 6, 34)):
     """Main gauche refermée autour de la main droite (tenue à deux mains d'une arme de poing)."""
     f = Vector((.62, .78, -.05)).normalized(); wrist = Vector(p) - f * .072
-    return hands.pose("L", wrist, f, Vector((.80, -.60, .12)), wrist + Vector(elbow), [(52, 46, 24), (54, 48, 26), (56, 50, 26), (58, 50, 28)], (20, 6, 6), 0, "handL", GLOVE, SLEEVE)
+    return hands.pose("L", wrist, f, Vector((.80, -.60, .12)), wrist + Vector(elbow), [(52, 46, 24), (54, 48, 26), (56, 50, 26), (58, 50, 28)], thumb, 0, "handL", GLOVE, SLEEVE)
 
 def pistol():
     P = imported(f"{SRC}/ph/service_pistol/service_pistol.gltf"); g = lambda k: P["service_pistol_" + k]
     xf = Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Translation((.030, 0, -.045)); mg = Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Translation((.030 + .083, 0, -.045))
     make("body", [g("pistol_a"), g("hammer_a")], xf, 7000); make("bolt", [g("slide_a")], xf, 3000); make("trigger", [g("trigger_a")], xf); make("mag", [g("magazine_loaded")], mg, 1500)
-    grip((0, -.022, -.010), 14, SMALL, (.20, -.36, -.17), (28, 26, 20, 62)); support((-.018, .034, -.052))
+    grip((0, -.022, -.010), 14, SMALL, (.20, -.36, -.17), (28, 26, 20, 62)); support((-.020, .034, -.068), thumb=(24, 10, 8, 52))
     empty("muzzle", (0, .205, .015)); empty("eject", (.014, .05, .025)); empty("sight", (0, -.01, .0385))
     return {"eye": (-.05, -.33, .13)}
 
