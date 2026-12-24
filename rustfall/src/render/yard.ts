@@ -195,6 +195,6 @@ vec3 c = pow(textureLod(t, uv, 0.).rgb, vec3(2.2)) * 4.0; gl_FragColor = vec4(mi
   ambient(x: number, z: number): number {
     const i = Math.min(this.gw - 1, Math.max(0, Math.floor((x + this.hx) / 2)));
     const j = Math.min(this.gh - 1, Math.max(0, Math.floor((z + this.hz) / 2)));
-    return Math.min(1.3, Math.max(0.24, this.grid[j * this.gw + i]! / 0.3)) * this.env;
+    return Math.min(1.3, Math.max(0.34, this.grid[j * this.gw + i]! / 0.3)) * this.env;
   }
 }

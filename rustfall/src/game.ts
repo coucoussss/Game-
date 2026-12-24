@@ -61,7 +61,7 @@ export class Game {
     this.show("home");
     requestAnimationFrame((n) => { this.last = n; this.frame(n); });
   }
-  private readonly data;
+  private readonly data: Assets["data"];
 
   // ───────────── Réglages et sauvegarde ─────────────
   save(): void { this.sdk.write(KEY, JSON.stringify(this.profile)); }

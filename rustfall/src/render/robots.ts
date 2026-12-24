@@ -11,10 +11,10 @@ interface Look { model: "shock" | "soldier" | "drone"; scale: number; tint: [num
 const LOOK: Record<EnemyId, Look> = {
   trooper: { model: "shock", scale: 1.14, tint: [2.3, 2.1, 1.75], eye: [2.6, 0.75, 0.2], show: ["smg"], stride: 1 },
   runner: { model: "shock", scale: 1.06, tint: [3.4, 1.35, 0.75], eye: [4, 0.35, 0.12], show: [], stride: 0.95 },
-  heavy: { model: "shock", scale: 1.62, tint: [1.5, 1.75, 1.5], eye: [3, 0.5, 0.15], show: ["gunHand", "gunBack"], stride: 1.5 },
+  heavy: { model: "shock", scale: 1.62, tint: [1.5, 1.75, 1.5], eye: [1.15, 0.2, 0.06], show: ["gunHand", "gunBack"], stride: 1.5 },
   elite: { model: "soldier", scale: 1.0, tint: [2.2, 2.3, 2.5], eye: [0.5, 1.7, 3.2], show: ["Body"], stride: 1.1 },
   drone: { model: "drone", scale: 0.85, tint: [1.15, 1.1, 1.05], eye: [5, 0.8, 0.3], show: [], stride: 1 },
-  boss: { model: "shock", scale: 2.95, tint: [1.9, 1.25, 1.05], eye: [3.6, 0.35, 0.1], show: ["gunHand", "gunBack"], stride: 2.6 },
+  boss: { model: "shock", scale: 2.95, tint: [1.9, 1.25, 1.05], eye: [1.7, 0.17, 0.05], show: ["gunHand", "gunBack"], stride: 2.6 },
 };
 const SPEED = { walk: 1.35, jog: 3.4, run: 5.6 };
 
@@ -127,7 +127,7 @@ export class Robots {
     const drone = e.def.id === "drone";
     const amb = this.yard.ambient(e.x, e.z);
     b.flash = Math.max(0, b.flash - dt * 9);
-    const charge = e.state === "aim" ? 1 + 1.5 * Math.abs(Math.sin(e.t * 22)) : 1;
+    const charge = e.state === "aim" ? 1 + 0.8 * Math.abs(Math.sin(e.t * 22)) : 1;
     const off = dead ? Math.max(0, 1 - e.t * 2.5) * (Math.random() < 0.7 ? 1 : 0.1) : charge;
     for (const m of b.mats) {
       m.envMapIntensity = amb;
