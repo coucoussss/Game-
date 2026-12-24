@@ -283,9 +283,9 @@ export class Game {
     else this.stage.idle(dt, s !== "home");
   }
   private fetching = false;
-  /** Les autres armes se chargent en arrière-plan une fois le menu affiché. */
+  /** Les autres armes se chargent en arrière-plan une fois le menu affiché ; sur téléphone, seulement si l'armurerie s'ouvre. */
   private async spare(): Promise<void> {
-    if (this.fetching || this.stage.view.has("m4") || this.screen === "play" || this.screen === "brief" || this.idleT++ < 2) return;
+    if (this.fetching || this.stage.view.has("m4") || this.screen === "play" || this.screen === "brief" || (this.controls.touch && this.screen !== "arm") || this.idleT++ < 2) return;
     this.fetching = true;
     try { const g = await loadExtra({ guns: true, people: false }, () => undefined); const busy = (): boolean => ["play", "brief"].includes(this.screen) || this.loading; while (busy()) await new Promise((r) => setTimeout(r, 400)); if (g.guns && !this.stage.view.has("m4")) { this.loading = true; try { await this.stage.addGuns(g.guns); } finally { this.loading = false; this.settleT = 2; } } } catch { /* on réessaiera au déploiement */ }
     this.fetching = this.stage.view.has("m4");

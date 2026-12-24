@@ -31,7 +31,7 @@ if (only !== "moods") for (const id of ONLY ?? ["ak", "m4", "uzi", "pdw", "vss",
 // Une vue par carte et par ambiance utilisée dans la campagne ou en survie.
 const VIEWS = {
   depot: [["dusk", 8, 10, 1.05], ["storm", 8, 10, 1.5], ["night", 12, -6, 2.2]],
-  town: [["dawn", 3, 8, 0.3], ["night", -2, -8, 3.4], ["ember", -8, 1, 1.571]],
+  town: [["dawn", 0, 2, -0.5], ["night", -2, -5, 1.75], ["ember", -8, 1, 1.571]],
   quarry: [["noon", 2, 3, -0.9], ["ember", 2, 3, -0.9], ["night", 2, 3, -0.9]],
   bunker: [["under", 6, 0.4, 1.571], ["alert", -7, 0.3, -1.571]],
 };

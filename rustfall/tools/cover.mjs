@@ -11,7 +11,7 @@ await p.evaluate(async ([W, H]) => {
   const g = __game; const tall = H > W; const sq = H === W; const st = g.stage;
   g.profile.taught = true; g.profile.main = "m4"; g.pick = { mode: "mission", index: 2, arena: 0, hard: false }; while (!st.view.has("m4")) await g.spare();
   const { loadExtra } = await import("/src/render/assets.ts"); await st.addPeople((await loadExtra({ guns: false, people: true }, () => {})).people); g.start(); g.controls.free = true; g.simulate = () => {};
-  const w = g.world; const s = g.controls.state; w.enemies.length = 0; w.p.x = 6; w.p.z = 6; s.yaw = w.p.yaw = 0.75; s.pitch = tall ? 0.03 : 0.02; w.p.pitch = s.pitch;
+  const w = g.world; const s = g.controls.state; w.enemies.length = 0; w.p.x = 0; w.p.z = 2; s.yaw = w.p.yaw = -0.5; s.pitch = tall ? 0.03 : 0.02; w.p.pitch = s.pitch;
   const at = (id, f, r, y = 0, state = "fire", turn = 0) => { const e = w.spawn(id, w.p.x - Math.sin(s.yaw) * f + Math.cos(s.yaw) * r, w.p.z - Math.cos(s.yaw) * f - Math.sin(s.yaw) * r); e.state = state; e.t = 1; e.yaw = s.yaw + turn; if (y) e.y = y; return e; };
   // Un otage libéré court à côté du joueur.
   const h = w.mission.hostages[0]; h.state = "follow"; h.x = w.p.x - Math.sin(s.yaw) * 3.3 - Math.cos(s.yaw) * (tall ? 0.8 : 1.7); h.z = w.p.z - Math.cos(s.yaw) * 3.3 + Math.sin(s.yaw) * (tall ? 0.8 : 1.7); h.yaw = s.yaw; w.mission.hostages.length = 1;
