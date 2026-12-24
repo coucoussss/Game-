@@ -20,17 +20,20 @@ if (only !== "moods") for (const id of ONLY ?? ["ak", "m4", "uzi", "pdw", "vss",
     m.position.z = -dist - ((lo.z + hi.z) / 2 + 3); m.updateMatrixWorld(true);
     const keep = new Set(); s.view.group.traverse((o) => keep.add(o)); for (let q = s.view.group; q; q = q.parent) keep.add(q); const hid = [];
     s.scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isSprite) && !keep.has(o) && o.visible) { hid.push(o); o.visible = false; } });
-    R.setPixelRatio(1); R.setSize(2816, 1280, false); const out = []; const old = s.scene.background;
-    for (const col of ["#000", "#fff"]) { s.scene.background = new (s.scene.fog.color.constructor)(col); R.setRenderTarget(null); R.render(s.scene, c); out.push(R.domElement.toDataURL()); }
+    // L'écran n'a pas de tampon de profondeur (la chaîne d'image s'en charge) : il en faut un ici.
+    const X = 1408, Y = 640; const rt = new s.post.hdr.constructor(X, Y, { type: 1015, samples: 4, depthBuffer: true }); const cv = document.createElement("canvas"); cv.width = X; cv.height = Y; const cx = cv.getContext("2d"); const out = []; const old = s.scene.background;
+    for (const col of ["#000", "#fff"]) { s.scene.background = new (s.scene.fog.color.constructor)(col); R.setRenderTarget(rt); R.render(s.scene, c); const f = new Float32Array(X * Y * 4); R.readRenderTargetPixels(rt, 0, 0, X, Y, f); R.setRenderTarget(null);
+      const im = cx.createImageData(X, Y); for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const a = ((Y - 1 - y) * X + x) * 4, q = (y * X + x) * 4; for (let k = 0; k < 3; k++) { const l = Math.min(1, Math.max(0, f[a + k])); im.data[q + k] = 255 * (l < 0.0031 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055); } im.data[q + 3] = 255; } cx.putImageData(im, 0, 0); out.push(cv.toDataURL()); }
+    rt.dispose();
     s.scene.background = old; for (const o of hid) o.visible = true; return out;
   }, id); save(`${id}_b`, r[0]); save(`${id}_w`, r[1]); console.log(id);
 }
 // Une vue par carte et par ambiance utilisée dans la campagne ou en survie.
 const VIEWS = {
   depot: [["dusk", 8, 10, 1.05], ["storm", 8, 10, 1.5], ["night", 12, -6, 2.2]],
-  town: [["dawn", 6, 6, 0.75], ["night", 6, 6, 0.75], ["ember", 3.4, -0.6, 1.4]],
-  quarry: [["noon", 2, 3, -0.9], ["ember", 2, 3, -0.9], ["night", 6, -5.6, -1.4]],
-  bunker: [["under", 6, 0.4, 1.571], ["alert", 25, 9, -0.6]],
+  town: [["dawn", 3, 8, 0.3], ["night", -2, -8, 3.4], ["ember", -8, 1, 1.571]],
+  quarry: [["noon", 2, 3, -0.9], ["ember", 2, 3, -0.9], ["night", 2, 3, -0.9]],
+  bunker: [["under", 6, 0.4, 1.571], ["alert", -7, 0.3, -1.571]],
 };
 if (only !== "guns") for (const [mood, x, z, yaw] of VIEWS[ONLY?.[0] ?? "depot"]) { const cast = []; const n = `${ONLY?.[0] ?? "depot"}_${mood}`;
   await p.evaluate(([mood, x, z, yaw, cast]) => { const s = __game.stage; s.mood(mood); s.menu = { x, z, yaw, cast }; s.cast = null; delete s.post.render; const r = s.post.render; s.post.render = () => {}; for (let i = 0; i < 12; i++) d.idle(0.05, false); delete s.post.render; s.post.blur = 0.5; d.idle(0.02, false); }, [mood, x, z, yaw, cast]);

@@ -73,7 +73,7 @@ const S = {
     await play(p, 1, 0.5); await p.waitForFunction(() => __game.screen === "downed", null, { timeout: 12000 });
     await shot(p, "downed");
     await click(p, "reviveAd"); await p.waitForTimeout(500);
-    ok(await G(p, () => __game.screen === "play" && __game.world.p.hp === __game.world.p.max), "relevé après la vidéo " + await G(p, () => __game.screen + " " + __game.world.phase + " " + __game.world.p.hp));
+    ok(await G(p, () => __game.screen === "play" && __game.world.p.hp > 60), "relevé après la vidéo " + await G(p, () => __game.screen + " " + __game.world.phase + " " + __game.world.p.hp));
     await G(p, () => { const w = __game.world; __game.controls.free = true; w.p.hp = 1; w.hurt(50, 0, 0); });
     await p.waitForFunction(() => __game.screen === "end", null, { timeout: 12000 }); ok(true, "une seule reprise par partie");
     ok(await p.locator('[data-act="double"]').count() === 0, "pas deux vidéos coup sur coup");

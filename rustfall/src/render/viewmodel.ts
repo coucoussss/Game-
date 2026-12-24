@@ -32,6 +32,8 @@ class GunModel {
   constructor(g: GLTF, readonly id: WeaponId, uni: { value: number }) {
     this.root = g.scene.getObjectByName(id)!;
     for (const c of this.root.children) { const n = c.name.replace(/_\d+$/, ""); this.part[n] = c; this.rest[n] = c.position.clone(); }
+    // Cartouches du revolver : bien enfoncées dans le barillet.
+    if (id === "revolver" && this.rest.mag) { this.rest.mag.z -= 0.0165; this.part.mag!.position.copy(this.rest.mag); }
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -229,7 +231,8 @@ export class ViewModel {
       hx = -0.05 * leave; hy = -0.24 * leave; hz = 0.07 * leave;
       if (r >= 0.84) { const c = 1 - span(r, 0.84, 1); hx = -0.05 * c; hy = -0.24 * c; hz = 0.07 * c; }
       this.knock(0.7, r, 1.1); this.knock(0.9, r, 0.6);
-      if (r > 0.8 && !small) { const c = bump(r, 0.82, 0.88, 0.89, 0.92) * P.bolt; bolt = c; if (P.bolt) { const g = bump(r, 0.78, 0.84, 0.9, 1); const B = m.rest.bolt; const R = m.rest.handR!; if (B) at("handR", (B.x - R.x + 0.045) * g, (B.y - R.y - 0.005) * g, (B.z - R.z + 0.07) * g + c); } }
+      // Culasse du M4 : la main gauche presse l'arrêtoir ; les autres se réarment à la main droite.
+      if (r > 0.8 && !small && m.id !== "m4") { const c = bump(r, 0.82, 0.88, 0.89, 0.92) * P.bolt; bolt = c; if (P.bolt) { const g = bump(r, 0.78, 0.84, 0.9, 1); const B = m.rest.bolt; const R = m.rest.handR!; if (B) at("handR", (B.x - R.x + 0.045) * g, (B.y - R.y - 0.005) * g, (B.z - R.z + 0.07) * g + c); } }
     }
     if (m.part.handM && m.part.handM.visible !== other) this.spare(m, other);
     if (r < 0 && m.part.mag) m.part.mag.visible = !shells;
@@ -237,7 +240,7 @@ export class ViewModel {
       const c = r >= 0 ? 0 : bump(this.cycle, 0.2, 0.38, 0.5, 0.72); if (r < 0) bolt = c * P.bolt;
       if (m.part.bolt) m.part.bolt.rotation.z = r >= 0 ? -0.9 : -bump(this.cycle, 0.14, 0.24, 0.66, 0.8) * 0.9;
       at("handR", c * 0.012, c * 0.03, c * 0.03);
-    } else if (r < 0.78 || !P.bolt || small || shells) at("handR", 0, 0, 0);
+    } else if (r < 0.78 || !P.bolt || small || shells || m.id === "m4") at("handR", 0, 0, 0);
     if (m.id === "shotgun") { const c = bump(this.cycle, 0.16, 0.32, 0.38, 0.56) * 0.085; at("pump", 0, 0, c); if (r < 0) hz += c; }
     if (m.id === "revolver") { this.drumA += (this.drum * Math.PI / 3 - this.drumA) * 0.35; for (const n of ["bolt", "mag"]) if (m.part[n] && (r < 0 || n === "bolt")) m.part[n]!.rotation.z = this.drumA; }
     const u = ease(this.use); hy -= thr * 0.3 - u * 0.12; hx -= thr * 0.05; hz -= u * 0.12;
