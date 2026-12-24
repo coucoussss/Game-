@@ -38,7 +38,7 @@ export interface Barrel { x: number; y: number; z: number; hp: number; dead: boo
 export type Event =
   | { k: "shot"; weapon: WeaponId; hits: { x: number; y: number; z: number; nx: number; ny: number; nz: number; robot: boolean }[]; last: boolean }
   | { k: "empty" } | { k: "reload"; time: number } | { k: "reloaded" } | { k: "swap" }
-  | { k: "hit"; head: boolean; kill: boolean; dmg: number; x: number; y: number; z: number; crit: boolean }
+  | { k: "hit"; head: boolean; kill: boolean; dmg: number; x: number; y: number; z: number; crit: boolean; id: number; dx: number; dz: number; push: number }
   | { k: "kill"; id: number; type: EnemyId; head: boolean; score: number; x: number; y: number; z: number; streak: number; dx: number; dz: number }
   | { k: "enemyShot"; id: number; type: EnemyId; x: number; y: number; z: number } | { k: "warn"; id: number }
   | { k: "swipe"; id: number } | { k: "spawn"; id: number; x: number; y: number; z: number }
@@ -62,7 +62,9 @@ export class World {
   readonly pickups: Pickup[] = [];
   readonly barrels: Barrel[];
   readonly perks = new Map<PerkId, number>();
-  readonly p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, max: 100, armor: 0, ground: true, crouch: 0, sprint: false, slide: 0, slideCool: 0, aim: 0, bob: 0, hurt: 99, bloom: 0 };
+  readonly p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, max: 100, armor: 0, ground: true, crouch: 0, sprint: false, slide: 0, slideCool: 0, aim: 0, bob: 0, hurt: 99, bloom: 0, kp: 0, ky: 0 };
+  /** Recul visé : les balles suivent la caméra, il faut donc retenir l'arme. */
+  private kick = { p: 0, y: 0, n: 0, t: 9 };
   readonly guns: Gun[];
   slot = 0;
   swapT = 0;
@@ -140,8 +142,10 @@ export class World {
     this.items();
     this.waves_();
     if (this.streakT > 0 && (this.streakT -= DT) <= 0) this.streak = 0;
-    let n = 0;
-    for (const e of this.enemies) if (e.state !== "dead" || e.t < 5) this.enemies[n++] = e;
+    let n = 0; let wrecks = -8;
+    for (const e of this.enemies) if (e.state === "dead") wrecks++;
+    // Les épaves restent au sol un moment ; les plus anciennes s'effacent d'abord.
+    for (const e of this.enemies) if (e.state !== "dead" || (e.t < 14 && !(wrecks > 0 && e.t > 5 && wrecks-- > 0))) this.enemies[n++] = e;
     this.enemies.length = n;
   }
 
@@ -174,7 +178,8 @@ export class World {
     const tz = ((-i.mx * s + i.mz * c) / len) * speed;
     if (p.slide > 0) { p.slide -= DT; p.vx *= 1 - DT * 1.5; p.vz *= 1 - DT * 1.5; }
     else {
-      const a = Math.min(1, DT * (p.ground ? 13 : 2.6));
+      // Appuis : on lance le corps un peu moins vite qu'on ne l'arrête.
+      const a = Math.min(1, DT * (p.ground ? (tx * p.vx + tz * p.vz > p.vx * p.vx + p.vz * p.vz ? 9.5 : 13) : 2.2));
       p.vx += (tx - p.vx) * a;
       p.vz += (tz - p.vz) * a;
     }
@@ -224,6 +229,9 @@ export class World {
   // ───────────── Arme ─────────────
   private weapon(i: Input): void {
     const g = this.gun;
+    // Le recul monte par à-coups, dérive de gauche à droite, puis l'arme redescend dès qu'on relâche.
+    const k = this.kick; k.t += DT; const back = Math.exp(-DT * (k.t < 0.16 ? 2.6 : 8.5)); k.p *= back; k.y *= back; if (k.t > 0.35) k.n = 0;
+    this.p.kp += (k.p - this.p.kp) * Math.min(1, DT * 38); this.p.ky += (k.y - this.p.ky) * Math.min(1, DT * 38);
     if (this.swapT > 0) this.swapT -= DT;
     for (const o of this.guns) o.cool -= DT;
     this.grenadeCool -= DT;
@@ -257,8 +265,8 @@ export class World {
   }
 
   private aimDir(): [number, number, number] {
-    const cp = Math.cos(this.p.pitch);
-    return [-Math.sin(this.p.yaw) * cp, Math.sin(this.p.pitch), -Math.cos(this.p.yaw) * cp];
+    const a = this.p.pitch + this.p.kp; const y = this.p.yaw + this.p.ky; const cp = Math.cos(a);
+    return [-Math.sin(y) * cp, Math.sin(a), -Math.cos(y) * cp];
   }
   get eyeY(): number { return this.p.y + EYE - 0.62 * this.p.crouch; }
 
@@ -338,6 +346,8 @@ export class World {
       }
     }
     if (landed) this.landed++;
+    const hold = (1 - 0.3 * this.p.aim) * (1 - 0.22 * this.p.crouch); const q = this.kick; q.t = 0; q.n++;
+    q.p += d.kick[0] * hold * (q.n < 3 ? 1.15 : 0.95); q.y += d.kick[1] * hold * (Math.sin(q.n * 0.62 + 0.8) * 1.3 + this.rng.range(-0.45, 0.45));
     this.events.push({ k: "shot", weapon: d.id, hits, last: g.ammo === 0 });
     for (const [e, h] of total) {
       this.damage(e, h.dmg, h.head, h.x, h.y, h.z, h.crit, ax, az, d.push);
@@ -374,7 +384,7 @@ export class World {
     e.vx += (px * push) / e.def.weight;
     e.vz += (pz * push) / e.def.weight;
     const kill = e.hp <= 0;
-    this.events.push({ k: "hit", head, kill, dmg, x, y, z, crit });
+    this.events.push({ k: "hit", head, kill, dmg, x, y, z, crit, id: e.id, dx: px, dz: pz, push });
     if (e.def.id === "boss") {
       const ph = e.hp < e.max * 0.33 ? 2 : e.hp < e.max * 0.66 ? 1 : 0;
       if (ph > e.phase && !kill) {

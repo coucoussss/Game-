@@ -1,11 +1,13 @@
 /** Compresse un GLB : textures WebP redimensionnées, géométrie quantifiée et compressée (meshopt).
- *  node tools/compress.mjs entrée sortie taille [tailleSecondaire] [qualité] */
+ *  node tools/compress.mjs entrée sortie taille [tailleSecondaire] [qualité] [matériaux agrandis, regex:taille]
+ *  Les grandes surfaces (sol, murs) gardent ainsi une texture deux fois plus fine que les accessoires. */
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, prune, resample, textureCompress, reorder, quantize, weld, listTextureSlots, meshopt } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
-const [, , inp, out, size = "1024", second = size, q = "80"] = process.argv;
+const [, , inp, out, size = "1024", second = size, q = "80", wide = ""] = process.argv;
+const [wideRe, wideSize] = wide ? [new RegExp(wide.split(":")[0]), +wide.split(":")[1]] : [null, 0];
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
 const doc = await io.read(inp);
@@ -13,7 +15,9 @@ const big = +size, small = +second;
 await doc.transform(dedup(), weld(), resample(), prune({ keepAttributes: true, keepLeaves: true }));
 for (const t of doc.getRoot().listTextures()) {
   const slots = listTextureSlots(t).join(" ");
-  const m = Math.min(slots.includes("baseColor") || slots.includes("normal") ? big : small, ...(t.getSize() ?? [big]));
+  const large = wideRe && t.listParents().some((o) => o.propertyType === "Material" && wideRe.test(o.getName()));
+  const main = slots.includes("baseColor") || slots.includes("normal");
+  const m = Math.min(main ? (large ? wideSize : big) : large ? wideSize / 2 : small, ...(t.getSize() ?? [big]));
   const img = await sharp(Buffer.from(t.getImage())).resize(m, m, { fit: "inside" }).webp({ quality: slots.includes("normal") ? +q + 4 : +q, effort: 5 }).toBuffer();
   t.setImage(new Uint8Array(img)).setMimeType("image/webp");
 }

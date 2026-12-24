@@ -2,7 +2,7 @@
 import { AudioBox } from "./audio/audio";
 import { DT, World, type Event } from "./core/world";
 import { Nav } from "./core/nav";
-import { Level } from "./core/collide";
+import type { Level } from "./core/collide";
 import { SUPPLY_EVERY, buyGear, buyWeapon, canBuy, claimLogin, claimMission, dayOf, equip, parse, refresh, reviveCost, settle, supplyValue, type GearId, type Profile, type Settings } from "./core/profile";
 import type { WeaponId } from "./data/weapons";
 import { Platform } from "./platform/sdk";
@@ -35,10 +35,9 @@ export class Game {
   private heart = 0; private tick = 0; private step = 0;
   private toastT = 0;
 
-  constructor(readonly stage: Stage, assets: Assets, readonly sdk: Platform, readonly audio: AudioBox) {
+  constructor(readonly stage: Stage, assets: Assets, level: Level, readonly sdk: Platform, readonly audio: AudioBox) {
     this.profile = parse(sdk.read(KEY));
     this.data = assets.data;
-    const level = new Level(assets.data.boxes, ...assets.data.half);
     this.shared = { level, nav: new Nav(level) };
     this.controls = new Controls($("view"), $("touch"), () => this.profile.settings, () => stage.camera.fov / this.profile.settings.fov);
     this.controls.onAction = (a) => this.action(a);
@@ -46,6 +45,7 @@ export class Game {
     this.controls.onLock = () => this.hud.lock(false);
     this.contract = this.profile.contract;
     stage.onShell = () => audio.play("shell", { v: 0.22, vary: 0.3, gap: 0.05 });
+    stage.phys.onKnock = stage.onKnock = (x, y, z, v) => audio.play(v > 4 ? "bounce" : "land", { v: Math.min(0.55, 0.08 + v * 0.05), rate: 0.75, vary: 0.35, gap: 0.05, x, y, z });
     sdk.onMute = () => this.sound();
     this.applySettings(); this.newDay();
     const ui = $("ui");

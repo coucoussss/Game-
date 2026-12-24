@@ -97,6 +97,26 @@ export class Level {
     return touched;
   }
 
+  /** Sort un petit point (rayon r) du décor ou du sol ; `n` reçoit la normale. Vrai s'il y a eu contact. */
+  pushPoint(p: { x: number; y: number; z: number; nx: number; ny: number; nz: number }, r: number): boolean {
+    let hit = false;
+    for (const b of this.near(p.x, p.z, r)) {
+      if (p.y - r >= b.y1 || p.y + r <= b.y0) continue;
+      const dx = p.x - b.x; const dz = p.z - b.z; const lx = dx * b.c - dz * b.s; const lz = dx * b.s + dz * b.c;
+      const ox = b.hx + r - Math.abs(lx); const oz = b.hz + r - Math.abs(lz); if (ox <= 0 || oz <= 0) continue;
+      const up = b.y1 + r - p.y; const down = p.y + r - b.y0; hit = true;
+      if (up <= ox && up <= oz && up <= down) { p.y += up; p.nx = 0; p.ny = 1; p.nz = 0; continue; }
+      if (down < ox && down < oz && b.y0 > r * 2) { p.y -= down; p.nx = 0; p.ny = -1; p.nz = 0; continue; }
+      const sx = ox < oz ? Math.sign(lx || 1) : 0; const sz = ox < oz ? 0 : Math.sign(lz || 1); const k = ox < oz ? ox : oz;
+      p.nx = sx * b.c + sz * b.s; p.ny = 0; p.nz = -sx * b.s + sz * b.c; p.x += p.nx * k; p.z += p.nz * k;
+    }
+    const ex = this.halfX - r; const ez = this.halfZ - r;
+    if (Math.abs(p.x) > ex) { p.nx = -Math.sign(p.x); p.ny = p.nz = 0; p.x = Math.sign(p.x) * ex; hit = true; }
+    if (Math.abs(p.z) > ez) { p.nz = -Math.sign(p.z); p.ny = p.nx = 0; p.z = Math.sign(p.z) * ez; hit = true; }
+    if (p.y < r) { p.y = r; p.nx = p.nz = 0; p.ny = 1; hit = true; }
+    return hit;
+  }
+
   /** Premier obstacle le long d'un rayon (direction unitaire). Le sol y = 0 compte. */
   ray(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): Hit | null {
     let best = max;

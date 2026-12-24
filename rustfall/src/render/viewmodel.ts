@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { WeaponId } from "../data/weapons";
 import type { World } from "../core/world";
+import type { Level } from "../core/collide";
 
 interface Pose { hip: [number, number, number]; rot: [number, number, number]; sightY: number; sightZ: number; kick: number; rise: number; flash: number; mag: [number, number, number]; bolt: number }
 const POSE: Record<WeaponId, Pose> = {
@@ -46,7 +47,6 @@ export class ViewModel {
   private swayX = 0; private swayY = 0; private lastYaw = 0; private lastPitch = 0;
   private back = 0; private backV = 0; private rise = 0; private riseV = 0; private rollK = 0;
   private bolt = 0; private cycle = 9; private land = 0; private sprint = 0; private reloadLen = 1; private throwT = 9; private time = 0;
-  private readonly v = new THREE.Vector3();
 
   constructor(g: GLTF) {
     for (const id of ["ak", "pistol", "deagle", "shotgun", "sniper"] as const) { const m = new GunModel(g, id, this.k); this.guns[id] = m; m.root.visible = false; this.group.add(m.root); }
@@ -90,7 +90,16 @@ export class ViewModel {
   }
   hands(): void { for (const g of Object.values(this.guns)) for (const h of ["handL", "handR"]) if (g.part[h]) g.part[h]!.visible = true; this.shown = null; }
 
-  update(w: World, dt: number, cam: THREE.PerspectiveCamera): void {
+  /** Copie du chargeur en place, avec des matériaux ordinaires, pour le laisser tomber au sol. */
+  mag(): THREE.Object3D | null {
+    const src = this.cur?.part.mag; if (!src) return null;
+    const m = src.clone(true); const made = new Map<THREE.Material, THREE.Material>();
+    m.traverse((o) => { const k = o as THREE.Mesh; if (!k.isMesh) return; const old = k.material as THREE.Material; let n = made.get(old); if (!n) { n = old.clone(); made.set(old, n); } k.material = n; k.frustumCulled = true; });
+    return m;
+  }
+  private wall = 0; private svx = 0; private svy = 0; private fall = 0; private side = 0;
+
+  update(w: World, dt: number, cam: THREE.PerspectiveCamera, level: Level): void {
     this.time += dt;
     const g = w.gun; const id = g.def.id; const P = POSE[id]; const p = w.p;
     if (w.swapT < 0.21 || !this.shown) if (this.shown !== id) { this.shown = id; if (this.cur) this.cur.root.visible = false; this.cur = this.guns[id]; this.hold = g.ammo === 0 && id !== "ak"; this.cycle = 9; }
@@ -101,12 +110,16 @@ export class ViewModel {
     let dy = p.yaw - this.lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const dp = p.pitch - this.lastPitch;
     this.lastYaw = p.yaw; this.lastPitch = p.pitch;
-    const e = 1 - Math.exp(-dt * 11);
-    this.swayX += (Math.max(-0.06, Math.min(0.06, dy * 0.9)) - this.swayX) * e;
-    this.swayY += (Math.max(-0.05, Math.min(0.05, dp * 0.9)) - this.swayY) * e;
+    // L'arme a une masse : elle traîne derrière le regard, puis dépasse un peu avant de se stabiliser.
+    const tx = dt > 0 ? Math.max(-0.075, Math.min(0.075, (dy / dt) * 0.0135)) : 0; const ty = dt > 0 ? Math.max(-0.06, Math.min(0.06, (dp / dt) * 0.0135)) : 0;
+    const strafe = p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw); this.side += (strafe * 0.0042 - this.side) * (1 - Math.exp(-dt * 8)); this.fall += (Math.max(-0.05, Math.min(0.05, p.ground ? 0 : p.vy * 0.0085)) - this.fall) * (1 - Math.exp(-dt * 9));
+    // Le canon ne traverse pas les murs : on ramène l'arme contre soi.
+    const cp = Math.cos(p.pitch); const long = id === "pistol" || id === "deagle" ? 0.72 : 1.02; const hit = level.ray(p.x, w.eyeY, p.z, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp, long);
+    this.wall += ((hit && hit.ny < 0.5 ? Math.min(1, (long - hit.t) / (long * 0.55)) : 0) - this.wall) * (1 - Math.exp(-dt * 12));
     const n = Math.max(1, Math.ceil(dt / 0.008)); const h = dt / n;
     for (let i = 0; i < n; i++) {
       this.backV += (-this.back * 560 - this.backV * 32) * h; this.back += this.backV * h;
+      this.svx += ((tx - this.swayX) * 190 - this.svx * 17) * h; this.swayX += this.svx * h; this.svy += ((ty - this.swayY) * 190 - this.svy * 17) * h; this.swayY += this.svy * h;
       this.riseV += (-this.rise * 330 - this.riseV * 24) * h; this.rise += this.riseV * h;
     }
     this.rollK *= Math.exp(-dt * 9); this.land *= Math.exp(-dt * 9);
@@ -114,22 +127,22 @@ export class ViewModel {
     this.bolt = Math.max(0, this.bolt - dt * 15); this.cycle += dt; this.throwT += dt;
     const sp = this.sprint;
     const v = Math.min(1.6, Math.hypot(p.vx, p.vz) / 5) * (p.ground && p.slide <= 0 ? 1 : 0.1) * (1 - 0.85 * aim);
-    const ph = p.bob * 2.45;
+    const ph = p.bob * 1.61; const wl = ease(this.wall);
     const bx = Math.sin(ph) * 0.0085 * v * (1 + sp * 1.8); const by = -Math.abs(Math.cos(ph)) * 0.0095 * v * (1 + sp * 1.4);
     const br = Math.sin(this.time * 1.5) * 0.0016 * (1 - aim * 0.7);
     const swap = w.swapT > 0 ? Math.sin(Math.PI * (1 - w.swapT / 0.42)) : 0;
     const r = g.reload > 0 ? 1 - g.reload / this.reloadLen : -1;
     const tilt = r >= 0 ? bump(r, 0, 0.16, 0.8, 1) : 0;
     const thr = this.throwT < 0.55 ? Math.sin(Math.PI * this.throwT / 0.55) : 0;
-    const px = P.hip[0] * (1 - aim) + bx - this.swayX * 0.5 * (1 - aim * 0.6) - sp * 0.02 + tilt * -0.02;
-    const py = P.hip[1] * (1 - aim) + -P.sightY * aim + by + br - this.swayY * 0.4 - this.land - p.crouch * 0.006 * (1 - aim) - swap * 0.26 - sp * 0.085 - tilt * 0.03 - thr * 0.09;
-    const pz = P.hip[2] * (1 - aim) + P.sightZ * aim + this.back * (1 - 0.35 * aim) + sp * 0.03 + thr * 0.05;
+    const px = P.hip[0] * (1 - aim) + bx - this.swayX * 0.5 * (1 - aim * 0.6) - sp * 0.02 + tilt * -0.02 - this.side * 0.35 * (1 - aim * 0.7) - wl * 0.03;
+    const py = P.hip[1] * (1 - aim) + -P.sightY * aim + by + br - this.swayY * 0.4 - this.land - p.crouch * 0.006 * (1 - aim) - swap * 0.26 - sp * 0.085 - tilt * 0.03 - thr * 0.09 - this.fall * 0.6 - wl * 0.05;
+    const pz = P.hip[2] * (1 - aim) + P.sightZ * aim + this.back * (1 - 0.35 * aim) + sp * 0.03 + thr * 0.05 + wl * 0.17;
     m.root.position.set(px, py, pz);
     const slide = p.slide > 0 ? 1 : 0;
     m.root.rotation.set(
-      P.rot[0] * (1 - aim) + this.rise * (1 - aim * 0.62) - this.swayY * 0.9 * (1 - aim * 0.8) - swap * 0.7 - sp * 0.28 + tilt * 0.22 - thr * 0.3,
-      P.rot[1] * (1 - aim) + this.swayX * 1.1 * (1 - aim * 0.8) + sp * 0.42 + tilt * 0.12 + this.rollK * 0.3,
-      P.rot[2] * (1 - aim) + this.rollK + this.swayX * 1.6 * (1 - aim) + sp * 0.12 + bx * 1.5 - tilt * (id === "pistol" || id === "deagle" ? 0.35 : 0.5) - slide * 0.12 * (1 - aim), "YXZ");
+      P.rot[0] * (1 - aim) + this.rise * (1 - aim * 0.62) - this.swayY * 0.9 * (1 - aim * 0.8) - swap * 0.7 - sp * 0.28 + tilt * 0.22 - thr * 0.3 + this.fall * 0.9 + wl * 0.42,
+      P.rot[1] * (1 - aim) + this.swayX * 1.1 * (1 - aim * 0.8) + sp * 0.42 + tilt * 0.12 + this.rollK * 0.3 + wl * 0.35,
+      P.rot[2] * (1 - aim) + this.rollK + this.swayX * 1.6 * (1 - aim) + sp * 0.12 + bx * 1.5 - tilt * (id === "pistol" || id === "deagle" ? 0.35 : 0.5) - slide * 0.12 * (1 - aim) - this.side * 2.2 * (1 - aim * 0.75), "YXZ");
     this.parts(m, P, r, thr);
     // En visée, la manche droite du fusil à pompe masquerait la cible : elle passe derrière la crosse.
     if (id === "shotgun" && m.part.handR) m.part.handR.visible = aim < 0.55;
@@ -162,6 +175,5 @@ export class ViewModel {
     at("handL", hx, hy, hz); at("mag", mx, my, mz); at("bolt", 0, 0, bolt);
     if (m.id !== "sniper") at("handR", 0, 0, 0);
     at("trigger", 0, 0, this.bolt * 0.004);
-    this.v.set(0, 0, 0);
-  }
+      }
 }

@@ -36,8 +36,8 @@ export class Bot {
     const see = bs < 60;
     const ty = best.def.id === "drone" ? best.y : best.y + (skill > 0.6 ? best.def.headY : best.def.height * 0.62);
     const err = (1 - skill) * 0.05 + 0.006;
-    const yaw = Math.atan2(-(best.x + best.vx * 0.05 - p.x), -(best.z + best.vz * 0.05 - p.z)) + Math.sin(this.wobble * 3.1) * err;
-    const pitch = Math.atan2(ty - w.eyeY, d) + Math.sin(this.wobble * 4.3 + 1) * err * 0.6;
+    const yaw = Math.atan2(-(best.x + best.vx * 0.05 - p.x), -(best.z + best.vz * 0.05 - p.z)) + Math.sin(this.wobble * 3.1) * err - p.ky * 0.7;
+    const pitch = Math.atan2(ty - w.eyeY, d) + Math.sin(this.wobble * 4.3 + 1) * err * 0.6 - p.kp * 0.7;
     const dy = Math.atan2(Math.sin(yaw - i.yaw), Math.cos(yaw - i.yaw));
     const k = Math.min(1, DT * (7 + 9 * skill));
     i.yaw += dy * k;

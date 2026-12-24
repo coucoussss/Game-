@@ -8,6 +8,17 @@ export const MOODS: Record<Mood, { bake: [number, number, number]; sky: [number,
   storm: { bake: [0.74, 0.86, 0.98], sky: [0.42, 0.5, 0.56], sun: [0.8, 0.86, 1, 0.7], fog: 0x5d686f, density: 0.019, env: 0.62, exposure: 1.02, rain: 1 },
   night: { bake: [0.3, 0.39, 0.58], sky: [0.06, 0.1, 0.19], sun: [0.5, 0.68, 1, 1.5], fog: 0x0f1722, density: 0.012, env: 0.32, exposure: 1.15, rain: 0 },
 };
+const uDetail = { value: 1 };
+/** Brume traversée par le soleil : elle s'éclaire quand on regarde vers lui. */
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+ float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth - fogDensity * .22 * vFogDepth);
+ vec3 fogTint = fogColor;
+ #if defined(STANDARD) && NUM_DIR_LIGHTS > 0
+  float toSun = max(0.0, dot(normalize(-vViewPosition), directionalLights[0].direction));
+  fogTint += directionalLights[0].color * (.022 * pow(toSun, 3.0) + .055 * pow(toSun, 18.0));
+ #endif
+ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogTint, fogFactor);
+#endif`;
 const uBake = { value: new THREE.Color(1, 1, 1) };
 
 /** Découpe un maillage en tuiles partageant les mêmes sommets : seules les tuiles visibles sont dessinées. */
@@ -37,17 +48,24 @@ function tiles(m: THREE.Mesh, size: number): THREE.Mesh[] {
 export const patchLit = (m: THREE.MeshStandardMaterial, ground: boolean): void => {
   m.vertexColors = true;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uBake = uBake;
+    s.uniforms.uBake = uBake; s.uniforms.uDetail = uDetail;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <project_vertex>", "#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     let f = s.fragmentShader
       .replace("#include <common>", `#include <common>
 varying vec3 vWp;
 uniform vec3 uBake;
+uniform float uDetail;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ return vn(p)*.5 + vn(p*2.03+7.1)*.27 + vn(p*4.1+3.7)*.15 + vn(p*8.3)*.08; }
 float gWet = 0.0;`)
       // La couleur de sommet porte la lumière, pas la teinte.
+      .replace("#include <map_fragment>", `#include <map_fragment>
+#if defined(USE_MAP) && !defined(USE_ALPHATEST)
+ // Micro-relief : la même photo, bien plus fine, reprend le dessus quand on s'approche.
+ float dNear = uDetail * (1.0 - smoothstep(3.0, 11.0, length(vViewPosition)));
+ if (dNear > .001) { vec3 dm = texture2D(map, vMapUv * ${ground ? "4.37" : "5.13"} + .31).rgb; vec3 da = textureLod(map, vMapUv, 7.0).rgb + .015; float dl = dot(dm, vec3(.35, .5, .15)) / dot(da, vec3(.35, .5, .15)); diffuseColor.rgb *= mix(1.0, clamp(dl, .45, 1.8), dNear * ${ground ? ".62" : ".42"}); }
+#endif`)
       .replace("#include <color_fragment>", ground ? `
 float macro = fbm(vWp.xz * .13);
 diffuseColor.rgb *= .62 + .75 * macro;
@@ -63,7 +81,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .55, .40), line * wear * .75 
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
 ${ground ? "roughnessFactor = mix(mix(roughnessFactor, .55, damp * .6), .04, gWet);" : ""}`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-${ground ? "normal = normalize(mix(normal, nonPerturbedNormal, gWet * .97));" : ""}`)
+#if defined(USE_NORMALMAP_TANGENTSPACE) && defined(USE_MAP) && !defined(USE_ALPHATEST)
+ if (dNear > .001) { vec3 dn = texture2D(normalMap, vNormalMapUv * ${ground ? "4.37" : "5.13"} + .31).xyz * 2.0 - 1.0; normal = normalize(normal + tbn * vec3(dn.xy * normalScale * dNear * ${ground ? ".7" : ".5"}, 0.0)); }
+#endif
+${ground ? "normal = normalize(mix(normal, nonPerturbedNormal, gWet * .97));" : ""}
+// Reflets stables : la rugosité monte là où le relief devient plus fin qu'un pixel (sinon il scintille).
+vec3 nx = dFdx(normal), ny = dFdy(normal); roughnessFactor = sqrt(clamp(roughnessFactor * roughnessFactor + min(.32, (dot(nx, nx) + dot(ny, ny)) * .5), 0.0, 1.0));`)
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
 vec3 baked = (vColor.rgb * vColor.rgb * 4.0 + vec3(.060, .058, .056)) * uBake;
 irradiance = baked * PI;
@@ -99,7 +122,7 @@ export class Yard {
       seen.add(mat);
       const ground = /asphalt/i.test(mat.name);
       if (/glass/i.test(mat.name)) { mat.transparent = false; mat.roughness = 0.09; mat.metalness = 0; mat.color.set(0x0c1114); mat.envMapIntensity = 1.6; }
-      if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.4; mat.side = THREE.DoubleSide; }
+      if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.4; mat.alphaToCoverage = true; mat.side = THREE.DoubleSide; }
       mat.shadowSide = mat.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.BackSide;
       for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = aniso;
       patchLit(mat, ground);
@@ -178,6 +201,7 @@ vec3 c = pow(textureLod(t, uv, 0.).rgb, vec3(2.2)) * 4.0; gl_FragColor = vec4(mi
     for (const b of this.barrels) b.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) { m.envMap = this.probe; m.needsUpdate = true; } });
   }
 
+  detail(on: boolean): void { uDetail.value = on ? 1 : 0; }
   env = 1;
   private base = new Map<THREE.MeshStandardMaterial, number>();
   mood(k: Mood, scene: THREE.Scene, r: THREE.WebGLRenderer): void {

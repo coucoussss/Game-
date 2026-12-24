@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Level } from "../core/collide";
 
 export const C = { smoke: 0, flash: 4, glow: 7, streak: 8, hole: 9, scorch: 11, fire: 12, ring: 14, chip: 15 } as const;
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; drag: number; t: number; life: number; s0: number; s1: number; rot: number; spin: number; cell: number; r: number; gg: number; b: number; a: number; add: number; len: number; floor: boolean }
@@ -10,6 +11,8 @@ export class Fx {
   readonly light = new THREE.PointLight(0xffa040, 0, 16, 1.6);
   readonly boomLight = new THREE.PointLight(0xff8030, 0, 26, 1.4);
   density = 1;
+  level: Level | null = null;
+  private readonly q = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 };
   private readonly live: P[] = [];
   private readonly free: P[] = [];
   private readonly mesh: THREE.Mesh;
@@ -22,7 +25,7 @@ export class Fx {
   private readonly decals: THREE.InstancedMesh;
   private readonly dcell: THREE.InstancedBufferAttribute;
   private dn = 0;
-  private readonly shells: { m: THREE.Vector3; v: THREE.Vector3; r: number; t: number; big: boolean }[] = [];
+  private readonly shells: { m: THREE.Vector3; v: THREE.Vector3; r: number; w: number; t: number; big: boolean; rest: boolean }[] = [];
   private readonly shellMesh: THREE.InstancedMesh;
 
   constructor(atlas: THREE.Texture) {
@@ -57,13 +60,13 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     this.decals = new THREE.InstancedMesh(dg, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { t: { value: atlas } },
       vertexShader: "attribute float iCell; varying vec2 vUv; void main(){ vUv = (vec2(mod(iCell, 4.0), floor(iCell / 4.0)) + clamp(uv, .01, .99)) / 4.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); gl_FragColor.rgb *= .35;
+      fragmentShader: `uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); gl_FragColor.rgb *= .3;
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
     }), 140);
     this.decals.count = 0; this.decals.frustumCulled = false; this.decals.renderOrder = 2;
-    this.shellMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.032, 7), new THREE.MeshStandardMaterial({ color: 0xd8a24a, metalness: 1, roughness: 0.3 }), 30);
+    this.shellMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0042, 0.0056, 0.036, 12), new THREE.MeshStandardMaterial({ color: 0xd8a24a, metalness: 1, roughness: 0.3 }), 60);
     this.shellMesh.count = 0; this.shellMesh.frustumCulled = false;
     this.group.add(this.mesh, this.decals, this.shellMesh, this.light, this.boomLight);
   }
@@ -101,7 +104,7 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     this.add({ x: a.x + (dx / l) * len, y: a.y + (dy / l) * len, z: a.z + (dz / l) * len, vx: (dx / l) * v, vy: (dy / l) * v, vz: (dz / l) * v, life: Math.max(0.012, (l - len * 1.4) / v), s0: 0.028, s1: 0.028, cell: C.streak, r: 5, gg: 3.2, b: 1.4, a: 0.6, len });
   }
   muzzle(p: THREE.Vector3, d: THREE.Vector3, size: number): void {
-    this.add({ x: p.x + d.x * size * 0.2, y: p.y + d.y * size * 0.2, z: p.z + d.z * size * 0.2, life: 0.045, s0: size, s1: size * 0.7, cell: C.flash + ((Math.random() * 3) | 0), r: 3.4, gg: 2.6, b: 1.8 });
+    this.add({ x: p.x + d.x * size * 0.2, y: p.y + d.y * size * 0.2, z: p.z + d.z * size * 0.2, life: 0.045, s0: size * 1.5, s1: size * 1.1, cell: C.flash + ((Math.random() * 3) | 0), r: 3.4, gg: 2.6, b: 1.8 });
     this.add({ x: p.x, y: p.y, z: p.z, life: 0.06, s0: size * 2.4, s1: size * 1.4, r: 1.5, gg: 0.7, b: 0.25, a: 0.5 });
     if (Math.random() < 0.6 * this.density) this.add({ x: p.x + d.x * 0.08, y: p.y, z: p.z + d.z * 0.08, vx: d.x * 1.4, vy: 0.35, vz: d.z * 1.4, drag: 3, life: 0.55, s0: 0.05, s1: 0.4, cell: (Math.random() * 4) | 0, r: 0.75, gg: 0.72, b: 0.7, a: 0.12, add: 0, spin: 1 });
     this.light.position.copy(p).addScaledVector(d, 0.3); this.light.intensity = 26 * size;
@@ -110,7 +113,7 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     if (nx || ny || nz) {
       const o = this.decals; const i = this.dn++ % 140;
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(nx, ny, nz)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
-      const s = 0.09 + Math.random() * 0.05;
+      const s = 0.13 + Math.random() * 0.07;
       o.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x + nx * 0.006, y + ny * 0.006, z + nz * 0.006), q, new THREE.Vector3(s, s, s)));
       this.dcell.setX(i, C.hole + (Math.random() < 0.5 ? 0 : 1)); this.dcell.needsUpdate = true; o.instanceMatrix.needsUpdate = true; o.count = Math.min(140, this.dn);
     }
@@ -141,7 +144,7 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     this.boomLight.position.set(x, y + 0.8, z); this.boomLight.intensity = 260 * s;
     this.add({ x, y: y + 0.3, z, life: 0.11, s0: r * 0.9, s1: r * 1.5, r: 5, gg: 3.4, b: 1.8, a: 0.9 });
     this.add({ x, y: y + 0.2, z, life: 0.32, s0: r * 0.2, s1: r * 2, cell: C.ring, r: 1.2, gg: 1, b: 0.8, a: 0.24 });
-    for (let i = 0; i < 9 * k; i++) { const a = Math.random() * 6.28; this.add({ x, y: y + 0.3, z, vx: Math.cos(a) * r * 0.8 * Math.random(), vy: 1 + Math.random() * 3, vz: Math.sin(a) * r * 0.8 * Math.random(), drag: 3.5, life: 0.35 + Math.random() * 0.35, s0: r * 0.3, s1: r * 0.62, cell: C.fire + (i & 1), r: 2.6, gg: 2, b: 1.5, a: 0.9, spin: 1.4 }); }
+    for (let i = 0; i < 9 * k; i++) { const a = Math.random() * 6.28; this.add({ x, y: y + 0.3, z, vx: Math.cos(a) * r * 0.8 * Math.random(), vy: 1 + Math.random() * 3, vz: Math.sin(a) * r * 0.8 * Math.random(), drag: 3.5, life: 0.35 + Math.random() * 0.35, s0: r * 0.3, s1: r * 0.62, cell: C.fire + (i & 1), r: 3.4, gg: 2.7, b: 2.1, a: 0.95, spin: 1.1 }); }
     for (let i = 0; i < 10 * k; i++) { const a = Math.random() * 6.28; this.add({ x, y: y + 0.3, z, vx: Math.cos(a) * r * 0.5, vy: 0.8 + Math.random() * 2, vz: Math.sin(a) * r * 0.5, drag: 1.8, life: 1.6 + Math.random() * 1.4, s0: r * 0.25, s1: r * 0.8, cell: i & 3, r: 0.17, gg: 0.155, b: 0.145, a: 0.55, add: 0, spin: 0.5 }); }
     for (let i = 0; i < 34 * k; i++) this.spark(x, y + 0.2, z, 0, 4, 0, 9 * s + 3, 0.8);
     if (y < 1.4) this.scorch(x, z, r * 0.75);
@@ -165,13 +168,13 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     }
   }
   shell(p: THREE.Vector3, v: THREE.Vector3, big: boolean): void {
-    if (this.shells.length >= 30) this.shells.shift();
-    this.shells.push({ m: p.clone(), v: v.clone(), r: Math.random() * 6, t: 0, big });
+    if (this.shells.length >= 60) this.shells.shift();
+    this.shells.push({ m: p.clone(), v: v.clone(), r: Math.random() * 6, w: 16 + Math.random() * 16, t: 0, big, rest: false });
   }
   clear(): void { this.live.length = 0; this.shells.length = 0; this.dn = 0; this.decals.count = 0; this.light.intensity = this.boomLight.intensity = 0; }
 
   begin(): void { this.n = 0; }
-  end(dt: number, floor: (x: number, z: number) => number, onBounce: () => void): void {
+  end(dt: number, onBounce: () => void): void {
     let k = 0;
     for (const p of this.live) {
       p.t += dt;
@@ -195,13 +198,17 @@ gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd)); }`,
     const M = new THREE.Matrix4(); const Q = new THREE.Quaternion(); const S = new THREE.Vector3(); const E2 = new THREE.Euler();
     for (const [i, s] of this.shells.entries()) {
       s.t += dt;
-      const f = floor(s.m.x, s.m.z) + 0.01;
-      if (s.m.y > f || s.v.y > 0) {
-        s.v.y -= 9.8 * dt; s.m.addScaledVector(s.v, dt); s.r += 22 * dt;
-        if (s.m.y <= f) { if (s.v.y < -1.2) onBounce(); s.m.y = f; s.v.y *= -0.32; s.v.x *= 0.5; s.v.z *= 0.5; if (s.v.y < 0.4) s.v.y = 0; }
+      if (!s.rest) {
+        s.v.y -= 9.8 * dt; s.m.addScaledVector(s.v, dt); s.r += s.w * dt; const q = this.q; q.x = s.m.x; q.y = s.m.y; q.z = s.m.z;
+        if (this.level?.pushPoint(q, 0.008)) {
+          s.m.set(q.x, q.y, q.z); const n = s.v.x * q.nx + s.v.y * q.ny + s.v.z * q.nz;
+          if (n < -1.1) onBounce();
+          if (n < 0) { const e = n < -0.6 ? 1.38 : 1; s.v.x = (s.v.x - e * n * q.nx) * 0.66; s.v.y = (s.v.y - e * n * q.ny) * 0.8; s.v.z = (s.v.z - e * n * q.nz) * 0.66; s.w *= 0.6; }
+          if (q.ny > 0.5 && s.v.lengthSq() < 0.05) s.rest = true;
+        }
       }
       const c = s.big ? 1.5 : 0.85;
-      Q.setFromEuler(E2.set(Math.PI / 2, s.r, 0.2)); S.set(c, c, c);
+      Q.setFromEuler(E2.set(Math.PI / 2, s.r, s.rest ? 0 : s.r * 0.7)); S.set(c, c, c);
       this.shellMesh.setMatrixAt(i, M.compose(s.m, Q, S));
     }
     this.shellMesh.count = this.shells.length; this.shellMesh.instanceMatrix.needsUpdate = true;
