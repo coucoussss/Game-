@@ -1,5 +1,5 @@
 /** Vidéo image par image, vrai jeu joué par le robot. node tools/video.mjs dossier plan largeur hauteur [images max] */
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { chromium } from "/opt/node22/lib/node_modules/playwright/index.mjs";
 const SHOTS = {
   a: { c: 1, main: "ak", sec: 4.5, seed: 4 }, b: { c: 3, main: "shotgun", sec: 4, seed: 9 },
@@ -38,5 +38,10 @@ await p.evaluate(async (q) => {
   window.__next = () => { adv(); adv(); now += 1 / 30; draw(w, 1 / 30, c); g.hud.update(w, 1 / 30, st.camera, true); for (const a of document.getAnimations()) { if (!seen.has(a)) { seen.set(a, now); a.pause(); } const at = (now - seen.get(a)) * 1000; if (at >= a.effect.getComputedTiming().endTime) a.finish(); else a.currentTime = at; } };
 }, q);
 const n = Math.min(+cap, Math.round(q.sec * 30)); const t0 = Date.now();
-for (let i = 0; i < n; i++) { await p.evaluate(() => __next()); await p.screenshot({ path: `${dir}/${id}${String(i).padStart(4, "0")}.jpg`, type: "jpeg", quality: 94 }); }
+p.setDefaultTimeout(0);
+for (let i = 0; i < n; i++) {
+  const file = `${dir}/${id}${String(i).padStart(4, "0")}.jpg`; const done = existsSync(file);
+  // Reprise : les images déjà faites sont rejouées en minuscule, juste pour retrouver l'état.
+  await p.evaluate((k) => { const st = __game.stage; if (st.scale !== k) { st.scale = k; st.resize(); if (k === 1) { st.renderer.setPixelRatio(1); st.composer.setPixelRatio(1); } } __next(); }, done ? 0.1 : 1); if (done) continue;
+  await p.screenshot({ path: file, type: "jpeg", quality: 94 }); }
 console.log(id, n, Math.round((Date.now() - t0) / n), "ms/image"); await b.close();
