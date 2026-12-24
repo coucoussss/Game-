@@ -40,6 +40,10 @@ def cliff(pts, h, terr, seed):
         for j in range(len(prof) - 1):
             f = bm.faces.new((cols[i][j], cols[i][j + 1], cols[i + 1][j + 1], cols[i + 1][j])); f.smooth = True
             for lp, (a, b) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))): lp[uv].uv = (a * .95 / 5, sum(math.dist(prof[q], prof[q + 1]) for q in range(b)) / 5)
+    if pts[0] == pts[-1]:  # Boucle : les deux bouts n'ont pas la même normale, on coud le coin qui bâille.
+        for j in range(len(prof) - 1):
+            quad = (cols[n][j], cols[n][j + 1], cols[0][j + 1], cols[0][j]); f = bm.faces.new(quad); f.smooth = True; v0, v1 = (sum(math.dist(prof[q], prof[q + 1]) for q in range(b)) / 5 for b in (j, j + 1)); u0 = n * .95 / 5
+            for lp, q in zip(f.loops, ((u0, v0), (u0, v1), (u0 + (quad[1].co - quad[2].co).length / 5, v1), (u0 + (quad[0].co - quad[3].co).length / 5, v0))): lp[uv].uv = q
     me = bpy.data.meshes.new("cliff"); bm.normal_update(); bm.to_mesh(me); bm.free(); obj("cliff", me, ROCK)
 cliff([(W, -D + 3), (W + .5, D - 3), (W - 3, D), (-W + 3, D), (-W, D - 3), (-W, -D + 3), (-W + 3, -D), (W - 3, -D), (W, -D + 3)], 13, 3, 3.7)
 for lo, hi in (((W - .6, -D, 0), (W + 3, D, 14)), ((-W - 3, -D, 0), (-W + .6, D, 14)), ((-W, D - .6, 0), (W, D + 3, 14)), ((-W, -D - 3, 0), (W, -D + .6, 14))): solid(lo, hi)

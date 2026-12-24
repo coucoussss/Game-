@@ -290,7 +290,7 @@ export class World {
   reload(): void {
     const g = this.gun;
     if (this.phase !== "play" || g.reload > 0 || g.ammo >= this.magOf(g) || this.swapT > 0 || this.meleeT > 0) return;
-    if (g.reserve === 0) { if (g.ammo === 0 && this.guns[1 - this.slot]!.ammo + this.guns[1 - this.slot]!.reserve !== 0) this.swap(); return; }
+    if (g.reserve === 0) { const o = this.guns[1 - this.slot]!; if (g.ammo === 0 && (o.ammo > 0 || o.reserve !== 0)) this.swap(); return; }
     g.reload = g.def.shells ? this.shellTime(g) + 0.25 : g.def.reload * (1 - 0.16 * this.lvl("reload"));
     this.events.push({ k: "reload", time: g.reload });
   }

@@ -4,7 +4,7 @@ import { chromium } from "/opt/node22/lib/node_modules/playwright/index.mjs";
 const SHOTS = {
   // m : mission (rang), goal : objectif à partir duquel on filme ; people : attend les otages.
   a: { m: 1, map: "town", main: "m4", sec: 4.5, seed: 4 }, b: { m: 5, map: "bunker", main: "shotgun", sec: 4, seed: 9 },
-  c: { m: 3, map: "quarry", main: "ak", sec: 4, seed: 2 }, d: { m: 9, map: "depot", main: "ak", sec: 4.5, seed: 6, boss: true },
+  c: { m: 3, map: "quarry", main: "ak", sec: 4, seed: 2 }, d: { m: 9, map: "depot", main: "ak", sec: 4.5, seed: +(process.env.SEED ?? 17), boss: true },
   e: { m: 2, map: "town", main: "pdw", sec: 4, seed: 3, rescue: true },
 };
 const [, , dir, id, W, H, cap = "9999"] = process.argv; const q = SHOTS[id]; mkdirSync(dir, { recursive: true });
@@ -27,14 +27,14 @@ await p.evaluate(async (q) => {
   begin(); st.idle = () => {}; const sc = []; const T = (q.boss ? 200 : 130) * 60; let acc = 0; st.event = (_, e) => { if (e.k === "kill") acc += 60; if (e.k === "boom") acc += 45; };
   for (let i = 0; i < T && (w.phase === "play" || w.phase === "perks"); i++) {
     adv(); let v = acc; acc = 0; const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-    for (const e of w.enemies) { if (e.state === "dead") continue; const dx = e.x - w.p.x, dz = e.z - w.p.z, d = Math.hypot(dx, dz); if ((dx * fx + dz * fz) / d > 0.86 && w.level.clear(w.p.x, w.eyeY, w.p.z, e.x, e.y + 1, e.z)) v += (e.def.id === "boss" ? 6 : 1) / (0.35 + d / 9); }
-    for (const o of [-0.62, -0.36, -0.12, 0.12, 0.36, 0.62]) { const h = w.level.ray(w.p.x, w.eyeY, w.p.z, -Math.sin(c.yaw + o), 0, -Math.cos(c.yaw + o), 60); if (h && h.t < 5) v -= 1.2; } if (w.gun.reload > 0) v -= 0.8; if (q.rescue) for (const h of w.mission.hostages) { const dx = h.x - w.p.x, dz = h.z - w.p.z, d = Math.hypot(dx, dz); if (d < 9 && (dx * fx + dz * fz) / d > 0.75 && w.level.clear(w.p.x, w.eyeY, w.p.z, h.x, 1.2, h.z)) v += 5; } sc.push(v);
+    for (const e of w.enemies) { if (e.state === "dead") continue; const dx = e.x - w.p.x, dz = e.z - w.p.z, d = Math.hypot(dx, dz); if ((dx * fx + dz * fz) / d > 0.86 && w.level.clear(w.p.x, w.eyeY, w.p.z, e.x, e.y + 1, e.z)) v += (e.def.id === "boss" ? 6 : 1) / (0.35 + Math.max(d, 4) / 9); if (d < 2) v -= 4; } if (!w.gun.ammo && !w.gun.reserve) v -= 6;
+    for (const o of [-0.62, -0.36, -0.12, 0.12, 0.36, 0.62]) { const h = w.level.ray(w.p.x, w.eyeY, w.p.z, -Math.sin(c.yaw + o), 0, -Math.cos(c.yaw + o), 60); if (h && h.t < 5) v -= 1.2; } if (w.gun.reload > 0) v -= 0.8; if (q.rescue) for (const h of w.mission.hostages) { const dx = h.x - w.p.x, dz = h.z - w.p.z, d = Math.hypot(dx, dz); if (d < 7 && (dx * fx + dz * fz) / d > 0.8 && w.level.clear(w.p.x, w.eyeY, w.p.z, h.x, 1.2, h.z)) v += 14; } sc.push(v);
   }
   const L = Math.round(q.sec * 60); let sum = 0, best = -1e9, start = 0; for (let i = 0; i < sc.length; i++) { sum += sc[i]; if (i >= L) sum -= sc[i - L]; if (i >= L && sum > best) { best = sum; start = i - L; } }
   st.event = event; begin(); for (let i = 0; i < start; i++) adv(); console.log("plan", start / 60, best);
   // Ombres figées et pastilles sous les robots : quatre fois moins de travail pour le rendu logiciel.
   st.renderer.shadowMap.autoUpdate = false; st.renderer.shadowMap.needsUpdate = true; st.robots.shadows = false;
-  st.fx.clear(); Object.assign(st, { punch: 0, shake: 0, roll: 0 }); Object.assign(st.view, { back: 0, backV: 0, rise: 0, riseV: 0, rollK: 0 }); g.hud.reset(); g.hud.lock(false);
+  st.fx.clear(); Object.assign(st, { punch: 0, shake: 0, roll: 0 }); Object.assign(st.view, { back: 0, backV: 0, rise: 0, riseV: 0, rollK: 0 }); g.hud.reset(); document.getElementById("toast").classList.remove("on"); g.toastT = 0; g.hud.lock(false);
   const paint = st.post.render.bind(st.post); window.__skip = (b) => { st.post.render = b ? () => {} : paint; }; __skip(true); for (let i = 0; i < 5; i++) draw(w, 0.03, c); __skip(false);
   const seen = new WeakMap(); let now = 0;
   window.__next = () => { adv(); adv(); now += 1 / 30; draw(w, 1 / 30, c); g.hud.update(w, 1 / 30, st.camera, true); for (const a of document.getAnimations()) { if (!seen.has(a)) { seen.set(a, now); a.pause(); } const at = (now - seen.get(a)) * 1000; if (at >= a.effect.getComputedTiming().endTime) a.finish(); else a.currentTime = at; } };

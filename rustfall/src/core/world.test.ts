@@ -70,6 +70,14 @@ describe("partie", () => {
     expect(e.state).toBe("dead");
     expect(w.barrels[0]!.dead).toBe(true);
   });
+  it("à court de balles, on passe à l'arme de poing, même s'il n'y reste qu'une balle", () => {
+    for (const left of [0, 1, 5]) {
+      const w = new World(cfg(), flat); const [main, side] = w.guns;
+      main!.ammo = 0; main!.reserve = 0; side!.ammo = left; w.reload();
+      expect(w.gun).toBe(side);
+    }
+  });
+
   it("on ne ressuscite qu'une fois", () => {
     const w = new World(cfg(), flat);
     w.hurt(500, 1, 1); expect(w.phase).toBe("dead");
