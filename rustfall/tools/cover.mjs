@@ -19,8 +19,8 @@ await p.evaluate(async ([W, H]) => {
   const [bx, bz] = fx(12, -6 * k); st.fx.boom(bx, 1.1, bz, 6); const [cx, cz] = fx(17, 7 * k); st.fx.boom(cx, 1, cz, 6); st.shake = 0;
   for (let i = 0; i < 5; i++) st.draw(w, 0.05, s);
   w.events.length = 0; st.event(w, { k: "shot", weapon: "ak", last: false, hits: [] });
-  st.recoil = st.recoilV = 0; st.shake = 0; st.draw(w, 0.004, s);
-  st.scale = 1; st.resize(); st.renderer.setPixelRatio(1); st.composer.setPixelRatio(1); st.renderer.setSize(W, H, false); st.composer.setSize(W, H); st.camera.aspect = W / H; real.call(st, w, 0.0005, s); st.draw = () => {};
+  st.punch = 0; st.shake = 0; st.draw(w, 0.004, s);
+  st.scale = 1; st.resize(); real.call(st, w, 0.0005, s); st.draw = () => {};
   document.getElementById("hud").hidden = true; document.getElementById("ui").innerHTML = "";
   const t = document.createElement("div"); const u = tall ? W * 0.23 : sq ? W * 0.215 : H * 0.25;
   t.innerHTML = "Rustfall"; t.style.cssText = `position:fixed;left:0;right:0;top:${tall ? 5 : 3.5}%;text-align:center;font:700 ${u}px/1 "Barlow Condensed";letter-spacing:-.02em;color:#fff;text-shadow:0 .02em .02em #ff8c32,0 .05em .22em rgba(0,0,0,.75)`;

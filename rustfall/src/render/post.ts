@@ -49,7 +49,7 @@ void main(){
   c = aces(c);
   // Étalonnage : ombres froides, hautes lumières chaudes, contraste doux.
   float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, .93); c = c * mix(lift, gain, smoothstep(0., .7, l));
-  c = mix(c, c * c * (3. - 2. * c), .12);
+  c = mix(c, c * c * (3. - 2. * c), .3);
   gl_FragColor = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)), 1.); }`;
 const FINAL = `varying vec2 uv0; uniform sampler2D t; uniform vec2 src, dst; uniform float time, sharp;
 vec3 T(vec2 u){ return texture2D(t, u).rgb; } float L(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
@@ -124,7 +124,7 @@ export class Post {
       for (const [i, t] of this.chain.entries()) { this.pass(m.down, { t: from.texture, px: new THREE.Vector2(1 / from.width, 1 / from.height), first: i === 0 ? 1 : 0 }, t); from = t; }
       for (let i = this.ups.length - 1; i >= 0; i--) { this.pass(m.up, { t: from.texture, t2: this.chain[i]!.texture, px: new THREE.Vector2(1 / from.width, 1 / from.height), k: i === 0 ? 0.75 : 0.62 }, this.ups[i]!); from = this.ups[i]!; }
     }
-    this.pass(m.grade, { tC: hdr.texture, tD: hdr.depthTexture, tA: this.aoT?.texture ?? null, tB: this.ups[0]?.texture ?? null, tS: this.ups[1]?.texture ?? null, inv, apx: new THREE.Vector2(2 / w, 2 / h), exposure: r.toneMappingExposure, ao: this.look.ao, bloom: this.look.bloom, focus: M(0.3, this.focus), blur: this.blur, gun: this.gun, lift: this.lift, gain: this.gain }, ldr);
+    this.pass(m.grade, { tC: hdr.texture, tD: hdr.depthTexture, tA: this.aoT?.texture ?? null, tB: this.ups[0]?.texture ?? null, tS: (this.focus < 1 ? this.ups[2] : this.chain[1])?.texture ?? null, inv, apx: new THREE.Vector2(2 / w, 2 / h), exposure: r.toneMappingExposure, ao: this.look.ao, bloom: this.look.bloom, focus: M(0.3, this.focus), blur: this.blur, gun: this.gun, lift: this.lift, gain: this.gain }, ldr);
     r.getDrawingBufferSize(this.dst);
     this.pass(m.final, { t: ldr.texture, src: new THREE.Vector2(w, h), dst: this.dst, time: this.time, sharp: w < this.dst.x ? 0.16 : 0.09 }, null);
     r.toneMapping = tone; r.shadowMap.autoUpdate = auto;

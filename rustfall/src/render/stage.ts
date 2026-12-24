@@ -14,7 +14,7 @@ import { MOODS, Yard, type Mood } from "./yard";
 
 export type Quality = "low" | "medium" | "high";
 
-const LOOKS: Record<Quality, Look> = { low: { ao: 0, bloom: 0.05, samples: 2, taps: 0 }, medium: { ao: 0.75, bloom: 0.055, samples: 4, taps: 8 }, high: { ao: 0.85, bloom: 0.055, samples: 4, taps: 14 } };
+const LOOKS: Record<Quality, Look> = { low: { ao: 0, bloom: 0.035, samples: 2, taps: 0 }, medium: { ao: 0.75, bloom: 0.04, samples: 4, taps: 8 }, high: { ao: 0.85, bloom: 0.04, samples: 4, taps: 14 } };
 
 /** Assemble la scène, suit la simulation et dessine. */
 export class Stage {
@@ -127,13 +127,20 @@ export class Stage {
   }
 
   /** Présentation d'une arme dans l'armurerie. */
+  /** Derrière un menu : toute la partie devient floue. */
+  soft = false;
+  private peekX = 0; private peekY = 0; private px = 0; private py = 0; private turn = 0; private turnV = 0; private tip = 0; private held = 0;
+  peek(x: number, y: number): void { this.px = x; this.py = y; }
+  spin(x: number, y: number): void { this.turn += x; this.turnV = x * 40; this.tip = Math.max(-0.7, Math.min(0.7, this.tip + y)); this.held = 1.2; }
   showcase(id: WeaponId, dt: number): void {
     if (this.cast) { this.cast = null; this.robots.reset(); }
     this.time += dt;
-    this.camera.position.set(6.2, 1.5, 2.6); this.camera.rotation.set(0.02, 0.35, 0, "YXZ"); this.camera.fov = 55;
+    const m = this.menu;
+    this.held -= dt; if (this.held < 1.15) { this.turnV *= Math.exp(-dt * 3); this.turn += this.turnV * dt; } if (this.held < 0) { this.turn += dt * 0.28; this.tip *= Math.exp(-dt * 1.5); }
+    this.camera.position.set(m.x, 1.5, m.z); this.camera.rotation.set(0.02, m.yaw, 0, "YXZ"); this.camera.fov = 50;
     this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
-    this.view.group.visible = true; this.view.present(id, this.time, this.camera);
-    this.view.ambient(1.15 * this.yard.env);
+    this.view.group.visible = true; this.view.present(id, this.turn, this.tip, this.camera);
+    this.view.ambient(1.5 * this.yard.env); this.post.focus = 0.4; this.post.blur = 1; this.post.gun = 0;
     this.fx.begin(); this.fx.end(dt, () => undefined);
     this.paint(dt);
   }
@@ -265,13 +272,13 @@ export class Stage {
       else this.fx.glow(e.x + Math.sin(e.yaw) * 0.4, e.y - 0.1, e.z + Math.cos(e.yaw) * 0.4, 0.7 * k, 5, 1.1, 0.4, 0.9);
     }
     this.syncItems(w, dt); this.weather(dt);
-    this.post.focus = 6; this.post.blur = 0; this.post.gun = d.scope ? 0 : 0.5 * p.aim;
+    this.post.focus = this.soft ? 0.4 : 6; this.post.blur = this.soft ? 1 : 0; this.post.gun = this.soft ? 1 : d.scope ? 0 : 0.5 * p.aim;
     this.fx.end(dt, this.onShell);
     this.paint(dt);
   }
 
   /** Cadrage du menu : position, lacet, puis robots (type, avant, côté, cap relatif). */
-  menu = { x: 8, z: 10, yaw: 1.05, cast: [["elite", 4.6, 1.15, 0.2], ["trooper", 5.6, 2.5, -0.15], ["heavy", 8, 0.85, 0.15], ["trooper", 7.4, 3.9, 0.3], ["drone", 7.5, 2.7, 0]] as [EnemyId, number, number, number][] };
+  menu = { x: 8, z: 10, yaw: 1.05, cast: [["elite", 4.1, 0.45, 0.1], ["trooper", 5.4, -0.75, 0.3], ["heavy", 7.4, 0.1, 0], ["runner", 8.5, 1.5, 0.1], ["drone", 7.5, -1.2, 0]] as [EnemyId, number, number, number][] };
   private cast: Enemy[] | null = null;
   private actors(): Enemy[] {
     if (this.cast) return this.cast;
@@ -285,8 +292,10 @@ export class Stage {
     const m = this.menu; const t = this.time * 0.22;
     this.view.group.visible = false;
     for (const o of [...this.pickups, ...this.grenades]) o.visible = false;
-    this.camera.position.set(m.x + Math.sin(t) * 0.18, 1.32 + Math.sin(t * 0.7) * 0.05, m.z + Math.cos(t * 0.8) * 0.18);
-    this.camera.rotation.set(0.05, m.yaw + Math.sin(t * 0.6) * 0.03 + (focus ? 0.12 : 0), 0, "YXZ");
+    const e = 1 - Math.exp(-dt * 3); this.peekX += (this.px - this.peekX) * e; this.peekY += (this.py - this.peekY) * e;
+    this.post.gun = 0; this.post.focus = focus ? 0.4 : 5.2; this.post.blur = focus ? 1 : 0.9;
+    this.camera.position.set(m.x + Math.sin(t) * 0.18 + Math.cos(m.yaw) * this.peekX * 0.5, 1.32 + Math.sin(t * 0.7) * 0.05 - this.peekY * 0.2, m.z + Math.cos(t * 0.8) * 0.18 - Math.sin(m.yaw) * this.peekX * 0.5);
+    this.camera.rotation.set(0.05, m.yaw + Math.sin(t * 0.6) * 0.03 + this.peekX * 0.05, 0, "YXZ");
     this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
     this.fx.begin(); this.robots.update(this.actors(), dt, this.camera.position, this.fx); this.weather(dt); this.fx.end(dt, () => undefined);
     this.paint(dt);

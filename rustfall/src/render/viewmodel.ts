@@ -75,7 +75,7 @@ export class ViewModel {
   }
 
   /** Arme seule, en rotation lente (armurerie). */
-  present(id: WeaponId, t: number, cam: THREE.PerspectiveCamera): void {
+  present(id: WeaponId, turn: number, tip: number, cam: THREE.PerspectiveCamera): void {
     if (this.cur && this.cur !== this.guns[id]) this.cur.root.visible = false;
     const m = (this.cur = this.guns[id]); this.shown = id;
     this.k.value = Math.tan((cam.fov * Math.PI) / 360) / Math.tan((FOV * Math.PI) / 360);
@@ -83,7 +83,7 @@ export class ViewModel {
     for (const h of ["handL", "handR"]) if (m.part[h]) m.part[h]!.visible = false;
     for (const [n, o] of Object.entries(m.part)) o.position.copy(m.rest[n]!);
     const long = !(id === "pistol" || id === "deagle");
-    m.root.rotation.set(0.12 * Math.sin(t * 0.7), Math.PI / 2 + 0.25 + Math.sin(t * 0.5) * 0.55, 0.06, "YXZ");
+    m.root.rotation.set(tip, Math.PI / 2 + 0.3 + turn, 0.05, "YXZ");
     const c = new THREE.Vector3(0, 0, long ? (id === "sniper" ? 0.32 : 0.2) : 0.1).applyEuler(m.root.rotation);
     const wide = cam.aspect > 1.2 ? 0.17 : 0;
     m.root.position.set(c.x + (long ? wide * (id === "sniper" ? 1.5 : 1.2) : wide * 0.72), long ? 0.13 : 0.075, -(long ? (id === "sniper" ? 1.5 : 1.15) : 0.55) + c.z);

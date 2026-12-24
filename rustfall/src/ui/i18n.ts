@@ -1,6 +1,6 @@
 const EN = {
   loading: "Loading the yard", failed: "Loading failed. Check your connection.", retry: "Retry",
-  deploy: "Deploy", contract: "Contract", endless: "Endless", armoury: "Armoury", missions: "Missions", settings: "Settings", back: "Back",
+  play: "Play", locked: "Locked", deploy: "Deploy", contract: "Contract", endless: "Endless", armoury: "Armoury", missions: "Missions", settings: "Settings", back: "Back",
   endlessSub: "How long can you hold?", bestWave: "Best: wave {n}", noRecord: "No record yet", wavesBoss: "{n} waves, then the boss", mood_dusk: "Dusk", mood_storm: "Storm", mood_night: "Night", replay: "Already cleared",
   rank: "Rank {n}", credits: "credits", tagline: "The machines took the yard. Take it back.",
   daily: "Daily supply", dailyText: "Day {n} bonus", claim: "Claim", claimed: "Claimed", supply: "Supply crate", supplyText: "Watch a video, get {n} credits", watch: "Watch", supplyWait: "Next crate in {t}", adNone: "No video available right now. Try again in a minute.", adThanks: "Thanks! +{n} credits",
@@ -25,7 +25,7 @@ const EN = {
 export type Key = keyof typeof EN;
 const FR: Record<Key, string> = {
   loading: "Chargement du dépôt", failed: "Échec du chargement. Vérifie ta connexion.", retry: "Réessayer",
-  deploy: "Déployer", contract: "Contrat", endless: "Sans fin", armoury: "Armurerie", missions: "Missions", settings: "Réglages", back: "Retour",
+  play: "Jouer", locked: "Verrouillé", deploy: "Déployer", contract: "Contrat", endless: "Sans fin", armoury: "Armurerie", missions: "Missions", settings: "Réglages", back: "Retour",
   endlessSub: "Combien de temps tiendras-tu ?", bestWave: "Record : vague {n}", noRecord: "Aucun record", wavesBoss: "{n} vagues, puis le boss", mood_dusk: "Crépuscule", mood_storm: "Orage", mood_night: "Nuit", replay: "Déjà réussi",
   rank: "Rang {n}", credits: "crédits", tagline: "Les machines ont pris le dépôt. Reprends-le.",
   daily: "Ravitaillement du jour", dailyText: "Prime du jour {n}", claim: "Prendre", claimed: "Reçu", supply: "Caisse de ravitaillement", supplyText: "Regarde une vidéo, gagne {n} crédits", watch: "Regarder", supplyWait: "Prochaine caisse dans {t}", adNone: "Aucune vidéo disponible. Réessaie dans une minute.", adThanks: "Merci ! +{n} crédits",

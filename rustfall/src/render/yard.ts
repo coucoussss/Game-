@@ -11,11 +11,11 @@ export const MOODS: Record<Mood, { bake: [number, number, number]; sky: [number,
 const uDetail = { value: 1 };
 /** Brume traversée par le soleil : elle s'éclaire quand on regarde vers lui. */
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
- float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth - fogDensity * .22 * vFogDepth);
+ float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth - fogDensity * .06 * vFogDepth);
  vec3 fogTint = fogColor;
  #if defined(STANDARD) && NUM_DIR_LIGHTS > 0
   float toSun = max(0.0, dot(normalize(-vViewPosition), directionalLights[0].direction));
-  fogTint += directionalLights[0].color * (.022 * pow(toSun, 3.0) + .055 * pow(toSun, 18.0));
+  fogTint += directionalLights[0].color * (.007 * pow(toSun, 3.0) + .03 * pow(toSun, 18.0));
  #endif
  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogTint, fogFactor);
 #endif`;

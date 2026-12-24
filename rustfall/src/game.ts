@@ -3,7 +3,7 @@ import { AudioBox } from "./audio/audio";
 import { DT, World, type Event } from "./core/world";
 import { Nav } from "./core/nav";
 import type { Level } from "./core/collide";
-import { SUPPLY_EVERY, buyGear, buyWeapon, canBuy, claimLogin, claimMission, dayOf, equip, parse, refresh, reviveCost, settle, supplyValue, type GearId, type Profile, type Settings } from "./core/profile";
+import { SUPPLY_EVERY, buyGear, buyWeapon, claimLogin, claimMission, dayOf, equip, parse, refresh, reviveCost, settle, supplyValue, type GearId, type Profile, type Settings } from "./core/profile";
 import type { WeaponId } from "./data/weapons";
 import { Platform } from "./platform/sdk";
 import type { Assets } from "./render/assets";
@@ -50,8 +50,13 @@ export class Game {
     this.applySettings(); this.newDay();
     const ui = $("ui");
     ui.addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-act]"); if (b && !b.disabled) void this.act(b.dataset.act!, b.dataset.arg ?? ""); });
-    ui.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse" && (e.target as HTMLElement).closest(".btn, .item, .card")) audio.play("uihover", { v: 0.25, gap: 0.05, wet: 0 }); });
+    ui.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse" && (e.target as HTMLElement).closest(".btn, .item, .card, .job, .slot, .tabs button")) audio.play("uihover", { v: 0.25, gap: 0.05, wet: 0 }); });
     ui.addEventListener("input", (e) => { const i = e.target as HTMLInputElement; const k = i.dataset.set as "sens" | undefined; if (k) { this.profile.settings[k] = Number(i.value); this.applySettings(false); this.save(); } });
+    // Menus : la vue suit légèrement la souris ; dans l'armurerie, on fait tourner l'arme en glissant.
+    let drag = -1;
+    ui.addEventListener("pointerdown", (e) => { if (this.screen === "arm" && !(e.target as HTMLElement).closest("button, .shelf, .spec, nav")) drag = e.pointerId; });
+    addEventListener("pointermove", (e) => { if (this.screen === "play") return; if (e.pointerType === "mouse") stage.peek(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); if (drag === e.pointerId) stage.spin(e.movementX * 0.009, e.movementY * 0.006); });
+    for (const k of ["pointerup", "pointercancel"] as const) addEventListener(k, (e) => { if (e.pointerId === drag) drag = -1; });
     addEventListener("pointerdown", () => void audio.unlock().then(() => this.moodSound()), { capture: true });
     addEventListener("keydown", () => void audio.unlock(), { capture: true });
     addEventListener("resize", () => stage.resize());
@@ -91,8 +96,8 @@ export class Game {
     this.controls.setActive(s === "play");
     this.hud.lock(s === "play" && !this.controls.touch && !this.controls.locked && !this.controls.free);
     $("hud").hidden = s !== "play";
-    ui.innerHTML = s === "home" ? M.home(p, this.mode, this.contract, { video: this.video, day: this.today(), now: Date.now(), buyable: canBuy(p) })
-      : s === "arm" ? M.armoury(p, this.sel) : s === "missions" ? M.missions(p) : s === "settings" ? M.settings(p, this.controls.touch)
+    ui.innerHTML = s === "home" ? M.home(p, this.mode, this.contract, { video: this.video, day: this.today(), now: Date.now() })
+      : s === "arm" ? M.armoury(p, this.sel) : s === "missions" ? M.missions(p) : s === "settings" ? M.settings(p, this.controls.touch, !!w && !this.info)
       : s === "pause" ? M.pause() : s === "perks" && w ? M.perks(w, this.controls.touch) : s === "downed" && w ? M.downed(p, w.config.contract, this.video) : s === "end" && w && this.info ? M.results(p, w, this.info) : "";
     const shelf = ui.querySelector(".shelf"); if (shelf) shelf.scrollTop = top;
     ui.style.pointerEvents = s === "play" ? "none" : "";
@@ -114,13 +119,12 @@ export class Game {
     const bought = (ok: boolean): void => { if (ok) { this.audio.play("buy", { v: 0.8, wet: 0 }); this.save(); } else { this.audio.play("dry", { wet: 0 }); this.toast(t("notEnough")); } this.show("arm"); };
     switch (a) {
       case "mode": this.mode = arg as M.Mode; this.show("home"); break;
-      case "prev": this.contract = Math.max(1, this.contract - 1); this.show("home"); break;
-      case "nextc": this.contract = Math.min(p.contract, this.contract + 1); this.show("home"); break;
+      case "pickc": this.mode = "contract"; this.contract = Math.max(1, Math.min(p.contract, Number(arg))); this.show("home"); break;
       case "play": this.start(); break;
       case "again": if (this.info?.won && this.mode === "contract") this.contract = Math.min(p.contract, this.info.contract + 1); await this.between(); this.start(); break;
       case "home": if (this.screen === "settings" && inRun()) this.show(this.back); else { this.world = null; this.info = null; this.newDay(); this.show("home"); } break;
-      case "arm": this.sel = p.main; this.world = null; this.info = null; this.show("arm"); break;
-      case "missions": this.show("missions"); break;
+      case "arm": this.sel = (arg as WeaponId) || p.main; this.world = null; this.info = null; this.show("arm"); break;
+      case "missions": this.world = null; this.info = null; this.show("missions"); break;
       case "settings": this.back = this.screen; this.show("settings"); break;
       case "sel": this.sel = arg as WeaponId; this.show("arm"); break;
       case "buy": bought(buyWeapon(p, arg as WeaponId)); break;
@@ -234,7 +238,7 @@ export class Game {
       const live = s === "play" && (this.controls.touch || this.controls.locked || this.controls.free);
       if (live) this.simulate(w, dt);
       const c = this.controls.state; const k = this.acc / DT;
-      this.stage.bare = s === "end";
+      this.stage.bare = s === "end"; this.stage.soft = s !== "play";
       this.stage.draw(w, s === "play" || s === "end" ? dt : 0, c, { x: this.lastX + (w.p.x - this.lastX) * k, z: this.lastZ + (w.p.z - this.lastZ) * k });
       if (!$("hud").hidden) this.hud.update(w, dt, this.stage.camera, this.profile.settings.numbers);
       Object.assign(this.audio.ear, { x: w.p.x, y: w.eyeY, z: w.p.z, yaw: c.yaw });
@@ -325,10 +329,11 @@ export class Game {
     if (this.slowT < 2.5) return;
     const ms = (this.slowT / this.frames) * 1000; this.frames = 0; this.slowT = 0;
     if (ms < 21.5) return;
+    // On coupe d'abord les effets coûteux ; la définition ne baisse qu'un peu, et l'agrandissement reste lissé.
     const st = this.stage;
-    if (st.scale > 0.8) { st.scale = ms > 34 ? 0.65 : st.scale - 0.18; st.resize(); }
-    else if (st.quality !== "low") { st.scale = 0.9; st.setQuality(st.quality === "high" ? "medium" : "low"); }
-    else if (st.scale > 0.6) { st.scale = 0.6; st.resize(); }
+    if (st.scale > 0.9 && ms < 30) { st.scale = 0.85; st.resize(); }
+    else if (st.quality !== "low") { st.scale = 1; st.setQuality(st.quality === "high" && ms < 45 ? "medium" : "low"); }
+    else if (st.scale > 0.78) { st.scale = 0.77; st.resize(); }
     this.settleT = 2;
   }
 }

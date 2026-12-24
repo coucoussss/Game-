@@ -9,7 +9,7 @@ export interface Assets {
   sky: THREE.Texture; fx: THREE.Texture;
 }
 export const url = (f: string): string => `${import.meta.env.BASE_URL}assets/${f}`;
-const WEIGHT: Record<string, number> = { "level.glb": 8567, "guns.glb": 3613, "shock.glb": 1162, "soldier.glb": 638, "drone.glb": 56, "props.glb": 293, "sky.webp": 214, "fx.webp": 200 };
+const WEIGHT: Record<string, number> = { "level.glb": 10275, "guns.glb": 3631, "shock.glb": 1162, "soldier.glb": 604, "drone.glb": 56, "props.glb": 884, "sky.webp": 214, "fx.webp": 565 };
 
 export async function loadAssets(progress: (p: number) => void): Promise<Assets> {
   const total = Object.values(WEIGHT).reduce((a, b) => a + b, 0);

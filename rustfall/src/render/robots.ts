@@ -23,7 +23,7 @@ const SPEED = { walk: 1.35, jog: 3.4, run: 5.6 };
 interface Body {
   root: THREE.Object3D; type: EnemyId; mixer: THREE.AnimationMixer | null; acts: Record<string, THREE.AnimationAction>; cur: string;
   mats: THREE.MeshStandardMaterial[]; chest: THREE.Object3D | null; head: THREE.Object3D | null; blob: THREE.Mesh; meshes: THREE.Mesh[]; id: number; used: boolean; flash: number; phase: number;
-  bones: THREE.Object3D[] | null; rag: Ragdoll | null; box: Phys | null; hit: { x: number; y: number; z: number; dx: number; dz: number; push: number } | null; lean: number; leanV: number; dirX: number; dirZ: number;
+  bones: THREE.Object3D[] | null; rag: Ragdoll | null; box: Phys | null; hit: { x: number; y: number; z: number; dx: number; dz: number; push: number } | null; chestQ: THREE.Quaternion; lean: number; leanV: number; dirX: number; dirZ: number;
 }
 
 /** Peinture industrielle écaillée sur acier : les plaques claires du modèle prennent la teinte, les pièces sombres restent du métal nu. */
@@ -113,7 +113,7 @@ export class Robots {
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03; blob.scale.setScalar(type === "drone" ? 1.3 : 1.25 * l.scale); blob.renderOrder = 1;
     root.add(blob);
     this.group.add(root);
-    return { root, type, mixer, acts, cur: "", mats, chest, head, blob, meshes, id: 0, used: false, flash: 0, phase: Math.random() * 6, bones: Ragdoll.bones(m), rag: null, box: null, hit: null, lean: 0, leanV: 0, dirX: 0, dirZ: 1 };
+    return { root, type, mixer, acts, cur: "", mats, chest, head, blob, meshes, id: 0, used: false, flash: 0, phase: Math.random() * 6, bones: Ragdoll.bones(m), rag: null, box: null, hit: null, chestQ: (chest as THREE.Object3D | null)?.quaternion.clone() ?? new THREE.Quaternion(), lean: 0, leanV: 0, dirX: 0, dirZ: 1 };
   }
 
   /** Prépare à l'avance quelques corps de chaque type pour ne pas saccader en pleine partie. */
@@ -212,7 +212,10 @@ export class Robots {
       const back = e.vx * Math.sin(e.yaw) + e.vz * Math.cos(e.yaw) < -0.3 ? -1 : 1;
       act.timeScale = b.cur === "walk" ? (v / st / SPEED.walk) * back : b.cur === "jog" ? v / st / SPEED.jog : b.cur === "run" ? v / st / SPEED.run : melee ? 1.35 : 1;
     }
+    // Le mélangeur n'écrit un os que si sa valeur change : on lui rend sa pose avant, sinon nos rotations s'additionnent.
+    if (b.chest) b.chest.quaternion.copy(b.chestQ);
     b.mixer.update(dt);
+    if (b.chest) b.chestQ.copy(b.chest.quaternion);
     // Le buste part dans le sens de l'impact puis revient, comme un ressort.
     b.leanV += (-b.lean * 210 - b.leanV * 17) * Math.min(dt, 0.03); b.lean += b.leanV * Math.min(dt, 0.03);
     if (b.chest && Math.abs(b.lean) > 0.004) {

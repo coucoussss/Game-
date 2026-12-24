@@ -32,8 +32,8 @@ await p.evaluate(async (q) => {
   st.event = event; begin(); for (let i = 0; i < start; i++) adv(); console.log("plan", start / 60, best);
   // Ombres figées et pastilles sous les robots : quatre fois moins de travail pour le rendu logiciel.
   st.renderer.shadowMap.autoUpdate = false; st.renderer.shadowMap.needsUpdate = true; st.robots.shadows = false;
-  st.fx.clear(); Object.assign(st, { recoil: 0, recoilV: 0, shake: 0, roll: 0 }); Object.assign(st.view, { back: 0, backV: 0, rise: 0, riseV: 0, rollK: 0 }); g.hud.reset(); g.hud.lock(false);
-  st.scale = 0.1; st.resize(); for (let i = 0; i < 5; i++) draw(w, 0.03, c); st.scale = 1; st.resize(); st.renderer.setPixelRatio(1); st.composer.setPixelRatio(1);
+  st.fx.clear(); Object.assign(st, { punch: 0, shake: 0, roll: 0 }); Object.assign(st.view, { back: 0, backV: 0, rise: 0, riseV: 0, rollK: 0 }); g.hud.reset(); g.hud.lock(false);
+  st.scale = 0.1; st.resize(); for (let i = 0; i < 5; i++) draw(w, 0.03, c); st.scale = 1; st.resize();
   const seen = new WeakMap(); let now = 0;
   window.__next = () => { adv(); adv(); now += 1 / 30; draw(w, 1 / 30, c); g.hud.update(w, 1 / 30, st.camera, true); for (const a of document.getAnimations()) { if (!seen.has(a)) { seen.set(a, now); a.pause(); } const at = (now - seen.get(a)) * 1000; if (at >= a.effect.getComputedTiming().endTime) a.finish(); else a.currentTime = at; } };
 }, q);
@@ -42,6 +42,6 @@ p.setDefaultTimeout(0);
 for (let i = 0; i < n; i++) {
   const file = `${dir}/${id}${String(i).padStart(4, "0")}.jpg`; const done = existsSync(file);
   // Reprise : les images déjà faites sont rejouées en minuscule, juste pour retrouver l'état.
-  await p.evaluate((k) => { const st = __game.stage; if (st.scale !== k) { st.scale = k; st.resize(); if (k === 1) { st.renderer.setPixelRatio(1); st.composer.setPixelRatio(1); } } __next(); }, done ? 0.1 : 1); if (done) continue;
+  await p.evaluate((k) => { const st = __game.stage; if (st.scale !== k) { st.scale = k; st.resize(); } __next(); }, done ? 0.1 : 1); if (done) continue;
   await p.screenshot({ path: file, type: "jpeg", quality: 94 }); }
 console.log(id, n, Math.round((Date.now() - t0) / n), "ms/image"); await b.close();
