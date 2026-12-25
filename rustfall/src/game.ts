@@ -83,7 +83,7 @@ export class Game {
     if (q !== this.stage.quality || !this.ready) this.stage.setQuality(q); else this.stage.resize();
     this.ready = true;
     setLang(s.lang === "auto" ? this.sdk.locale : s.lang);
-    $("rot").textContent = t("rotate");
+    $("rot").textContent = t("rotate"); this.controls.relabel();
   }
   private ready = false;
 
@@ -276,7 +276,9 @@ export class Game {
       const c = this.controls.state; const k = this.acc / DT;
       this.stage.bare = s === "end"; this.stage.soft = s !== "play";
       this.stage.draw(w, s === "play" || s === "end" ? dt : 0, c, { x: this.lastX + (w.p.x - this.lastX) * k, z: this.lastZ + (w.p.z - this.lastZ) * k });
-      this.controls.offerUse(!!w.mission?.prompt);
+      const q = w.mission?.prompt; const goal = w.mission?.goal; const g = w.gun;
+      this.controls.offerUse(!!q);
+      this.controls.showState(w.guns[1 - w.slot]!.def.id, w.grenadeCount, !q ? "" : q.kind === "use" ? (goal?.k === "use" ? goal.what : "hand") : ({ hostage: "hostage", cache: "crate", ammo: "rate" } as const)[q.kind], !g.reload && g.reserve !== 0 && g.ammo <= w.magOf(g) * 0.25);
       if (!$("hud").hidden) this.hud.update(w, dt, this.stage.camera, this.profile.settings.numbers);
       Object.assign(this.audio.ear, { x: w.p.x, y: w.eyeY, z: w.p.z, yaw: c.yaw });
     } else if (s === "arm" && this.stage.view.has(this.sel)) this.stage.showcase(this.sel, dt);

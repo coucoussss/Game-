@@ -4,14 +4,14 @@ import { GEAR, SUPPLY_EVERY, canBuy, loginReward, reviveCost, starCount, supplyV
 import { ARENAS, MISSIONS, tierOf, type MissionDef, type MoodId, type Objective, type MapId } from "../data/missions";
 import { PERKS } from "../data/perks";
 import { WEAPONS, WEAPON_IDS, levelled, upgradeCost, type WeaponId } from "../data/weapons";
-import { icon } from "./icons";
+import { gunPic, icon } from "./icons";
 import { fmt, t, type Key } from "./i18n";
 
 /** Choix du joueur : mission de campagne (rang, difficulté) ou arène de survie. */
 export interface Pick { mode: "mission" | "endless"; index: number; arena: number; hard: boolean }
 export const placeOf = (k: Pick): { map: MapId; mood: MoodId } => (k.mode === "mission" ? MISSIONS[k.index]! : ARENAS[k.arena]!);
 export const goalText = (d: MissionDef, g: Objective): string => t(g.k === "use" ? `o_${g.what}` : g.k === "exit" ? (g.limit ? "o_flee" : d.goals.some((q) => q.k === "rescue") ? "o_escort" : "o_exit") : `o_${g.k}`);
-const goalIcon = (g: Objective): string => (g.k === "use" ? g.what : ({ clear: "skull", rescue: "hostage", hold: "armor", boss: "target", exit: "flag" } as const)[g.k]);
+const goalIcon = (g: Objective): string => (g.k === "use" ? g.what : ({ clear: "robot", rescue: "hostage", hold: "armor", boss: "head", exit: "flag" } as const)[g.k]);
 const stars = (v: number | undefined): string => `<span class="stars" aria-label="${starCount(v)}/3">${[1, 2, 4].map((b) => `<i class="${(v ?? 0) & b ? "on" : ""}">${icon("star")}</i>`).join("")}</span>`;
 const btn = (act: string, body: string, cls = "", arg = "", dis = false): string => `<button class="btn ${cls}" data-act="${act}"${arg !== "" ? ` data-arg="${arg}"` : ""}${dis ? " disabled" : ""}>${body}</button>`;
 const bar = (v: number): string => `<div class="bar"><i style="transform:scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})"></i></div>`;
@@ -19,7 +19,7 @@ const price = (n: number): string => `<span class="price">${icon("credit")}${fmt
 export const missionText = (m: Mission): string => t(`m_${m.kind}`, { n: m.goal });
 const clock = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-const shot = (id: WeaponId): string => `<img class="gunpic" src="ui/w_${id}.webp" alt="" draggable="false">`;
+const shot = (id: WeaponId): string => gunPic(id);
 const wallet = (p: Profile): string => `<div class="top"><div class="rank">${t("rank", { n: p.rank })}${bar(p.xp / xpFor(p.rank))}</div><div class="purse" aria-label="${t("credits")}">${icon("credit")}<span>${fmt(p.credits)}</span></div></div>`;
 export type Tab = "home" | "arm" | "missions" | "settings";
 /** Barre fixe des menus : on passe d'un écran à l'autre sans revenir en arrière. */
@@ -58,7 +58,7 @@ export function offers(p: Profile, o: { video: boolean; day: number; now: number
   return login + crate;
 }
 
-const GEAR_ICON = { vest: "health", plate: "armor", pouch: "grenade", scanner: "scrap" } as const;
+const GEAR_ICON = { vest: "vest", plate: "plate", pouch: "pouch", scanner: "scanner" } as const;
 const STAT_MAX = { damage: 260, rate: 15, mag: 60, range: 1 };
 const statsOf = (id: WeaponId, l: number): Record<keyof typeof STAT_MAX, number> => { const d = levelled(WEAPONS[id], l); return { damage: d.damage * d.pellets, rate: d.rate, mag: d.mag, range: Math.max(0.05, 1 - (d.scope ? 0 : d.hip) * 17) }; };
 export function armoury(p: Profile, sel: WeaponId): string {
@@ -90,7 +90,7 @@ ${touch ? "" : `<div class="keys">${key("WASD / ZQSD", "c_move")}${key(t("mouse"
 export const pause = (): string => `<section class="screen center pause"><h1>${t("paused")}</h1><div class="btns col">${btn("resume", t("resume"), "hot")}${btn("settings", t("settings"))}${btn("quit", t("quit"))}</div></section>`;
 export function perks(w: World, touch: boolean): string {
   return `<section class="screen center"><h1>${t("pick")}</h1><div class="cards">${w.offers.map((id, i) => { const n = w.lvl(id); const d = PERKS.find((q) => q.id === id)!; return `<button class="card ${d.rare ? "rare" : ""}" data-act="perk" data-arg="${i}">${icon(id)}<b>${t(`p_${id}`)}</b><span>${t(`pd_${id}`)}</span>${d.rare ? `<em>${t("rare")}</em>` : ""}<small>${n ? `${n}/${d.max}` : ""}</small>${touch ? "" : `<kbd>${i + 1}</kbd>`}</button>`; }).join("")}</div>
-<div class="btns">${w.rerolls > 0 ? btn("reroll", icon("reload") + t("reroll")) : ""}</div>${touch ? "" : `<small>${t("pickHint")}</small>`}</section>`;
+<div class="btns">${w.rerolls > 0 ? btn("reroll", icon("again") + t("reroll")) : ""}</div>${touch ? "" : `<small>${t("pickHint")}</small>`}</section>`;
 }
 export const downed = (p: Profile, tier: number, video: boolean): string => { const c = reviveCost(tier); return `<section class="screen center"><h1>${t("downed")}</h1><p>${t("reviveText")}</p><div class="btns">${video ? btn("reviveAd", icon("video") + t("reviveAd"), "hot") : ""}${p.credits >= c ? btn("revivePay", icon("credit") + t("revivePay", { n: fmt(c) }), video ? "" : "hot") : ""}${btn("giveUp", t("giveUp"))}</div></section>`; };
 
@@ -105,5 +105,5 @@ export function results(p: Profile, w: World, e: EndInfo): string {
 <div class="right"><div class="gain"><span>${t("earned")}</span><div class="sum">${icon("credit")}+${fmt(total)}</div>${e.pay.ranks ? `<div class="note">${t("rankUp", { n: fmt(e.pay.rankCredits) })}</div>` : ""}${e.pay.fresh ? `<div class="note">${t("newStar", { n: e.pay.fresh })}</div>` : ""}${e.missions.map((m) => `<div class="note">${t("missionDone", { m: missionText(m) })}</div>`).join("")}</div>
 ${e.doubled ? `<div class="btn off">${icon("check")}${t("doubled")}</div>` : e.canDouble ? btn("double", icon("video") + t("double", { n: fmt(e.pay.credits) }), "hot") : ""}
 ${goal ? `<div class="aim">${shot(goal)}<div><div class="line"><span>${t("nextGoal", { w: t(`w_${goal}`) })}</span><b>${fmt(Math.min(p.credits, WEAPONS[goal].cost))}/${fmt(WEAPONS[goal].cost)}</b></div>${bar(p.credits / WEAPONS[goal].cost)}</div></div>` : ""}
-${btn("again", t(next ? "nextMission" : m && !e.won ? "retryM" : "again"), e.canDouble && !e.doubled ? "" : "hot")}<div class="two">${btn("arm", icon("gun") + t("armoury"))}${btn("home", t("menu"))}</div></div></section>`;
+${btn("again", t(next ? "nextMission" : m && !e.won ? "retryM" : "again"), e.canDouble && !e.doubled ? "" : "hot")}<div class="two">${btn("arm", shot("ak") + t("armoury"))}${btn("home", t("menu"))}</div></div></section>`;
 }

@@ -1,6 +1,7 @@
 import type { Input } from "../core/world";
 import type { Settings } from "../core/profile";
-import { icon } from "./icons";
+import { gunPic, icon } from "./icons";
+import { t, type Key } from "./i18n";
 
 export type Action = "reload" | "grenade" | "swap" | "slot0" | "slot1" | "pause" | "pick0" | "pick1" | "pick2";
 const HALF = Math.PI / 2 - 0.02;
@@ -106,12 +107,25 @@ export class Controls {
     return s;
   }
 
+  /** Un mot sous chaque bouton : on sait ce qu'il fait sans avoir à deviner. */
+  relabel(): void { for (const b of this.layer.querySelectorAll<HTMLElement>(".tb")) { const s = t(`b_${b.dataset.a}` as Key); const n = b.querySelector("b"); if (n) n.textContent = s; b.setAttribute("aria-label", s); } }
+  private readonly seen: Record<string, string> = {};
+  /** Le bouton d'arme montre celle qu'il va donner, celui d'action ce qu'il va faire, celui des grenades combien il en reste. */
+  showState(other: string, grenades: number, use: string, low: boolean): void {
+    if (!this.touch) return;
+    const put = (a: string, key: string, f: (b: HTMLElement) => void): void => { if (this.seen[a] === key) return; this.seen[a] = key; const b = this.layer.querySelector<HTMLElement>(`[data-a="${a}"]`); if (b) f(b); };
+    put("swap", other, (b) => { b.querySelector("img")?.remove(); b.insertAdjacentHTML("afterbegin", gunPic(other)); });
+    put("grenade", String(grenades), (b) => { b.querySelector("u")!.textContent = String(grenades); b.classList.toggle("none", !grenades); });
+    if (use) put("use", use, (b) => { b.querySelector(".i")!.outerHTML = icon(use); });
+    put("reload", String(low), (b) => b.classList.toggle("call", low));
+  }
   /** Le bouton d'action n'apparaît que lorsqu'il sert. */
   offerUse(on: boolean): void { const b = this.parts.use; if (b && b.hidden === on) { b.hidden = !on; if (!on) { this.touchUse = false; b.classList.remove("on"); } } }
   private build(): void {
     const l = this.layer;
     l.innerHTML = `<div id="pad"></div><div id="look"></div><div id="stick"><i></i></div>` +
-      ([["fire", "target", "right:2.2em;bottom:4.6em", "big"], ["aim", "aim", "right:8.6em;bottom:3.4em", ""], ["jump", "jump", "right:1.6em;bottom:.6em", ""], ["crouch", "slide", "right:6em;bottom:.4em", ""], ["reload", "reload", "right:8.4em;bottom:8em", ""], ["grenade", "grenade", "right:3.6em;bottom:11.2em", ""], ["swap", "swap", "right:8.2em;bottom:12.2em", ""], ["melee", "melee", "right:12.8em;bottom:7.4em", ""], ["use", "hand", "right:13em;bottom:2.6em", "act"], ["pause", "pause", "right:.8em;top:.8em", ""]] as const).map(([a, i, p, c]) => `<div class="tb ${c}" data-a="${a}" style="${p}">${icon(i)}</div>`).join("");
+      ([["fire", "fire", "right:2em;bottom:5.8em", "big"], ["aim", "aim", "right:9em;bottom:6em", ""], ["jump", "jump", "right:1.4em;bottom:.9em", ""], ["crouch", "crouch", "right:6.4em;bottom:.9em", ""], ["reload", "reload", "right:8.5em;bottom:11.3em", ""], ["grenade", "grenade", "right:2.9em;bottom:13em", ""], ["swap", "", "right:7.7em;bottom:16.6em", ""], ["melee", "melee", "right:14em;bottom:9em", ""], ["use", "hand", "right:14em;bottom:2.6em", "act"], ["pause", "pause", "right:.8em;top:.8em", ""]] as const).map(([a, i, p, c]) => `<div class="tb ${c}" data-a="${a}" style="${p}">${i ? icon(i) : ""}${a === "pause" ? "" : `<b></b>`}${a === "grenade" ? "<u></u>" : ""}</div>`).join("");
+    this.relabel();
     const pad = l.querySelector<HTMLElement>("#pad")!; const look = l.querySelector<HTMLElement>("#look")!;
     const stick = (this.parts.stick = l.querySelector<HTMLElement>("#stick")!); const knob = (this.parts.knob = stick.querySelector("i")!);
     this.parts.aim = l.querySelector<HTMLElement>('[data-a="aim"]')!;

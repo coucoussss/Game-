@@ -123,7 +123,7 @@ export class Hud {
       if (back) y = -Math.abs(y) - 0.4;
       if (off) { const k = Math.max(Math.abs(x) / 0.9, Math.abs(y) / (y < 0 ? 0.5 : 0.72)) || 1; x /= k; y /= k; rot = Math.atan2(x * W, y * H); }
       const cls = `mark ${e.kind}${off ? " off" : ""}`; if (m.className !== cls) m.className = cls;
-      const ic = e.kind === "enemy" ? "" : icon(e.kind === "use" && ms?.goal?.k === "use" ? ms.goal.what : ({ hostage: "hostage", exit: "flag", hold: "armor", boss: "target", use: "hand" } as const)[e.kind as "exit"]);
+      const ic = e.kind === "enemy" ? "" : icon(e.kind === "use" && ms?.goal?.k === "use" ? ms.goal.what : ({ hostage: "hostage", exit: "flag", hold: "armor", boss: "head", use: "hand" } as const)[e.kind as "exit"]);
       const html = `${ic}<b>${Math.round(d)} m</b>`; const sp = m.lastElementChild as HTMLElement; if (this.was.get(`mk${i}`) !== html) { this.was.set(`mk${i}`, html); sp.innerHTML = html; }
       m.style.display = ""; m.style.opacity = !off && d < 3 ? "0" : "1"; m.style.transform = `translate(${((x + 1) / 2) * W}px,${((1 - y) / 2) * H}px)`; (m.firstElementChild as HTMLElement).style.transform = `rotate(${rot}rad)`;
     }
